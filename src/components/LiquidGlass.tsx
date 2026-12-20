@@ -49,6 +49,27 @@ export const GlassCard: React.FC<GlassCardProps> = ({
 }) => {
   const { theme, themeMode } = useApp();
 
+  const innerSheen = (
+    <>
+      <LinearGradient
+        pointerEvents="none"
+        colors={
+          themeMode === 'dark'
+            ? ['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.00)']
+            : ['rgba(255,255,255,0.55)', 'rgba(255,255,255,0.08)']
+        }
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View
+        pointerEvents="none"
+        style={[styles.specularTop, { backgroundColor: theme.glassHighlight }]}
+      />
+      {children}
+    </>
+  );
+
   const content = (
     <View
       style={[
@@ -60,33 +81,31 @@ export const GlassCard: React.FC<GlassCardProps> = ({
         style,
       ]}
     >
-      <BlurView
-        intensity={intensity}
-        tint={themeMode === 'dark' ? 'dark' : 'light'}
-        style={[
-          styles.glassBlur,
-          {
-            backgroundColor: strong ? theme.glassBgStrong : theme.glassBg,
-          },
-        ]}
-      >
-        <LinearGradient
-          pointerEvents="none"
-          colors={
-            themeMode === 'dark'
-              ? ['rgba(255,255,255,0.09)', 'rgba(255,255,255,0.01)']
-              : ['rgba(255,255,255,0.55)', 'rgba(255,255,255,0.08)']
-          }
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
+      {Platform.OS === 'ios' ? (
+        <BlurView
+          intensity={intensity}
+          tint={themeMode === 'dark' ? 'dark' : 'light'}
+          style={[
+            styles.glassBlur,
+            {
+              backgroundColor: strong ? theme.glassBgStrong : theme.glassBg,
+            },
+          ]}
+        >
+          {innerSheen}
+        </BlurView>
+      ) : (
         <View
-          pointerEvents="none"
-          style={[styles.specularTop, { backgroundColor: theme.glassHighlight }]}
-        />
-        {children}
-      </BlurView>
+          style={[
+            styles.glassBlur,
+            {
+              backgroundColor: strong ? theme.glassBgStrong : theme.glassBg,
+            },
+          ]}
+        >
+          {innerSheen}
+        </View>
+      )}
     </View>
   );
 
@@ -179,67 +198,78 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
             },
           ]}
         >
-          <BlurView
-            intensity={75}
-            tint={themeMode === 'dark' ? 'dark' : 'light'}
-            style={[
-              styles.tabPillBlur,
-              { backgroundColor: theme.glassBgStrong },
-            ]}
-          >
-            <LinearGradient
-              pointerEvents="none"
-              colors={
-                themeMode === 'dark'
-                  ? ['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.02)']
-                  : ['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.12)']
-              }
-              start={{ x: 0, y: 0 }}
-              end={{ x: 0, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-            <View
-              pointerEvents="none"
-              style={[styles.specularTop, { backgroundColor: theme.glassHighlight }]}
-            />
-            {orderedTabs.map((tab) => {
-              const active = tab.key === activeTab;
-              const color = active ? theme.primary : theme.textMuted;
-              return (
-                <Pressable
-                  key={tab.key}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                    onSelect(tab.key);
-                  }}
-                  style={[
-                    styles.tabButton,
-                    active && {
-                      backgroundColor: theme.primarySoft,
-                      borderColor: theme.glassBorder,
-                      borderWidth: 1,
-                    },
-                  ]}
-                >
-                  {tab.icon(color, active)}
-                  {!compact && (
-                    <Text
-                      numberOfLines={1}
+          {(() => {
+            const tabInner = (
+              <>
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={
+                    themeMode === 'dark'
+                      ? ['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.01)']
+                      : ['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.12)']
+                  }
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 0, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View
+                  pointerEvents="none"
+                  style={[styles.specularTop, { backgroundColor: theme.glassHighlight }]}
+                />
+                {orderedTabs.map((tab) => {
+                  const active = tab.key === activeTab;
+                  const color = active ? theme.primary : theme.textMuted;
+                  return (
+                    <Pressable
+                      key={tab.key}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                        onSelect(tab.key);
+                      }}
                       style={[
-                        styles.tabLabel,
-                        {
-                          color,
-                          fontFamily: active ? FONTS.bold : FONTS.regular,
+                        styles.tabButton,
+                        active && {
+                          backgroundColor: theme.primarySoft,
+                          borderColor: theme.glassBorder,
+                          borderWidth: 1,
                         },
                       ]}
                     >
-                      {tab.label}
-                    </Text>
-                  )}
-                </Pressable>
-              );
-            })}
-          </BlurView>
+                      {tab.icon(color, active)}
+                      {!compact && (
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.tabLabel,
+                            {
+                              color,
+                              fontFamily: active ? FONTS.bold : FONTS.regular,
+                            },
+                          ]}
+                        >
+                          {tab.label}
+                        </Text>
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </>
+            );
+
+            return Platform.OS === 'ios' ? (
+              <BlurView
+                intensity={75}
+                tint={themeMode === 'dark' ? 'dark' : 'light'}
+                style={[styles.tabPillBlur, { backgroundColor: theme.glassBgStrong }]}
+              >
+                {tabInner}
+              </BlurView>
+            ) : (
+              <View style={[styles.tabPillBlur, { backgroundColor: theme.glassBgStrong }]}>
+                {tabInner}
+              </View>
+            );
+          })()}
         </View>
 
         {/* Liquid Glass Floating Action Orb */}
