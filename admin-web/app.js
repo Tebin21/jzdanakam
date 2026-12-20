@@ -8,6 +8,7 @@ let users = [];
 let currentFilter = 'all';
 let editingUser = null;
 let charts = {};
+if (typeof Chart !== 'undefined') Chart.defaults.font.family = 'BahijJanna';
 
 const el = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -154,7 +155,7 @@ function renderCharts(stats) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { position: 'bottom', labels: { color: txtColor, font: { family: 'Tajawal', weight: 'bold' } } } },
+        plugins: { legend: { position: 'bottom', labels: { color: txtColor, font: { family: 'BahijJanna', weight: 'bold' } } } },
       },
     });
   }
@@ -179,7 +180,7 @@ function renderCharts(stats) {
           x: { ticks: { color: txtColor }, grid: { display: false } },
           y: { ticks: { color: txtColor }, grid: { color: gridColor } },
         },
-        plugins: { legend: { labels: { color: txtColor, font: { family: 'Tajawal' } } } },
+        plugins: { legend: { labels: { color: txtColor, font: { family: 'BahijJanna' } } } },
       },
     });
   }

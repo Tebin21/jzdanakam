@@ -1,3 +1,27 @@
+@font-face {
+  font-family: 'BahijJanna';
+  src: url('./fonts/Bahij-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'BahijJanna';
+  src: url('./fonts/Bahij-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'BahijJanna';
+  src: url('./fonts/Bahij-Bold.ttf') format('truetype');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg: #08080c;
   --glass: rgba(24, 24, 30, 0.78);
@@ -32,7 +56,7 @@ body.light {
   --shadow: 0 12px 30px rgba(15, 23, 42, 0.07);
 }
 
-* { box-sizing: border-box; font-family: 'Tajawal', sans-serif; }
+* { box-sizing: border-box; font-family: 'BahijJanna', sans-serif !important; }
 body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
 .hidden { display: none !important; }
 .small-txt { font-size: 12px; }
