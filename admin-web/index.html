@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Jzdanakam Admin • Firebase Control Center</title>
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body class="dark">
@@ -57,6 +57,10 @@
           <span class="nav-ico">💰</span>
           <span data-i18n="tabReports">حیسابات و ڕاپۆرت</span>
         </button>
+        <button class="tab-btn" data-tab="tutorials">
+          <span class="nav-ico">🎬</span>
+          <span data-i18n="tabTutorials">ڤیدیۆی فێرکاری</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -90,6 +94,7 @@
         <button class="tab-btn" data-tab="users">👥 بەکارهێنەران</button>
         <button class="tab-btn" data-tab="global">⚙️ گشتی</button>
         <button class="tab-btn" data-tab="reports">💰 ڕاپۆرت</button>
+        <button class="tab-btn" data-tab="tutorials">🎬 فێرکاری</button>
       </nav>
 
       <main class="content-area">
@@ -310,6 +315,58 @@
             <div id="paidUsersList" class="users-grid"></div>
           </div>
         </section>
+
+        <!-- Tab 5: Tutorial Videos -->
+        <section id="tab-tutorials" class="tab-panel hidden">
+          <div class="grid-2-lg">
+            <div class="glass-card">
+              <div class="card-head">
+                <h2 id="tutFormTitle">زیادکردنی ڤیدیۆی فێرکاری نوێ</h2>
+                <button id="tutClearBtn" class="btn-ghost hidden">پاککردنەوە</button>
+              </div>
+              <p class="muted">لینکی یوتیوب و کاپشن بنووسە تا ڕاستەوخۆ لە ناو ئەپەکەدا بە چوارچێوەیەکی جوان پیشان بدرێت</p>
+              <div class="form-group">
+                <label>ناونیشانی ڤیدیۆ</label>
+                <input id="tutTitle" type="text" placeholder="نموونە: چۆنیەتی بەکارهێنانی جزدانی کاش و بانکی" />
+                <label>لینکی یوتیوب (YouTube URL)</label>
+                <input id="tutUrl" type="url" placeholder="https://www.youtube.com/watch?v=... یان https://youtu.be/..." />
+                <label>کاپشن و تێبینی سەرەتای ڤیدیۆکە</label>
+                <textarea id="tutCaption" rows="3" placeholder="تێبینی یان ڕوونکردنەوە بۆ بەکارهێنەر پێش بینینی ڤیدیۆکە..."></textarea>
+                <div class="grid-2">
+                  <div>
+                    <label>ڕیزبەندی (Order)</label>
+                    <input id="tutOrder" type="number" value="1" />
+                  </div>
+                  <div style="display:flex;align-items:flex-end;">
+                    <label class="checkbox-row" style="margin:0 0 10px 0;">
+                      <input id="tutActive" type="checkbox" checked />
+                      <span>پیشاندان لە ناو ئەپ</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <button id="saveTutBtn" class="btn-primary">پاشەکەوتکردنی ڤیدیۆ</button>
+            </div>
+
+            <div class="glass-card">
+              <div class="card-head">
+                <h3>پێشبینینی چوارچێوەی ناو ئەپ</h3>
+                <span class="badge pro">Live Preview</span>
+              </div>
+              <div id="tutPreviewBox" class="tut-frame" style="margin-top:12px;">
+                <div class="muted">لینکی یوتیوب و کاپشن بنووسە بۆ بینینی شێوازی دەرکەوتنی...</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-head">
+              <h3>لیستی ڤیدیۆ فێرکارییەکان</h3>
+              <span class="badge active" id="tutCount">0</span>
+            </div>
+            <div id="tutorialsList" class="users-grid" style="margin-top:12px;"></div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -381,6 +438,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=4"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>

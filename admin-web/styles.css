@@ -80,7 +80,7 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 
 .form-group { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; text-align: start; }
 label { font-size: 12px; font-weight: 700; color: var(--muted); }
-input, .select-input {
+input, textarea, .select-input {
   width: 100%;
   padding: 12px 14px;
   border-radius: 14px;
@@ -90,8 +90,9 @@ input, .select-input {
   font-size: 14px;
   outline: none;
   transition: border-color 0.2s;
+  resize: vertical;
 }
-input:focus, .select-input:focus { border-color: var(--primary); }
+input:focus, textarea:focus, .select-input:focus { border-color: var(--primary); }
 
 /* Buttons */
 .btn-primary { width: 100%; padding: 13px 18px; border-radius: 16px; border: none; background: var(--primary); color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; transition: opacity 0.2s; }
@@ -234,6 +235,44 @@ input:focus, .select-input:focus { border-color: var(--primary); }
 .badge.active { background: rgba(74,222,128,0.18); color: var(--success); }
 .badge.suspended { background: rgba(251,113,133,0.18); color: var(--danger); }
 .badge.expired { background: rgba(148,163,184,0.2); color: var(--muted); }
+
+/* Tutorial Video Frame */
+.tut-frame {
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  border-radius: 20px;
+  padding: 14px;
+  background: var(--input);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tut-caption-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--primary-bg);
+  border-inline-start: 3px solid var(--primary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.tut-thumb-wrap {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+.tut-thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tut-play-overlay {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.35);
+  display: flex; align-items: center; justify-content: center;
+}
+.tut-play-btn {
+  width: 54px; height: 54px; border-radius: 50%;
+  background: var(--primary); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+}
 
 /* Modal & Toast */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 50; }

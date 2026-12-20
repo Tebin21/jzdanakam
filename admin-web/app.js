@@ -5,6 +5,8 @@ const fbCfg = {
 };
 
 let users = [];
+let tutorials = [];
+let editingTutId = null;
 let currentFilter = 'all';
 let editingUser = null;
 let charts = {};
@@ -471,7 +473,7 @@ async function handleLoginSubmit(e) {
   el('loginError').classList.add('hidden');
   el('loginView').classList.add('hidden');
   el('dashboardView').classList.remove('hidden');
-  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers()]);
+  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials()]);
 }
 
 el('loginForm').onsubmit = handleLoginSubmit;
@@ -493,7 +495,7 @@ el('langBtn').onclick = () => {
 };
 
 el('refreshBtn').onclick = async () => {
-  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers()]);
+  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials()]);
   showToast('داتاکان نوێ کرانەوە');
 };
 
@@ -678,5 +680,166 @@ el('createUserBtn').onclick = async () => {
 if (localStorage.getItem(SESSION_KEY) === 'true') {
   el('loginView').classList.add('hidden');
   el('dashboardView').classList.remove('hidden');
-  Promise.allSettled([fetchGlobalPolicy(), fetchUsers()]);
+  Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials()]);
 }
+
+// --- Tutorial Videos Management ---
+function extractYoutubeId(url) {
+  const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : '';
+}
+
+async function fetchTutorials() {
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${fbCfg.projectId}/databases/(default)/documents/tutorials?pageSize=100&key=${fbCfg.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const json = await res.json();
+    tutorials = (json.documents || []).map((d) => {
+      const f = d.fields || {};
+      const str = (k) => (f[k] && f[k].stringValue) || '';
+      const num = (k) => Number((f[k] && (f[k].integerValue ?? f[k].doubleValue)) || 0);
+      const bool = (k) => (f[k] && f[k].booleanValue !== undefined ? Boolean(f[k].booleanValue) : true);
+      const docId = d.name ? d.name.split('/').pop() : '';
+      return {
+        id: str('id') || docId,
+        title: str('title'),
+        caption: str('caption'),
+        youtubeUrl: str('youtubeUrl'),
+        youtubeId: str('youtubeId') || extractYoutubeId(str('youtubeUrl')),
+        order: num('order') || 1,
+        isActive: bool('isActive'),
+        createdAt: str('createdAt'),
+      };
+    }).sort((a, b) => a.order - b.order);
+    renderTutorials();
+  } catch {}
+}
+
+function renderTutPreview() {
+  const title = el('tutTitle').value.trim();
+  const url = el('tutUrl').value.trim();
+  const caption = el('tutCaption').value.trim();
+  const ytId = extractYoutubeId(url);
+  if (!title && !ytId && !caption) {
+    el('tutPreviewBox').innerHTML = `<div class="muted">لینکی یوتیوب و کاپشن بنووسە بۆ بینینی شێوازی دەرکەوتنی...</div>`;
+    return;
+  }
+  el('tutPreviewBox').innerHTML = `
+    ${title ? `<strong style="font-size:15px;">${esc(title)}</strong>` : ''}
+    ${caption ? `<div class="tut-caption-box">${esc(caption)}</div>` : ''}
+    ${ytId ? `
+      <div class="tut-thumb-wrap">
+        <img src="https://img.youtube.com/vi/${ytId}/hqdefault.jpg" alt="thumb" />
+        <div class="tut-play-overlay"><div class="tut-play-btn">▶</div></div>
+      </div>
+    ` : `<div class="muted small-txt">لینکی یوتیوبی دروست دابنێ بۆ بینینی وێنەی ڤیدیۆکە</div>`}
+  `;
+}
+
+function renderTutorials() {
+  el('tutCount').textContent = tutorials.length;
+  el('tutorialsList').innerHTML = tutorials.length
+    ? tutorials.map((t) => `
+        <div class="tut-frame">
+          <div class="user-head">
+            <strong>#${t.order} • ${esc(t.title)}</strong>
+            <span class="badge ${t.isActive ? 'active' : 'suspended'}">${t.isActive ? 'چالاک' : 'شاراوە'}</span>
+          </div>
+          ${t.caption ? `<div class="tut-caption-box">${esc(t.caption)}</div>` : ''}
+          ${t.youtubeId ? `
+            <a href="${esc(t.youtubeUrl)}" target="_blank" class="tut-thumb-wrap">
+              <img src="https://img.youtube.com/vi/${t.youtubeId}/hqdefault.jpg" alt="${esc(t.title)}" />
+              <div class="tut-play-overlay"><div class="tut-play-btn">▶</div></div>
+            </a>
+          ` : ''}
+          <div class="user-actions">
+            <button class="btn-pill" onclick="editTutorial('${esc(t.id)}')">دەستکاری</button>
+            <button class="btn-ghost" onclick="toggleTutorial('${esc(t.id)}')">${t.isActive ? 'شاردنەوە' : 'پیشاندان'}</button>
+            <button class="btn-danger" onclick="deleteTutorial('${esc(t.id)}')">سڕینەوە</button>
+          </div>
+        </div>
+      `).join('')
+    : `<div class="muted">هێشتا هیچ ڤیدیۆیەکی فێرکاری دانەنراوە</div>`;
+}
+
+window.editTutorial = (id) => {
+  const t = tutorials.find((x) => x.id === id);
+  if (!t) return;
+  editingTutId = id;
+  el('tutFormTitle').textContent = 'دەستکاری ڤیدیۆی فێرکاری';
+  el('tutClearBtn').classList.remove('hidden');
+  el('tutTitle').value = t.title;
+  el('tutUrl').value = t.youtubeUrl;
+  el('tutCaption').value = t.caption;
+  el('tutOrder').value = t.order;
+  el('tutActive').checked = t.isActive;
+  renderTutPreview();
+};
+
+window.toggleTutorial = async (id) => {
+  const t = tutorials.find((x) => x.id === id);
+  if (!t) return;
+  t.isActive = !t.isActive;
+  await patchFirestore(`tutorials/${t.id}`, { isActive: t.isActive });
+  renderTutorials();
+  showToast(t.isActive ? 'ڤیدیۆ چالاک کرا' : 'ڤیدیۆ شاردرایەوە');
+};
+
+window.deleteTutorial = async (id) => {
+  if (!confirm('دڵنیایت لە سڕینەوەی ئەم ڤیدیۆیە؟')) return;
+  await deleteFirestore(`tutorials/${id}`);
+  tutorials = tutorials.filter((x) => x.id !== id);
+  renderTutorials();
+  showToast('ڤیدیۆ سڕایەوە');
+};
+
+function clearTutForm() {
+  editingTutId = null;
+  el('tutFormTitle').textContent = 'زیادکردنی ڤیدیۆی فێرکاری نوێ';
+  el('tutClearBtn').classList.add('hidden');
+  el('tutTitle').value = '';
+  el('tutUrl').value = '';
+  el('tutCaption').value = '';
+  el('tutOrder').value = String(tutorials.length + 1);
+  el('tutActive').checked = true;
+  renderTutPreview();
+}
+
+el('tutClearBtn').onclick = clearTutForm;
+['tutTitle', 'tutUrl', 'tutCaption'].forEach((id) => {
+  el(id).oninput = renderTutPreview;
+});
+
+el('saveTutBtn').onclick = async () => {
+  const title = el('tutTitle').value.trim();
+  const youtubeUrl = el('tutUrl').value.trim();
+  const caption = el('tutCaption').value.trim();
+  const youtubeId = extractYoutubeId(youtubeUrl);
+  const order = parseInt(el('tutOrder').value, 10) || 1;
+  const isActive = el('tutActive').checked;
+
+  if (!title || !youtubeUrl) {
+    showToast('تکایە ناونیشان و لینکی یوتیوب بنووسە', true);
+    return;
+  }
+  const id = editingTutId || `tut_${Date.now()}`;
+  const item = {
+    id,
+    title,
+    caption,
+    youtubeUrl,
+    youtubeId,
+    order,
+    isActive,
+    createdAt: new Date().toISOString(),
+  };
+  await patchFirestore(`tutorials/${id}`, item);
+  const idx = tutorials.findIndex((x) => x.id === id);
+  if (idx >= 0) tutorials[idx] = item;
+  else tutorials.push(item);
+  tutorials.sort((a, b) => a.order - b.order);
+  clearTutForm();
+  renderTutorials();
+  showToast('ڤیدیۆی فێرکاری پاشەکەوت کرا');
+};

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Image,
   Pressable,
@@ -30,6 +31,8 @@ import {
   LogOut,
   Moon,
   Palette,
+  Play,
+  PlayCircle,
   Smartphone,
   Sun,
   Trash2,
@@ -46,6 +49,7 @@ import {
   TERMS_TEXT,
 } from '../data/settingsContent';
 import { exportUserBackup, importUserBackup } from '../db/database';
+import { fetchTutorialVideos, TutorialVideo } from '../services/firebaseAdmin';
 import {
   exportLocalBackupFile,
   fetchGoogleUserEmail,
@@ -87,17 +91,40 @@ export const SettingsScreen: React.FC = () => {
 
   const [busy, setBusy] = useState(false);
   const [openSection, setOpenSection] = useState<
-    'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'terms' | 'faq' | 'about' | 'aboutApp' | null
+    'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'tutorials' | 'terms' | 'faq' | 'about' | 'aboutApp' | null
   >(null);
+  const [tutorials, setTutorials] = useState<TutorialVideo[]>([]);
+  const [loadingTutorials, setLoadingTutorials] = useState(false);
   const [showCustomPalette, setShowCustomPalette] = useState(false);
   const [hexInput, setHexInput] = useState(() => accentColor ?? '#007AFF');
   const [spectrumWidth, setSpectrumWidth] = useState(260);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   const toggleSection = (
-    key: 'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'terms' | 'faq' | 'about' | 'aboutApp'
+    key: 'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'tutorials' | 'terms' | 'faq' | 'about' | 'aboutApp'
   ) => {
-    setOpenSection((prev) => (prev === key ? null : key));
+    setOpenSection((prev) => {
+      const next = prev === key ? null : key;
+      if (next === 'tutorials') {
+        setLoadingTutorials(true);
+        fetchTutorialVideos()
+          .then((list) => setTutorials(list))
+          .finally(() => setLoadingTutorials(false));
+      }
+      return next;
+    });
+  };
+
+  const openTutorialVideo = async (url: string) => {
+    try {
+      await WebBrowser.openBrowserAsync(url, {
+        presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+        enableBarCollapsing: true,
+        showTitle: true,
+      });
+    } catch {
+      Alert.alert(language === 'ku' ? 'هەڵە' : language === 'ar' ? 'خطأ' : 'Error', url);
+    }
   };
 
   const hslToHex = (h: number, s = 88, l = 52) => {
@@ -744,6 +771,104 @@ export const SettingsScreen: React.FC = () => {
           </Text>
         </View>
 
+        {/* Tutorial Videos (Inline Collapsible) */}
+        <GlassCard style={styles.card}>
+          <Pressable
+            onPress={() => toggleSection('tutorials')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
+              <PlayCircle size={18} color={theme.primary} />
+            </View>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {language === 'ku' ? 'ڤیدیۆی فێرکاری' : language === 'ar' ? 'فيديوهات تعليمية' : 'Tutorial Videos'}
+            </Text>
+            {openSection === 'tutorials' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
+
+          {openSection === 'tutorials' && (
+            <View style={{ marginTop: 14, gap: 12 }}>
+              {loadingTutorials ? (
+                <ActivityIndicator color={theme.primary} style={{ marginVertical: 16 }} />
+              ) : tutorials.length === 0 ? (
+                <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 13, textAlign: 'center', paddingVertical: 12 }}>
+                  {language === 'ku'
+                    ? 'هێشتا هیچ ڤیدیۆیەکی فێرکاری دانەنراوە'
+                    : language === 'ar'
+                    ? 'لا توجد فيديوهات تعليمية حالياً'
+                    : 'No tutorial videos available yet'}
+                </Text>
+              ) : (
+                tutorials.map((v) => (
+                  <Pressable
+                    key={v.id}
+                    onPress={() => openTutorialVideo(v.youtubeUrl)}
+                    style={[
+                      styles.tutFrame,
+                      {
+                        backgroundColor: theme.inputBg,
+                        borderColor: theme.primary + '55',
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.tutTitle,
+                        { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                      ]}
+                    >
+                      {v.title}
+                    </Text>
+
+                    {!!v.caption && (
+                      <View
+                        style={[
+                          styles.tutCaptionBox,
+                          {
+                            backgroundColor: theme.primarySoft,
+                            borderRightColor: rtl ? theme.primary : 'transparent',
+                            borderLeftColor: rtl ? 'transparent' : theme.primary,
+                            borderRightWidth: rtl ? 3 : 0,
+                            borderLeftWidth: rtl ? 0 : 3,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.tutCaptionText,
+                            { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
+                          ]}
+                        >
+                          {v.caption}
+                        </Text>
+                      </View>
+                    )}
+
+                    {!!v.youtubeId && (
+                      <View style={styles.tutThumbWrap}>
+                        <Image
+                          source={{ uri: `https://img.youtube.com/vi/${v.youtubeId}/hqdefault.jpg` }}
+                          style={styles.tutThumbImg}
+                          resizeMode="cover"
+                        />
+                        <View style={styles.tutPlayOverlay}>
+                          <View style={[styles.tutPlayBtn, { backgroundColor: theme.primary }]}>
+                            <Play size={22} color="#FFF" fill="#FFF" />
+                          </View>
+                        </View>
+                      </View>
+                    )}
+                  </Pressable>
+                ))
+              )}
+            </View>
+          )}
+        </GlassCard>
+
         {/* Terms (Inline Collapsible) */}
         <GlassCard style={styles.card}>
           <Pressable
@@ -1210,4 +1335,54 @@ const styles = StyleSheet.create({
   aboutTitle: { fontFamily: FONTS.bold, fontSize: 20, marginBottom: 4 },
   aboutSub: { fontFamily: FONTS.bold, fontSize: 13, marginBottom: 14, textAlign: 'center' },
   aboutBody: { fontFamily: FONTS.regular, fontSize: 14, lineHeight: 23, width: '100%' },
+  tutFrame: {
+    borderWidth: 1.5,
+    borderRadius: 20,
+    padding: 12,
+    gap: 10,
+  },
+  tutTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  tutCaptionBox: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  tutCaptionText: {
+    fontFamily: FONTS.regular,
+    fontSize: 13,
+    lineHeight: 21,
+  },
+  tutThumbWrap: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+    position: 'relative',
+  },
+  tutThumbImg: {
+    width: '100%',
+    height: '100%',
+  },
+  tutPlayOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(0,0,0,0.32)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tutPlayBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

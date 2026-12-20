@@ -242,3 +242,56 @@ export async function pullUserPolicyFromFirebase(userId: string): Promise<{
     return null;
   }
 }
+
+export interface TutorialVideo {
+  id: string;
+  title: string;
+  caption: string;
+  youtubeUrl: string;
+  youtubeId: string;
+  order: number;
+  isActive: boolean;
+}
+
+export function extractYoutubeId(url: string): string {
+  const m = String(url || '').match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
+  );
+  return m ? m[1] : '';
+}
+
+export async function fetchTutorialVideos(): Promise<TutorialVideo[]> {
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return [];
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/tutorials?pageSize=100&key=${cfg.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const json = (await res.json()) as {
+      documents?: Array<{ name?: string; fields?: Record<string, Record<string, unknown>> }>;
+    };
+    if (!json.documents) return [];
+    return json.documents
+      .map((doc) => {
+        const f = doc.fields ?? {};
+        const str = (k: string) => (f[k]?.stringValue as string) ?? '';
+        const num = (k: string) => Number(f[k]?.integerValue ?? f[k]?.doubleValue ?? 0);
+        const bool = (k: string) =>
+          f[k]?.booleanValue !== undefined ? Boolean(f[k]?.booleanValue) : true;
+        const youtubeUrl = str('youtubeUrl');
+        return {
+          id: str('id') || (doc.name ? doc.name.split('/').pop() ?? '' : ''),
+          title: str('title'),
+          caption: str('caption'),
+          youtubeUrl,
+          youtubeId: str('youtubeId') || extractYoutubeId(youtubeUrl),
+          order: num('order') || 1,
+          isActive: bool('isActive'),
+        };
+      })
+      .filter((t) => t.isActive && (t.youtubeUrl || t.youtubeId))
+      .sort((a, b) => a.order - b.order);
+  } catch {
+    return [];
+  }
+}
