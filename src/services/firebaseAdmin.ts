@@ -363,3 +363,30 @@ export async function fetchTutorialVideos(): Promise<TutorialVideo[]> {
     return [];
   }
 }
+
+export async function submitUserFeedback(input: {
+  type: 'help' | 'feedback';
+  optionalName: string;
+  message: string;
+  userId?: string;
+  username?: string;
+}): Promise<boolean> {
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return false;
+  try {
+    const id = `fb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    await firestoreUpsertDoc(cfg, `feedback/${id}`, {
+      id,
+      type: input.type,
+      optionalName: input.optionalName.trim(),
+      message: input.message.trim(),
+      userId: input.userId || '',
+      username: input.username || '',
+      platform: Platform.OS,
+      createdAt: new Date().toISOString(),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}

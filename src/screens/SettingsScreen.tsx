@@ -29,12 +29,15 @@ import {
   HelpCircle,
   Info,
   LogOut,
+  MessageSquarePlus,
   Moon,
   Palette,
   Play,
   PlayCircle,
+  Send,
   Smartphone,
   Sun,
+  LifeBuoy,
   Trash2,
   Upload,
 } from 'lucide-react-native';
@@ -49,7 +52,7 @@ import {
   TERMS_TEXT,
 } from '../data/settingsContent';
 import { exportUserBackup, importUserBackup } from '../db/database';
-import { fetchTutorialVideos, TutorialVideo } from '../services/firebaseAdmin';
+import { fetchTutorialVideos, submitUserFeedback, TutorialVideo } from '../services/firebaseAdmin';
 import {
   exportLocalBackupFile,
   fetchGoogleUserEmail,
@@ -91,17 +94,22 @@ export const SettingsScreen: React.FC = () => {
 
   const [busy, setBusy] = useState(false);
   const [openSection, setOpenSection] = useState<
-    'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'tutorials' | 'terms' | 'faq' | 'about' | 'aboutApp' | null
+    'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'tutorials' | 'help' | 'feedback' | 'terms' | 'faq' | 'about' | 'aboutApp' | null
   >(null);
   const [tutorials, setTutorials] = useState<TutorialVideo[]>([]);
   const [loadingTutorials, setLoadingTutorials] = useState(false);
+  const [helpName, setHelpName] = useState('');
+  const [helpMsg, setHelpMsg] = useState('');
+  const [fbName, setFbName] = useState('');
+  const [fbMsg, setFbMsg] = useState('');
+  const [sendingFb, setSendingFb] = useState(false);
   const [showCustomPalette, setShowCustomPalette] = useState(false);
   const [hexInput, setHexInput] = useState(() => accentColor ?? '#007AFF');
   const [spectrumWidth, setSpectrumWidth] = useState(260);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   const toggleSection = (
-    key: 'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'tutorials' | 'terms' | 'faq' | 'about' | 'aboutApp'
+    key: 'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'tutorials' | 'help' | 'feedback' | 'terms' | 'faq' | 'about' | 'aboutApp'
   ) => {
     setOpenSection((prev) => {
       const next = prev === key ? null : key;
@@ -891,6 +899,168 @@ export const SettingsScreen: React.FC = () => {
           )}
         </GlassCard>
 
+        {/* Help / Support (Inline Collapsible) */}
+        <GlassCard style={styles.card}>
+          <Pressable
+            onPress={() => toggleSection('help')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.successSoft }]}>
+              <LifeBuoy size={18} color={theme.success} />
+            </View>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {language === 'ku' ? 'یارمەتی و پشتگیری' : language === 'ar' ? 'المساعدة والدعم' : 'Help & Support'}
+            </Text>
+            {openSection === 'help' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
+
+          {openSection === 'help' && (
+            <View style={{ marginTop: 14, gap: 10 }}>
+              <Text style={[styles.desc, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left', marginTop: 0 }]}>
+                {language === 'ku'
+                  ? 'هەر پرسیار یان کێشەیەکت هەیە بینووسە تا تیمەکەمان یارمەتیت بدەن (پەیوەندی خێرا: 07508229696).'
+                  : language === 'ar'
+                  ? 'اكتب استفسارك أو مشكلتك وسيساعدك فريقنا فوراً.'
+                  : 'Describe your question or issue and our team will assist you.'}
+              </Text>
+              <TextInput
+                value={helpName}
+                onChangeText={setHelpName}
+                placeholder={language === 'ku' ? 'ناوت (ئارەزوومەندانە / ئیختیاری)' : language === 'ar' ? 'الاسم (اختياري)' : 'Your name (optional)'}
+                placeholderTextColor={theme.textMuted}
+                style={[styles.input, { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' }]}
+              />
+              <TextInput
+                value={helpMsg}
+                onChangeText={setHelpMsg}
+                multiline
+                placeholder={language === 'ku' ? 'تێبینی یان کێشەکەت بنووسە (پێویستە)...' : language === 'ar' ? 'اكتب ملاحظتك أو مشكلتك...' : 'Write your message (required)...'}
+                placeholderTextColor={theme.textMuted}
+                style={[styles.input, { minHeight: 84, textAlignVertical: 'top', color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' }]}
+              />
+              <Pressable
+                disabled={sendingFb}
+                onPress={async () => {
+                  if (!helpMsg.trim()) {
+                    Alert.alert(t('fillAllFields'));
+                    return;
+                  }
+                  setSendingFb(true);
+                  const ok = await submitUserFeedback({
+                    type: 'help',
+                    optionalName: helpName,
+                    message: helpMsg,
+                    userId: user?.id,
+                    username: user?.username,
+                  });
+                  setSendingFb(false);
+                  if (ok) {
+                    setHelpName('');
+                    setHelpMsg('');
+                    Alert.alert(
+                      language === 'ku' ? 'نێردرا' : language === 'ar' ? 'تم الإرسال' : 'Sent',
+                      language === 'ku' ? 'داواکاری یارمەتییەکەت گەیشتە بەڕێوەبەر.' : 'Your help request has been sent.'
+                    );
+                  } else {
+                    Alert.alert(t('syncError'));
+                  }
+                }}
+                style={[styles.actionBtn, { backgroundColor: theme.success }]}
+              >
+                <Send size={16} color="#FFFFFF" />
+                <Text style={styles.actionText}>
+                  {language === 'ku' ? 'ناردنی داواکاری یارمەتی' : language === 'ar' ? 'إرسال طلب المساعدة' : 'Send Help Request'}
+                </Text>
+              </Pressable>
+            </View>
+          )}
+        </GlassCard>
+
+        {/* Feedback & Suggestions (Inline Collapsible) */}
+        <GlassCard style={styles.card}>
+          <Pressable
+            onPress={() => toggleSection('feedback')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.infoSoft }]}>
+              <MessageSquarePlus size={18} color={theme.info} />
+            </View>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {language === 'ku' ? 'پێشنیار و فیدباک' : language === 'ar' ? 'الاقتراحات والملاحظات' : 'Feedback & Suggestions'}
+            </Text>
+            {openSection === 'feedback' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
+
+          {openSection === 'feedback' && (
+            <View style={{ marginTop: 14, gap: 10 }}>
+              <Text style={[styles.desc, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left', marginTop: 0 }]}>
+                {language === 'ku'
+                  ? 'بۆچوون و پێشنیارەکانت بۆ باشترکردنی ئەپەکە بنووسە؛ ڕاستەوخۆ دەگاتە ئەدمین پانێڵ.'
+                  : language === 'ar'
+                  ? 'شاركنا اقتراحاتك لتطوير التطبيق؛ ستصل مباشرة إلى لوحة الإدارة.'
+                  : 'Share your suggestions to improve the app; sent directly to the admin panel.'}
+              </Text>
+              <TextInput
+                value={fbName}
+                onChangeText={setFbName}
+                placeholder={language === 'ku' ? 'ناوت (ئارەزوومەندانە / ئیختیاری)' : language === 'ar' ? 'الاسم (اختياري)' : 'Your name (optional)'}
+                placeholderTextColor={theme.textMuted}
+                style={[styles.input, { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' }]}
+              />
+              <TextInput
+                value={fbMsg}
+                onChangeText={setFbMsg}
+                multiline
+                placeholder={language === 'ku' ? 'پێشنیار یان تێبینییەکەت بنووسە (پێویستە)...' : language === 'ar' ? 'اكتب اقتراحك أو ملاحظتك...' : 'Write your suggestion (required)...'}
+                placeholderTextColor={theme.textMuted}
+                style={[styles.input, { minHeight: 84, textAlignVertical: 'top', color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' }]}
+              />
+              <Pressable
+                disabled={sendingFb}
+                onPress={async () => {
+                  if (!fbMsg.trim()) {
+                    Alert.alert(t('fillAllFields'));
+                    return;
+                  }
+                  setSendingFb(true);
+                  const ok = await submitUserFeedback({
+                    type: 'feedback',
+                    optionalName: fbName,
+                    message: fbMsg,
+                    userId: user?.id,
+                    username: user?.username,
+                  });
+                  setSendingFb(false);
+                  if (ok) {
+                    setFbName('');
+                    setFbMsg('');
+                    Alert.alert(
+                      language === 'ku' ? 'سوپاس!' : language === 'ar' ? 'شكراً لك!' : 'Thank You!',
+                      language === 'ku' ? 'پێشنیارەکەت بە سەرکەوتوویی نێردرا.' : 'Your feedback was sent successfully.'
+                    );
+                  } else {
+                    Alert.alert(t('syncError'));
+                  }
+                }}
+                style={[styles.actionBtn, { backgroundColor: theme.info }]}
+              >
+                <Send size={16} color="#FFFFFF" />
+                <Text style={styles.actionText}>
+                  {language === 'ku' ? 'ناردنی فیدباک و پێشنیار' : language === 'ar' ? 'إرسال الملاحظة' : 'Send Feedback'}
+                </Text>
+              </Pressable>
+            </View>
+          )}
+        </GlassCard>
+
         {/* Terms (Inline Collapsible) */}
         <GlassCard style={styles.card}>
           <Pressable
@@ -1406,5 +1576,13 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  input: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontFamily: FONTS.regular,
+    fontSize: 14,
   },
 });

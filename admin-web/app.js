@@ -529,7 +529,7 @@ async function handleLoginSubmit(e) {
   el('loginError').classList.add('hidden');
   el('loginView').classList.add('hidden');
   el('dashboardView').classList.remove('hidden');
-  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials(), fetchSurveyConfig()]);
+  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials(), fetchSurveyConfig(), fetchFeedback()]);
 }
 
 el('loginForm').onsubmit = handleLoginSubmit;
@@ -551,7 +551,7 @@ el('langBtn').onclick = () => {
 };
 
 el('refreshBtn').onclick = async () => {
-  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials(), fetchSurveyConfig()]);
+  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials(), fetchSurveyConfig(), fetchFeedback()]);
   showToast('داتاکان نوێ کرانەوە');
 };
 
@@ -778,7 +778,7 @@ el('createUserBtn').onclick = async () => {
 if (localStorage.getItem(SESSION_KEY) === 'true') {
   el('loginView').classList.add('hidden');
   el('dashboardView').classList.remove('hidden');
-  Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials(), fetchSurveyConfig()]);
+  Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials(), fetchSurveyConfig(), fetchFeedback()]);
 }
 
 setInterval(() => {
@@ -1157,3 +1157,78 @@ if (el('saveSurveyBtn')) {
     showToast('پرسیارەکانی ڕاپرسی پاشەکەوت کران و بۆ ئەپ نێردران');
   };
 }
+
+// --- Help & Feedback Inbox ---
+let feedbacks = [];
+let fbFilter = 'all';
+
+async function fetchFeedback() {
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${fbCfg.projectId}/databases/(default)/documents/feedback?pageSize=200&key=${fbCfg.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const json = await res.json();
+    feedbacks = (json.documents || []).map((d) => {
+      const f = d.fields || {};
+      const str = (k) => (f[k] && f[k].stringValue) || '';
+      const docId = d.name ? d.name.split('/').pop() : '';
+      return {
+        id: str('id') || docId,
+        type: str('type') || 'feedback',
+        optionalName: str('optionalName'),
+        message: str('message'),
+        username: str('username'),
+        platform: str('platform').toLowerCase(),
+        createdAt: str('createdAt'),
+      };
+    }).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    renderFeedbackList();
+  } catch {}
+}
+
+function renderFeedbackList() {
+  const container = el('feedbackList');
+  if (!container) return;
+  const list = feedbacks.filter((item) => fbFilter === 'all' || item.type === fbFilter);
+  container.innerHTML = list.length
+    ? list.map((item) => {
+        const isHelp = item.type === 'help';
+        const displayName = item.optionalName || (item.username ? `@${item.username}` : 'بەکارهێنەر');
+        return `
+          <div class="glass-card user-card">
+            <div class="user-head">
+              <div class="user-meta">
+                <strong>${esc(displayName)} ${item.username ? `<span class="muted">@${esc(item.username)}</span>` : ''}</strong>
+                <span class="muted small-txt">${item.createdAt ? item.createdAt.slice(0, 16).replace('T', ' ') : ''}</span>
+              </div>
+              <div style="display:flex;gap:6px;">
+                ${item.platform ? `<span class="badge ${item.platform === 'ios' ? 'ios' : 'android'}">${item.platform === 'ios' ? '🍎 iOS' : '🤖 Android'}</span>` : ''}
+                <span class="badge ${isHelp ? 'suspended' : 'pro'}">${isHelp ? '🆘 یارمەتی' : '💡 فیدباک'}</span>
+              </div>
+            </div>
+            <div class="tut-caption-box">${esc(item.message)}</div>
+            <div class="user-actions">
+              <button class="btn-danger" onclick="deleteFeedback('${esc(item.id)}')">سڕینەوە</button>
+            </div>
+          </div>
+        `;
+      }).join('')
+    : `<div class="muted">هێشتا هیچ نامەیەکی یارمەتی یان فیدباک نەهاتووە</div>`;
+}
+
+window.deleteFeedback = async (id) => {
+  if (!confirm('دڵنیایت لە سڕینەوەی ئەم نامەیە؟')) return;
+  await deleteFirestore(`feedback/${id}`);
+  feedbacks = feedbacks.filter((x) => x.id !== id);
+  renderFeedbackList();
+  showToast('نامەکە سڕایەوە');
+};
+
+document.querySelectorAll('.fb-filter').forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll('.fb-filter').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    fbFilter = btn.dataset.fb;
+    renderFeedbackList();
+  };
+});

@@ -10,5 +10,8 @@ service cloud.firestore {
     match /tutorials/{tutId} {
       allow read, write: if true;
     }
+    match /feedback/{fbId} {
+      allow read, write: if true;
+    }
   }
 }
