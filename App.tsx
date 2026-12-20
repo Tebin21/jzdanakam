@@ -23,6 +23,7 @@ import { RemindersPlansScreen } from './src/screens/RemindersPlansScreen';
 import { DebtsScreen } from './src/screens/DebtsScreen';
 import { ReportsScreen } from './src/screens/ReportsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { AiChatScreen } from './src/screens/AiChatScreen';
 import { Transaction, TransactionType, WalletId } from './src/types';
 
 const MainAppShell: React.FC = () => {
@@ -33,6 +34,7 @@ const MainAppShell: React.FC = () => {
   const [addType, setAddType] = useState<TransactionType>('expense');
   const [addWallet, setAddWallet] = useState<WalletId>('fib');
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
 
   if (!ready) {
     return (
@@ -106,6 +108,7 @@ const MainAppShell: React.FC = () => {
           <DashboardScreen
             onOpenAdd={openAddModal}
             onSelectTx={setSelectedTx}
+            onOpenAi={() => setAiOpen(true)}
             onGoToTab={(tab) => {
               if (tab === 'history') {
                 setReportsSubTab('history');
@@ -148,6 +151,8 @@ const MainAppShell: React.FC = () => {
       />
 
       <UpgradeLimitModal />
+
+      <AiChatScreen visible={aiOpen} onClose={() => setAiOpen(false)} />
     </LiquidBackground>
   );
 };

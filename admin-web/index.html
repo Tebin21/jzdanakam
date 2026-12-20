@@ -69,6 +69,10 @@
           <span class="nav-ico">💬</span>
           <span>یارمەتی و فیدباک</span>
         </button>
+        <button class="tab-btn" data-tab="ai">
+          <span class="nav-ico">🤖</span>
+          <span>زیرەکی دەستکرد (AI)</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -105,6 +109,7 @@
         <button class="tab-btn" data-tab="tutorials">🎬 فێرکاری</button>
         <button class="tab-btn" data-tab="survey">📋 ڕاپرسی</button>
         <button class="tab-btn" data-tab="feedback">💬 فیدباک</button>
+        <button class="tab-btn" data-tab="ai">🤖 AI</button>
       </nav>
 
       <main class="content-area">
@@ -535,6 +540,58 @@
             <div id="feedbackList" class="users-grid" style="margin-top:14px;"></div>
           </div>
         </section>
+
+        <!-- Tab 8: AI Assistant Settings -->
+        <section id="tab-ai" class="tab-panel hidden">
+          <div class="glass-card">
+            <div class="card-head">
+              <div>
+                <h2 style="margin:0;">ڕێکخستنی زیرەکی دەستکرد (Claude / Gemini / OpenAI)</h2>
+                <p class="muted" style="margin:4px 0 0;">لێرەوە API Key دابنێ و زیرەکی دەستکرد بۆ بەکارهێنەران چالاک بکە. دوای تەواوبوونی سنووری نامەکان، داوای پەیوەندی بە تۆ دەکات.</p>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-top:16px;">
+              <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+                <input id="aiEnabledToggle" type="checkbox" style="width:18px;height:18px;" />
+                <span>چالاککردنی زیرەکی دەستکرد لە ناو ئەپەکەدا (Global AI Enable)</span>
+              </label>
+
+              <div class="grid-2" style="margin-top:10px;">
+                <div>
+                  <label>جۆری AI (Provider)</label>
+                  <select id="aiProviderSelect">
+                    <option value="gemini">Google Gemini</option>
+                    <option value="claude">Anthropic Claude</option>
+                    <option value="openai">OpenAI (ChatGPT)</option>
+                  </select>
+                </div>
+                <div>
+                  <label>ناوی مۆدێل (Model)</label>
+                  <input id="aiModelInput" type="text" placeholder="gemini-2.0-flash" />
+                </div>
+              </div>
+
+              <label>API Key</label>
+              <input id="aiApiKeyInput" type="password" placeholder="sk-... یان AIza..." autocomplete="off" />
+
+              <div class="grid-2">
+                <div>
+                  <label>سنووری نامەی خۆڕایی (بنەڕەتی: 5 نامە)</label>
+                  <input id="aiDefaultLimitInput" type="number" min="1" value="5" />
+                </div>
+                <div>
+                  <label>ژمارەی پەیوەندی بۆ بەرزکردنەوە</label>
+                  <input id="aiSupportPhoneInput" type="text" value="0708229696" />
+                </div>
+              </div>
+
+              <div style="margin-top:14px;">
+                <button id="saveAiConfigBtn" class="btn-primary">پاشەکەوتکردنی ڕێکخستنی AI</button>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -569,6 +626,20 @@
             <input id="uTotal" type="number" value="-1" />
           </div>
         </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div>
+            <label>سنووری نامەی AI (0=گشتی، -1=بێسنوور)</label>
+            <input id="uAiLimit" type="number" value="0" />
+          </div>
+          <div>
+            <label>نامەی AI بەکارهێنراو (0 بۆ سفرکردنەوە)</label>
+            <input id="uAiUsed" type="number" min="0" value="0" />
+          </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;">
+          <input id="uAiEnabled" type="checkbox" checked style="width:16px;height:16px;" />
+          <span>زیرەکی دەستکرد بۆ ئەم بەکارهێنەرە چالاک بێت</span>
+        </label>
       </div>
       <div class="modal-actions">
         <button id="saveUpgradeBtn" class="btn-primary">پاشەکەوت و بەرزکردنەوە</button>
@@ -606,6 +677,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=10"></script>
+  <script src="./app.js?v=11"></script>
 </body>
 </html>

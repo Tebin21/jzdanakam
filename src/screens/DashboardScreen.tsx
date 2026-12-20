@@ -20,6 +20,7 @@ import {
   EyeOff,
   HandCoins,
   Moon,
+  Sparkles,
   Sun,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
@@ -32,9 +33,10 @@ interface Props {
   onOpenAdd: (type?: TransactionType, wallet?: WalletId) => void;
   onSelectTx: (tx: Transaction) => void;
   onGoToTab: (tab: string) => void;
+  onOpenAi: () => void;
 }
 
-export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoToTab }) => {
+export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoToTab, onOpenAi }) => {
   const {
     user,
     theme,
@@ -167,16 +169,32 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
             </Text>
           </View>
 
-          <Pressable
-            onPress={toggleTheme}
-            style={[styles.themeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
-          >
-            {themeMode === 'dark' ? (
-              <Sun size={18} color={theme.warning} />
-            ) : (
-              <Moon size={18} color={theme.primary} />
-            )}
-          </Pressable>
+          <View style={[styles.headerActions, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <Pressable
+              onPress={onOpenAi}
+              style={[
+                styles.aiHeaderBtn,
+                { backgroundColor: theme.primarySoft, borderColor: theme.primary },
+                { flexDirection: rtl ? 'row-reverse' : 'row' },
+              ]}
+            >
+              <Sparkles size={15} color={theme.primary} />
+              <Text style={[styles.aiHeaderText, { color: theme.primary }]}>
+                {language === 'ar' ? 'الذكاء الاصطناعي' : language === 'en' ? 'AI Chat' : 'زیرەکی دەستکرد'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={toggleTheme}
+              style={[styles.themeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
+            >
+              {themeMode === 'dark' ? (
+                <Sun size={18} color={theme.warning} />
+              ) : (
+                <Moon size={18} color={theme.primary} />
+              )}
+            </Pressable>
+          </View>
         </View>
 
         {/* 5-Day Date Filter Bar (Shown only when Calendar icon is tapped) */}
@@ -538,6 +556,23 @@ const styles = StyleSheet.create({
   },
   helloText: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 24 },
   userName: { fontFamily: FONTS.bold, fontSize: 17, lineHeight: 24 },
+  headerActions: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  aiHeaderBtn: {
+    height: 38,
+    paddingHorizontal: 11,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  aiHeaderText: {
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+  },
   themeBtn: {
     width: 40,
     height: 40,

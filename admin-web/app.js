@@ -139,6 +139,9 @@ async function fetchUsers() {
         expenseIQD: num('expenseIQD'),
         platform: str('platform').toLowerCase(),
         osVersion: str('osVersion'),
+        aiEnabled: f.aiEnabled?.booleanValue !== undefined ? Boolean(f.aiEnabled.booleanValue) : true,
+        aiLimit: num('aiLimit'),
+        aiUsedCount: num('aiUsedCount'),
         wallets,
         surveyAnswers,
       };
@@ -453,6 +456,9 @@ window.openUserModal = (id) => {
   el('uNote').value = editingUser.adminNote || '';
   el('uDaily').value = editingUser.dailyLimit;
   el('uTotal').value = editingUser.totalLimit;
+  el('uAiEnabled').checked = editingUser.aiEnabled !== false;
+  el('uAiLimit').value = editingUser.aiLimit ?? 0;
+  el('uAiUsed').value = editingUser.aiUsedCount ?? 0;
   el('userModal').classList.remove('hidden');
 };
 
@@ -529,7 +535,7 @@ async function handleLoginSubmit(e) {
   el('loginError').classList.add('hidden');
   el('loginView').classList.add('hidden');
   el('dashboardView').classList.remove('hidden');
-  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials(), fetchSurveyConfig(), fetchFeedback()]);
+  await Promise.allSettled([fetchGlobalPolicy(), fetchAiConfigAdmin(), fetchUsers(), fetchTutorials(), fetchSurveyConfig(), fetchFeedback()]);
 }
 
 el('loginForm').onsubmit = handleLoginSubmit;
@@ -551,7 +557,7 @@ el('langBtn').onclick = () => {
 };
 
 el('refreshBtn').onclick = async () => {
-  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials(), fetchSurveyConfig(), fetchFeedback()]);
+  await Promise.allSettled([fetchGlobalPolicy(), fetchAiConfigAdmin(), fetchUsers(), fetchTutorials(), fetchSurveyConfig(), fetchFeedback()]);
   showToast('داتاکان نوێ کرانەوە');
 };
 
@@ -695,6 +701,9 @@ el('saveUpgradeBtn').onclick = async () => {
   editingUser.adminNote = el('uNote').value.trim();
   editingUser.dailyLimit = parseInt(el('uDaily').value, 10);
   editingUser.totalLimit = parseInt(el('uTotal').value, 10);
+  editingUser.aiEnabled = Boolean(el('uAiEnabled').checked);
+  editingUser.aiLimit = parseInt(el('uAiLimit').value, 10) || 0;
+  editingUser.aiUsedCount = Math.max(0, parseInt(el('uAiUsed').value, 10) || 0);
   editingUser.isCustomOverride = true;
   editingUser.isSuspended = false;
 
@@ -704,6 +713,9 @@ el('saveUpgradeBtn').onclick = async () => {
     adminNote: editingUser.adminNote,
     dailyLimit: editingUser.dailyLimit,
     totalLimit: editingUser.totalLimit,
+    aiEnabled: editingUser.aiEnabled,
+    aiLimit: editingUser.aiLimit,
+    aiUsedCount: editingUser.aiUsedCount,
     isCustomOverride: true,
     isSuspended: false,
   });
@@ -1232,3 +1244,49 @@ document.querySelectorAll('.fb-filter').forEach((btn) => {
     renderFeedbackList();
   };
 });
+
+async function fetchAiConfigAdmin() {
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${fbCfg.projectId}/databases/(default)/documents/admin_config/ai_config?key=${fbCfg.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const doc = await res.json();
+    const f = doc.fields || {};
+    const str = (k, d = '') => f[k]?.stringValue ?? d;
+    const num = (k, d = 0) => Number(f[k]?.integerValue ?? f[k]?.doubleValue ?? d);
+    const bool = (k, d = false) => (f[k]?.booleanValue !== undefined ? Boolean(f[k].booleanValue) : d);
+    el('aiEnabledToggle').checked = bool('aiEnabled', false);
+    el('aiProviderSelect').value = str('provider', 'gemini');
+    el('aiModelInput').value = str('model', 'gemini-2.0-flash');
+    el('aiApiKeyInput').value = str('apiKey', '');
+    el('aiDefaultLimitInput').value = num('defaultAiLimit', 5) || 5;
+    el('aiSupportPhoneInput').value = str('supportPhone', '0708229696') || '0708229696';
+  } catch {}
+}
+
+el('aiProviderSelect').onchange = () => {
+  const p = el('aiProviderSelect').value;
+  if (p === 'claude') el('aiModelInput').value = 'claude-3-5-sonnet-latest';
+  else if (p === 'openai') el('aiModelInput').value = 'gpt-4o-mini';
+  else el('aiModelInput').value = 'gemini-2.0-flash';
+};
+
+el('saveAiConfigBtn').onclick = async () => {
+  const aiEnabled = Boolean(el('aiEnabledToggle').checked);
+  const provider = el('aiProviderSelect').value || 'gemini';
+  const model = el('aiModelInput').value.trim() || 'gemini-2.0-flash';
+  const apiKey = el('aiApiKeyInput').value.trim();
+  const defaultAiLimit = Math.max(1, parseInt(el('aiDefaultLimitInput').value, 10) || 5);
+  const supportPhone = el('aiSupportPhoneInput').value.trim() || '0708229696';
+
+  await patchFirestore('admin_config/ai_config', {
+    aiEnabled,
+    provider,
+    model,
+    apiKey,
+    defaultAiLimit,
+    supportPhone,
+    updatedAt: new Date().toISOString(),
+  });
+  showToast('ڕێکخستنی زیرەکی دەستکرد پاشەکەوت کرا');
+};

@@ -390,3 +390,96 @@ export async function submitUserFeedback(input: {
     return false;
   }
 }
+
+export type AiProvider = 'gemini' | 'claude' | 'openai';
+
+export interface AiConfig {
+  aiEnabled: boolean;
+  provider: AiProvider;
+  apiKey: string;
+  model: string;
+  defaultAiLimit: number;
+  supportPhone: string;
+}
+
+export interface UserAiQuota {
+  aiEnabled: boolean;
+  aiLimit: number; // -1 = unlimited, 0 = inherit defaultAiLimit, >0 = custom limit
+  aiUsedCount: number;
+}
+
+export async function fetchAiConfig(): Promise<AiConfig> {
+  const fallback: AiConfig = {
+    aiEnabled: false,
+    provider: 'gemini',
+    apiKey: '',
+    model: 'gemini-2.0-flash',
+    defaultAiLimit: 5,
+    supportPhone: '0708229696',
+  };
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return fallback;
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/admin_config/ai_config?key=${cfg.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return fallback;
+    const doc = (await res.json()) as { fields?: Record<string, Record<string, unknown>> };
+    const f = doc.fields;
+    if (!f) return fallback;
+    const str = (k: string, d = '') => (f[k]?.stringValue as string) ?? d;
+    const num = (k: string, d = 0) => Number(f[k]?.integerValue ?? f[k]?.doubleValue ?? d);
+    const bool = (k: string, d = false) =>
+      f[k]?.booleanValue !== undefined ? Boolean(f[k]?.booleanValue) : d;
+    const providerRaw = str('provider', 'gemini');
+    const provider: AiProvider =
+      providerRaw === 'claude' || providerRaw === 'openai' ? providerRaw : 'gemini';
+    return {
+      aiEnabled: bool('aiEnabled', false),
+      provider,
+      apiKey: str('apiKey', ''),
+      model: str(
+        'model',
+        provider === 'claude'
+          ? 'claude-3-5-sonnet-latest'
+          : provider === 'openai'
+          ? 'gpt-4o-mini'
+          : 'gemini-2.0-flash'
+      ),
+      defaultAiLimit: num('defaultAiLimit', 5) || 5,
+      supportPhone: str('supportPhone', '0708229696') || '0708229696',
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export async function fetchUserAiQuota(userId: string): Promise<UserAiQuota> {
+  const fallback: UserAiQuota = { aiEnabled: true, aiLimit: 0, aiUsedCount: 0 };
+  if (!userId) return fallback;
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return fallback;
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/users/${userId}?key=${cfg.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return fallback;
+    const doc = (await res.json()) as { fields?: Record<string, Record<string, unknown>> };
+    const f = doc.fields;
+    if (!f) return fallback;
+    return {
+      aiEnabled: f.aiEnabled?.booleanValue !== undefined ? Boolean(f.aiEnabled.booleanValue) : true,
+      aiLimit: Number(f.aiLimit?.integerValue ?? f.aiLimit?.doubleValue ?? 0),
+      aiUsedCount: Number(f.aiUsedCount?.integerValue ?? f.aiUsedCount?.doubleValue ?? 0),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export async function incrementUserAiUsage(userId: string, nextCount: number): Promise<void> {
+  if (!userId) return;
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return;
+  await firestoreUpsertDoc(cfg, `users/${userId}`, {
+    aiUsedCount: nextCount,
+  }).catch(() => {});
+}
