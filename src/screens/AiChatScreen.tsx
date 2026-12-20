@@ -547,7 +547,13 @@ If an image of a receipt or item with a price is sent, extract the price, item/c
     }
 
     const autoModels: Record<string, string[]> = {
-      gemini: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro'],
+      gemini: [
+        'gemini-3.5-flash-lite',
+        'gemini-3.5-flash',
+        'gemini-flash-latest',
+        'gemini-flash-lite-latest',
+        'gemini-2.5-flash',
+      ],
       claude: ['claude-sonnet-4-20250514', 'claude-3-5-sonnet-latest', 'claude-3-5-haiku-latest'],
       openai: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini'],
     };

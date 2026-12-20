@@ -413,7 +413,7 @@ export async function fetchAiConfig(): Promise<AiConfig> {
     aiEnabled: false,
     provider: 'gemini',
     apiKey: '',
-    model: 'gemini-2.0-flash',
+    model: 'auto',
     defaultAiLimit: 5,
     supportPhone: '0708229696',
   };
@@ -443,7 +443,7 @@ export async function fetchAiConfig(): Promise<AiConfig> {
           ? 'claude-3-5-sonnet-latest'
           : provider === 'openai'
           ? 'gpt-4o-mini'
-          : 'gemini-2.0-flash'
+          : 'auto'
       ),
       defaultAiLimit: num('defaultAiLimit', 5) || 5,
       supportPhone: str('supportPhone', '0708229696') || '0708229696',

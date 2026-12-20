@@ -1248,10 +1248,10 @@ document.querySelectorAll('.fb-filter').forEach((btn) => {
 const AI_MODEL_PRESETS = {
   gemini: [
     { value: 'auto', label: '✨ خۆکارانە (باشترین مۆدێلی کارا)' },
-    { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash (نوێترین و خێرا)' },
-    { value: 'gemini-2.0-flash', label: 'gemini-2.0-flash (باشترین هاوسەنگی)' },
-    { value: 'gemini-1.5-flash', label: 'gemini-1.5-flash' },
-    { value: 'gemini-1.5-pro', label: 'gemini-1.5-pro (زیرەکتر)' },
+    { value: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite (خێرا و کارا)' },
+    { value: 'gemini-3.5-flash', label: 'gemini-3.5-flash (نوێترین و زیرەکتر)' },
+    { value: 'gemini-flash-latest', label: 'gemini-flash-latest (دوایین فلاش)' },
+    { value: 'gemini-pro-latest', label: 'gemini-pro-latest (پڕۆ)' },
   ],
   claude: [
     { value: 'auto', label: '✨ خۆکارانە (باشترین مۆدێلی کارا)' },
@@ -1421,9 +1421,6 @@ async function runLiveAiCheck(showToastResult = false) {
         : '🟡 کلیلەکە کار دەکات، بەڵام سەح لە <strong>«چالاککردنی زیرەکی دەستکرد لە ناو ئەپەکەدا»</strong> بدە تا لە ئەپەکەدا بکرێتەوە!';
       setAiStatusBox(isEnabled ? 'ok' : 'warn', `✅ <strong>ئەکتیڤە و کار دەکات!</strong> (مۆدێل: <code>${esc(workingModel)}</code>)<br/>${appFlag}`);
       if (showToastResult) showToast(`✅ کلیل و مۆدێلی ${workingModel} بە سەرکەوتوویی کار دەکات!`);
-    } else if (provider === 'gemini' && apiKey.startsWith('AQ.')) {
-      setAiStatusBox('err', '❌ <strong>ئەم کلیلە (AQ...) کار ناکات!</strong><br/>ئەمە کلیلی Vertex AIـە و ڕێگەپێدانی نییە. تکایە لە Google AI Studio کلیلێک دروست بکە کە بە <code>AIza...</code> دەست پێبکات.');
-      if (showToastResult) showToast('❌ کلیلی AQ... کار ناکات! تکایە کلیلی AIza... بهێنە', true);
     } else {
       setAiStatusBox('err', `❌ <strong>کلیلەکە کار ناکات یان مۆدێلەکە بەردەست نییە</strong> (${esc(lastStatus || 'Error')}).`);
       if (showToastResult) showToast('❌ هیچ مۆدێلێک بەم کلیلە وەڵامی نەدایەوە، کلیلەکە بپشکنە', true);
@@ -1462,9 +1459,7 @@ el('saveAiConfigBtn').onclick = async () => {
     updatedAt: new Date().toISOString(),
   });
   await runLiveAiCheck(false);
-  if (provider === 'gemini' && apiKey.startsWith('AQ.')) {
-    showToast('⚠️ پاشەکەوت کرا، بەڵام کلیلی AQ... کار ناکات! تکایە کلیلی AIza... لە Google AI Studio بهێنە', true);
-  } else if (apiKey && !aiEnabled) {
+  if (apiKey && !aiEnabled) {
     showToast('⚠️ پاشەکەوت کرا، بەڵام بیرت نەچێت سەح لە «چالاککردنی زیرەکی دەستکرد» بدەیت!', true);
   } else {
     showToast('ڕێکخستنی زیرەکی دەستکرد پاشەکەوت کرا ✅');
