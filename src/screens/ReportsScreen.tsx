@@ -27,7 +27,7 @@ interface Props {
 }
 
 export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'charts' }) => {
-  const { theme, rtl, t, transactions, activeWallets, formatMoney, getCategoryLabel } = useApp();
+  const { theme, rtl, language, t, transactions, activeWallets, formatMoney, getCategoryLabel } = useApp();
   const [subTab, setSubTab] = useState<'charts' | 'history'>(initialSubTab);
   const [range, setRange] = useState<RangeFilter>('today');
   const [customFrom, setCustomFrom] = useState(() => new Date().toISOString().slice(0, 10));
@@ -201,7 +201,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Pressable
               onPress={() =>
-                exportTransactionsExcelCsv(filteredTx).catch(() =>
+                exportTransactionsExcelCsv(filteredTx, undefined, language).catch(() =>
                   Alert.alert(t('reportsTitle'), t('syncError'))
                 )
               }
@@ -215,7 +215,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
             </Pressable>
             <Pressable
               onPress={() =>
-                exportTransactionsPrintableHtml(filteredTx, t('reportsTitle')).catch(() =>
+                exportTransactionsPrintableHtml(filteredTx, t('reportsTitle'), language).catch(() =>
                   Alert.alert(t('reportsTitle'), t('syncError'))
                 )
               }

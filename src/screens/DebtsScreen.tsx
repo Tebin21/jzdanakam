@@ -118,11 +118,12 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
   const handleExport = async (kind: 'excel' | 'pdf') => {
     try {
       if (kind === 'excel') {
-        await exportDebtsExcelCsv(debts);
+        await exportDebtsExcelCsv(debts, undefined, language);
       } else {
         await exportDebtsPrintableHtml(
           debts,
-          tab === 'debt_given' ? t('owedToMe') : t('iOwe')
+          tab === 'debt_given' ? t('owedToMe') : t('iOwe'),
+          language
         );
       }
     } catch {
