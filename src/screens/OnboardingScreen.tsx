@@ -167,10 +167,6 @@ export const OnboardingScreen: React.FC = () => {
               )}
             </Pressable>
           </View>
-
-          <Pressable onPress={completeOnboarding} style={styles.skipBtn}>
-            <Text style={[styles.skipText, { color: theme.textSecondary }]}>{t('skip')}</Text>
-          </Pressable>
         </View>
 
         {/* 4 KurdCut-style SVG Slides */}
@@ -286,14 +282,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  skipBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  skipText: {
-    fontFamily: FONTS.bold,
-    fontSize: 14,
   },
   slide: {
     flexGrow: 1,
