@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { Check, Moon, Sun } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
+import { CircularFlag } from '../components/FlagIcons';
 import { LiquidBackground } from '../components/LiquidGlass';
 import { ONBOARDING_SURVEY } from '../data/onboardingSurvey';
 import {
@@ -116,6 +117,7 @@ export const OnboardingScreen: React.FC = () => {
   const titleSize = isCompact ? 19 : width >= 600 ? 25 : 22;
   const descSize = isCompact ? 13.5 : width >= 600 ? 16 : 14.5;
   const ctaBg = isDark ? theme.primary : '#242B30';
+  const topBorder = isDark ? 'rgba(255,255,255,0.12)' : '#E2E8F0';
 
   const questions = ONBOARDING_SURVEY[language];
   const answeredCount = Object.keys(answers).length;
@@ -138,48 +140,53 @@ export const OnboardingScreen: React.FC = () => {
   return (
     <LiquidBackground>
       <SafeAreaView style={styles.safe}>
-        {/* Top Bar: Language & Theme + Skip */}
-        <View style={[styles.topBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <View style={styles.langRow}>
-            {(['ku', 'ar', 'en'] as Language[]).map((lng) => {
-              const active = language === lng;
+        {/* Top Bar: Identical to Login Screen (Theme Circle + Circular Flag Pill) */}
+        <View style={styles.topBar}>
+          <Pressable
+            onPress={toggleTheme}
+            style={[
+              styles.themeCircle,
+              {
+                backgroundColor: isDark ? '#18181E' : '#FFFFFF',
+                borderColor: topBorder,
+              },
+            ]}
+          >
+            {isDark ? (
+              <Sun size={20} color="#FFB81C" />
+            ) : (
+              <Moon size={20} color="#334155" />
+            )}
+          </Pressable>
+
+          <View
+            style={[
+              styles.flagPill,
+              {
+                backgroundColor: isDark ? '#18181E' : '#FFFFFF',
+                borderColor: topBorder,
+              },
+            ]}
+          >
+            {(['en', 'ar', 'ku'] as Language[]).map((code) => {
+              const active = language === code;
               return (
                 <Pressable
-                  key={lng}
-                  onPress={() => setLanguage(lng)}
+                  key={code}
+                  onPress={() => setLanguage(code)}
                   style={[
-                    styles.langPill,
-                    {
-                      backgroundColor: active ? theme.primary : theme.glassBg,
-                      borderColor: theme.glassBorder,
+                    styles.flagItem,
+                    active && {
+                      borderColor: isDark ? 'rgba(255,255,255,0.45)' : '#CBD5E1',
+                      borderWidth: 1.5,
                     },
+                    { opacity: active ? 1 : 0.55 },
                   ]}
                 >
-                  <Text
-                    style={{
-                      color: active ? '#FFFFFF' : theme.text,
-                      fontFamily: FONTS.bold,
-                      fontSize: 12,
-                    }}
-                  >
-                    {lng === 'ku' ? 'کوردی' : lng === 'ar' ? 'عربي' : 'EN'}
-                  </Text>
+                  <CircularFlag lang={code} size={active ? 27 : 21} />
                 </Pressable>
               );
             })}
-            <Pressable
-              onPress={toggleTheme}
-              style={[
-                styles.themeBtn,
-                { backgroundColor: theme.glassBg, borderColor: theme.glassBorder },
-              ]}
-            >
-              {isDark ? (
-                <Sun size={16} color={theme.warning} />
-              ) : (
-                <Moon size={16} color={theme.primary} />
-              )}
-            </Pressable>
           </View>
         </View>
 
@@ -405,30 +412,32 @@ export const OnboardingScreen: React.FC = () => {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   topBar: {
-    paddingHorizontal: 18,
-    paddingTop: 10,
-    paddingBottom: 6,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  langRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
   },
-  langPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  themeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  themeCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  flagPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 26,
+    borderWidth: 1,
+  },
+  flagItem: {
+    borderRadius: 99,
+    padding: 2,
   },
   slide: {
     flexGrow: 1,
