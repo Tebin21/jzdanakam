@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
-import { Moon, ShieldCheck, Sun } from 'lucide-react-native';
+import { Moon, Sun } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { LiquidBackground } from '../components/LiquidGlass';
 import {
@@ -25,105 +25,66 @@ import { Language } from '../types';
 interface SlideData {
   key: string;
   svg: string;
-  tag: string;
   title: string;
   desc: string;
-  note: string;
-  badges: string[];
 }
 
-const SLIDE_COPY: Record<
-  Language,
-  Array<{ tag: string; title: string; desc: string; note: string; badges: string[] }>
-> = {
+const recolorSvg = (xml: string, accent: string) =>
+  xml.replace(/#(92E3A9|BA68C8)/gi, accent);
+
+const SLIDE_COPY: Record<Language, Array<{ title: string; desc: string }>> = {
   ku: [
     {
-      tag: '١ / ٤ • حیساباتی کەسی',
       title: 'حیسابات و خەرجییەکانت بە وردی ڕێکبخە',
-      desc: 'بزانە ڕۆژانە و مانگانە چەندت خەرج کردووە، چەند داهاتت هەبووە و چی شتێکت کڕیوە بە پۆلێن و تێبینی درێژ.',
-      note: 'تێبینی: هەموو تۆمارەکانت بە خێرایی و بە فۆنتی باهێج جەنە لەسەر مۆبایلەکەت هەڵدەگیرێن.',
-      badges: ['داهات و خەرجی', 'پۆلێنی کەستەم', 'تێبینی درێژ'],
+      desc: 'بزانە ڕۆژانە و مانگانە چەندت خەرج کردووە، چەند داهاتت هەبووە و چی شتێکت کڕیوە بە پۆلێن و تێبینی درێژ لەسەر مۆبایلەکەت.',
     },
     {
-      tag: '٢ / ٤ • جزدانەکان',
-      title: 'هەموو جزدانە ئەلیکترۆنییەکان لە یەک شوێندا',
+      title: 'هەموو جزدانەکان لە یەک شوێندا',
       desc: 'باڵانسی کاش، FIB، FastPay، Qi Card و AsiaPay بەیەکەوە بەڕێوەببە و لە ڕێکخستن هەڵبژێرە کامانە دەرکەون.',
-      note: 'تێبینی: لەگەڵ هەر مامەڵەیەکدا باڵانسی جزدانی هەڵبژێردراو خۆکارانە نوێ دەبێتەوە.',
-      badges: ['FIB', 'FastPay', 'Qi Card', 'AsiaPay', 'کاش'],
     },
     {
-      tag: '٣ / ٤ • قەرز، بیرخەرەوە و پلان',
-      title: 'قەرزەکانت بپارێزە و پلان بۆ داهاتوو دابنێ',
+      title: 'قەرز، بیرخەرەوە و پلانی زیرەک',
       desc: 'بزانە چەند قەرزت لای خەڵکە و چەند قەرزت لەسەرە، لەگەڵ تایمەر و بیرخەرەوەی جەڕەس و پلانی مانگانە و ساڵانە.',
-      note: 'تێبینی: دەتوانیت قەرزەکان بەش بەش یان بەیەکجار پاکتاو بکەیت و مێژووەکەی بپارێزیت.',
-      badges: ['قەرز و پاکتاو', 'تایمەر و جەڕەس', 'پلانی ساڵانە'],
     },
     {
-      tag: '٤ / ٤ • ڕاپۆرت و پاراستنی داتا',
-      title: 'هێڵکاری زیرەک، وێنەی پسوولە و گووگڵ درایڤ',
-      desc: 'ڕاپۆرتی ئەمڕۆ و کەستەم ببینە، وێنەی پسوولە دابنێ، نرخەکان بشارەوە، و داتاکانت لە گووگڵ درایڤ یان JSON پاشەکەوت بکە.',
-      note: 'تێبینی: تایبەتمەندییەکانت بە تەواوی پارێزراون و هەر کات بتەوێت دەتوانیت باکئەپ وەربگریت.',
-      badges: ['هێڵکاری ورد', 'وێنەی پسوولە', 'Google Drive'],
+      title: 'ڕاپۆرت، وێنەی پسوولە و گووگڵ درایڤ',
+      desc: 'هێڵکاری وردی دارایی ببینە، وێنەی پسوولە دابنێ، نرخەکان بشارەوە و داتاکانت لە گووگڵ درایڤ یان JSON پاشەکەوت بکە.',
     },
   ],
   ar: [
     {
-      tag: '١ / ٤ • الحسابات الشخصية',
       title: 'نظّم مصاريفك ودخلك بدقة وسهولة',
-      desc: 'تعرّف على مصاريفك اليومية والشهرية ومشترياتك مع تصنيفات مرنة وملاحظات مفصلة.',
-      note: 'ملاحظة: تحفظ جميع سجلاتك محلياً بسرعة وأمان على جهازك.',
-      badges: ['الدخل والمصاريف', 'تصنيفات مخصصة', 'ملاحظات'],
+      desc: 'تعرّف على مصاريفك اليومية والشهرية ومشترياتك مع تصنيفات مرنة وملاحظات مفصلة على جهازك.',
     },
     {
-      tag: '٢ / ٤ • المحافظ الإلكترونية',
-      title: 'جميع محافظك الإلكترونية والنقدية في مكان واحد',
+      title: 'جميع محافظك الإلكترونية في مكان واحد',
       desc: 'تابع أرصدة الكاش و FIB و FastPay و Qi Card و AsiaPay مع إمكانية إظهار أو إخفاء أي محفظة.',
-      note: 'ملاحظة: يتحدث رصيد المحفظة تلقائياً مع كل عملية تسجيل.',
-      badges: ['FIB', 'FastPay', 'Qi Card', 'AsiaPay'],
     },
     {
-      tag: '٣ / ٤ • الديون والتذكيرات والخطط',
-      title: 'تابع الديون وخطط لمستقبلك المالي',
+      title: 'الديون والتذكيرات والخطط المالية',
       desc: 'سجّل الديون لك وعليك، واضبط تذكيرات بمؤقت وإشعارات، وأنشئ خططاً شهرية وسنوية.',
-      note: 'ملاحظة: يمكنك تسديد الديون جزئياً أو كلياً مع حفظ السجل الكامل.',
-      badges: ['الديون', 'التذكيرات', 'الخطط'],
     },
     {
-      tag: '٤ / ٤ • التقارير والنسخ الاحتياطي',
-      title: 'رسوم بيانية، صور الفواتير وجوجل درايف',
+      title: 'التقارير، صور الفواتير وجوجل درايف',
       desc: 'تصفح التقارير والرسوم البيانية، أرفق صور الفواتير، واحفظ نسخاً احتياطية على Google Drive أو JSON.',
-      note: 'ملاحظة: خصوصيتك محمية بالكامل مع إمكانية الاستعادة في أي وقت.',
-      badges: ['تقارير دقيقة', 'صور الفواتير', 'Google Drive'],
     },
   ],
   en: [
     {
-      tag: '1 / 4 • Personal Accounting',
       title: 'Track Your Income & Expenses Effortlessly',
-      desc: 'See exactly how much you spend and earn every day with custom categories and detailed notes.',
-      note: 'Note: All your detailed records are stored fast and securely on your device.',
-      badges: ['Income & Expense', 'Custom Categories', 'Detailed Notes'],
+      desc: 'See exactly how much you spend and earn every day with custom categories and detailed notes on your device.',
     },
     {
-      tag: '2 / 4 • Digital Wallets & Cash',
       title: 'All Your Wallets in One Clean Dashboard',
       desc: 'Manage Cash, FIB, FastPay, Qi Card, and AsiaPay balances together and customize visible wallets anytime.',
-      note: 'Note: Selecting a wallet automatically updates its balance with each entry.',
-      badges: ['FIB', 'FastPay', 'Qi Card', 'AsiaPay'],
     },
     {
-      tag: '3 / 4 • Debts, Reminders & Plans',
-      title: 'Never Miss a Debt, Goal, or Payment',
+      title: 'Debts, Smart Reminders & Yearly Plans',
       desc: 'Track money owed to you or by you, schedule timer reminders, and organize monthly & yearly plans.',
-      note: 'Note: Settle debts partially or in full while keeping a complete history.',
-      badges: ['Debt Ledger', 'Smart Timers', 'Yearly Plans'],
     },
     {
-      tag: '4 / 4 • Reports & Cloud Backup',
       title: 'Visual Charts, Receipt Photos & Drive Sync',
       desc: 'Inspect daily & custom charts, attach receipt photos, hide amounts in public, and back up to Google Drive or JSON.',
-      note: 'Note: Your privacy comes first — restore your backup whenever you switch devices.',
-      badges: ['Visual Charts', 'Receipt Photos', 'Google Drive'],
     },
   ],
 };
@@ -237,16 +198,7 @@ export const OnboardingScreen: React.FC = () => {
                     },
                   ]}
                 >
-                  <SvgXml xml={item.svg} width="88%" height="88%" />
-                </View>
-
-                <View
-                  style={[
-                    styles.tagPill,
-                    { backgroundColor: theme.primarySoft, alignSelf: rtl ? 'flex-end' : 'flex-start' },
-                  ]}
-                >
-                  <Text style={[styles.tagText, { color: theme.primary }]}>{item.tag}</Text>
+                  <SvgXml xml={recolorSvg(item.svg, theme.primary)} width="88%" height="88%" />
                 </View>
 
                 <Text
@@ -266,50 +218,6 @@ export const OnboardingScreen: React.FC = () => {
                 >
                   {item.desc}
                 </Text>
-
-                {/* Note / App Info Box */}
-                <View
-                  style={[
-                    styles.noteBox,
-                    {
-                      backgroundColor: theme.glassBg,
-                      borderColor: theme.glassBorder,
-                      borderRightWidth: rtl ? 3 : 1,
-                      borderLeftWidth: rtl ? 1 : 3,
-                      borderRightColor: rtl ? theme.primary : theme.glassBorder,
-                      borderLeftColor: rtl ? theme.glassBorder : theme.primary,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.noteText,
-                      { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
-                    ]}
-                  >
-                    {item.note}
-                  </Text>
-                </View>
-
-                <View
-                  style={[
-                    styles.badgeRow,
-                    { justifyContent: rtl ? 'flex-end' : 'flex-start' },
-                  ]}
-                >
-                  {item.badges.map((b) => (
-                    <View
-                      key={b}
-                      style={[
-                        styles.badge,
-                        { backgroundColor: theme.primarySoft, borderColor: theme.glassBorder },
-                      ]}
-                    >
-                      <ShieldCheck size={12} color={theme.primary} />
-                      <Text style={[styles.badgeText, { color: theme.primary }]}>{b}</Text>
-                    </View>
-                  ))}
-                </View>
               </View>
             </ScrollView>
           )}
