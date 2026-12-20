@@ -110,6 +110,7 @@ export const translations = {
     // History & Debts
     searchPlaceholder: 'گەڕان لە ناونیشان، ناو، یان تێبینی...',
     filterAll: 'هەمووی',
+    todayBtn: 'ئەمڕۆ',
     settled: 'پاکتاوکراوە',
     unsettled: 'ماوە',
     markSettled: 'پاکتاوکردنی تەواو',
@@ -240,6 +241,7 @@ export const translations = {
     categoryInUse: 'مستخدم في سجلات (لا يمكن حذفه)',
     searchPlaceholder: 'ابحث في العنوان، الاسم، أو الملاحظات...',
     filterAll: 'الكل',
+    todayBtn: 'اليوم',
     settled: 'مسدد',
     unsettled: 'متبقي',
     markSettled: 'تسديد بالكامل',
@@ -369,6 +371,7 @@ export const translations = {
     categoryInUse: 'In use (cannot delete)',
     searchPlaceholder: 'Search title, person, or notes...',
     filterAll: 'All',
+    todayBtn: 'Today',
     settled: 'Settled',
     unsettled: 'Open',
     markSettled: 'Mark Fully Settled',

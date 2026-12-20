@@ -192,6 +192,40 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
             </View>
 
             <View style={[styles.dateNavGroup, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <Pressable
+                onPress={() => {
+                  const todayKey = new Date().toISOString().slice(0, 10);
+                  setDayOffset(0);
+                  setSelectedDateKey(todayKey);
+                  const centerIndex = 13;
+                  dateScrollRef.current?.scrollTo({
+                    x: centerIndex * (dayItemWidth + 6),
+                    animated: true,
+                  });
+                }}
+                style={[
+                  styles.allDaysBtn,
+                  {
+                    backgroundColor:
+                      selectedDateKey === new Date().toISOString().slice(0, 10)
+                        ? theme.primary
+                        : theme.primarySoft,
+                  },
+                ]}
+              >
+                <Text
+                  style={{
+                    color:
+                      selectedDateKey === new Date().toISOString().slice(0, 10)
+                        ? '#FFFFFF'
+                        : theme.primary,
+                    fontFamily: FONTS.bold,
+                    fontSize: 11,
+                  }}
+                >
+                  {t('todayBtn')}
+                </Text>
+              </Pressable>
               {selectedDateKey && (
                 <Pressable
                   onPress={() => setSelectedDateKey(null)}
