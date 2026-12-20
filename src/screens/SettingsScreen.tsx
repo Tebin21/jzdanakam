@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,18 +13,33 @@ import {
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import {
+  Check,
+  ChevronDown,
+  ChevronUp,
   Cloud,
   CloudDownload,
   CloudUpload,
   Download,
+  FileText,
   Globe,
+  HelpCircle,
+  Info,
   LogOut,
   Moon,
+  Palette,
   Sun,
   Upload,
+  X,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
-import { GlassCard, ResponsiveContainer } from '../components/LiquidGlass';
+import { GlassCard, LiquidBackground, ResponsiveContainer } from '../components/LiquidGlass';
+import {
+  ABOUT_BEXDERY,
+  CUSTOM_SEVEN_COLORS,
+  FAQ_LIST,
+  PRESET_THEME_COLORS,
+  TERMS_TEXT,
+} from '../data/settingsContent';
 import { exportUserBackup, importUserBackup } from '../db/database';
 import {
   exportLocalBackupFile,
@@ -55,9 +72,14 @@ export const SettingsScreen: React.FC = () => {
     googleClientId,
     setGoogleClientId,
     setDriveAuth,
+    accentColor,
+    setAccentColor,
   } = useApp();
 
   const [busy, setBusy] = useState(false);
+  const [showCustomPalette, setShowCustomPalette] = useState(false);
+  const [infoModal, setInfoModal] = useState<'terms' | 'faq' | 'about' | null>(null);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   const redirectUri = AuthSession.makeRedirectUri({ scheme: 'jzdanakam' });
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
@@ -212,17 +234,93 @@ export const SettingsScreen: React.FC = () => {
               ]}
             >
               <Moon size={16} color={themeMode === 'dark' ? '#FFFFFF' : theme.text} />
-              <Text
-                style={{
-                  color: themeMode === 'dark' ? '#FFFFFF' : theme.text,
-                  fontFamily: FONTS.bold,
-                  fontSize: 13,
-                }}
-              >
+              <Text style={{ color: themeMode === 'dark' ? '#FFFFFF' : theme.text, fontFamily: FONTS.bold, fontSize: 13 }}>
                 {t('darkMode')}
               </Text>
             </Pressable>
           </View>
+        </GlassCard>
+
+        {/* Theme Accent Color (5 Presets + 7 Custom Colors) */}
+        <GlassCard style={styles.card}>
+          <View style={[styles.labelIconRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <Palette size={17} color={theme.primary} />
+            <Text style={[styles.sectionLabel, { color: theme.text, marginBottom: 0 }]}>
+              {t('themeColorsTitle')}
+            </Text>
+          </View>
+
+          <View style={[styles.colorRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            {PRESET_THEME_COLORS.map((c) => {
+              const active = theme.primary.toLowerCase() === c.hex.toLowerCase() && !showCustomPalette;
+              return (
+                <Pressable
+                  key={c.id}
+                  onPress={() => {
+                    setShowCustomPalette(false);
+                    setAccentColor(c.hex);
+                  }}
+                  style={[
+                    styles.colorCircle,
+                    {
+                      backgroundColor: c.hex,
+                      borderWidth: active ? 3 : 1,
+                      borderColor: active ? theme.text : theme.glassBorder,
+                    },
+                  ]}
+                >
+                  {active && <Check size={16} color="#FFFFFF" />}
+                </Pressable>
+              );
+            })}
+
+            <Pressable
+              onPress={() => setShowCustomPalette((v) => !v)}
+              style={[
+                styles.customColorPill,
+                {
+                  backgroundColor: showCustomPalette ? theme.primary : theme.inputBg,
+                  borderColor: showCustomPalette ? theme.primary : theme.glassBorder,
+                },
+              ]}
+            >
+              <Text
+                style={{
+                  color: showCustomPalette ? '#FFFFFF' : theme.text,
+                  fontFamily: FONTS.bold,
+                  fontSize: 12,
+                }}
+              >
+                {t('customColorBtn')}
+              </Text>
+            </Pressable>
+          </View>
+
+          {showCustomPalette && (
+            <View style={[styles.customPaletteWrap, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}>
+              <View style={[styles.colorRow, { flexDirection: rtl ? 'row-reverse' : 'row', marginTop: 0 }]}>
+                {CUSTOM_SEVEN_COLORS.map((hex) => {
+                  const active = accentColor?.toLowerCase() === hex.toLowerCase();
+                  return (
+                    <Pressable
+                      key={hex}
+                      onPress={() => setAccentColor(hex)}
+                      style={[
+                        styles.colorCircleSmall,
+                        {
+                          backgroundColor: hex,
+                          borderWidth: active ? 3 : 1,
+                          borderColor: active ? theme.text : theme.glassBorder,
+                        },
+                      ]}
+                    >
+                      {active && <Check size={14} color="#FFFFFF" />}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          )}
         </GlassCard>
 
         {/* 3 Languages */}
@@ -370,6 +468,62 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </GlassCard>
 
+        {/* Terms, 10 FAQs & About Bexdery */}
+        <GlassCard style={styles.card}>
+          <View style={{ gap: 10 }}>
+            <Pressable
+              onPress={() => setInfoModal('terms')}
+              style={[
+                styles.menuRowBtn,
+                {
+                  flexDirection: rtl ? 'row-reverse' : 'row',
+                  backgroundColor: theme.inputBg,
+                  borderColor: theme.glassBorder,
+                },
+              ]}
+            >
+              <FileText size={18} color={theme.primary} />
+              <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                {t('termsBtn')}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setInfoModal('faq')}
+              style={[
+                styles.menuRowBtn,
+                {
+                  flexDirection: rtl ? 'row-reverse' : 'row',
+                  backgroundColor: theme.inputBg,
+                  borderColor: theme.glassBorder,
+                },
+              ]}
+            >
+              <HelpCircle size={18} color={theme.success} />
+              <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                {t('faqBtn')}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setInfoModal('about')}
+              style={[
+                styles.menuRowBtn,
+                {
+                  flexDirection: rtl ? 'row-reverse' : 'row',
+                  backgroundColor: theme.inputBg,
+                  borderColor: theme.glassBorder,
+                },
+              ]}
+            >
+              <Info size={18} color={theme.warning} />
+              <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                {t('aboutBexderyBtn')}
+              </Text>
+            </Pressable>
+          </View>
+        </GlassCard>
+
         {/* Logout */}
         <Pressable
           onPress={signOut}
@@ -381,6 +535,109 @@ export const SettingsScreen: React.FC = () => {
           </Text>
         </Pressable>
       </ResponsiveContainer>
+
+      {/* Info Modal: Terms / 10 FAQs / About Bexdery */}
+      <Modal
+        visible={!!infoModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setInfoModal(null)}
+      >
+        <LiquidBackground>
+          <View style={[styles.modalHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              {infoModal === 'terms'
+                ? t('termsBtn')
+                : infoModal === 'faq'
+                ? t('faqBtn')
+                : t('aboutBexderyBtn')}
+            </Text>
+            <Pressable
+              onPress={() => setInfoModal(null)}
+              style={[styles.closeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
+            >
+              <X size={18} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalScroll} showsVerticalScrollIndicator={false}>
+            {infoModal === 'terms' && (
+              <GlassCard strong>
+                <Text style={[styles.termsBody, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                  {TERMS_TEXT[language]}
+                </Text>
+              </GlassCard>
+            )}
+
+            {infoModal === 'faq' &&
+              FAQ_LIST[language].map((item, idx) => {
+                const isOpen = openFaqIdx === idx;
+                return (
+                  <GlassCard
+                    key={idx}
+                    onPress={() => setOpenFaqIdx(isOpen ? null : idx)}
+                    style={{ marginBottom: 10 }}
+                  >
+                    <View style={[styles.faqHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                      <Text
+                        style={[
+                          styles.faqQ,
+                          { color: theme.text, textAlign: rtl ? 'right' : 'left', flex: 1 },
+                        ]}
+                      >
+                        {item.q}
+                      </Text>
+                      {isOpen ? (
+                        <ChevronUp size={18} color={theme.primary} />
+                      ) : (
+                        <ChevronDown size={18} color={theme.textMuted} />
+                      )}
+                    </View>
+                    {isOpen && (
+                      <Text
+                        style={[
+                          styles.faqA,
+                          { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
+                        ]}
+                      >
+                        {item.a}
+                      </Text>
+                    )}
+                  </GlassCard>
+                );
+              })}
+
+            {infoModal === 'about' && (
+              <GlassCard strong style={styles.aboutCard}>
+                <Image
+                  source={require('../../assets/icon-ios.png')}
+                  style={styles.aboutLogo}
+                  resizeMode="cover"
+                />
+                <View style={[styles.bexderyBadge, { backgroundColor: theme.primarySoft }]}>
+                  <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 14 }}>
+                    Bexdery
+                  </Text>
+                </View>
+                <Text style={[styles.aboutTitle, { color: theme.text }]}>
+                  {ABOUT_BEXDERY[language].title}
+                </Text>
+                <Text style={[styles.aboutSub, { color: theme.primary }]}>
+                  {ABOUT_BEXDERY[language].subtitle}
+                </Text>
+                <Text
+                  style={[
+                    styles.aboutBody,
+                    { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
+                  ]}
+                >
+                  {ABOUT_BEXDERY[language].body}
+                </Text>
+              </GlassCard>
+            )}
+          </ScrollView>
+        </LiquidBackground>
+      </Modal>
     </ScrollView>
   );
 };
@@ -448,4 +705,77 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginTop: 6,
   },
+  colorRow: {
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 12,
+  },
+  colorCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  colorCircleSmall: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  customColorPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  customPaletteWrap: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  menuRowBtn: {
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  menuRowText: {
+    flex: 1,
+    fontFamily: FONTS.bold,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  modalHeader: {
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 12,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalTitle: { fontFamily: FONTS.bold, fontSize: 19 },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalScroll: { padding: 16, paddingBottom: 40 },
+  termsBody: { fontFamily: FONTS.regular, fontSize: 14, lineHeight: 24 },
+  faqHead: { alignItems: 'center', gap: 10 },
+  faqQ: { fontFamily: FONTS.bold, fontSize: 14, lineHeight: 22 },
+  faqA: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 21, marginTop: 8 },
+  aboutCard: { alignItems: 'center', paddingVertical: 24 },
+  aboutLogo: { width: 84, height: 84, borderRadius: 22, marginBottom: 12 },
+  bexderyBadge: { paddingHorizontal: 14, paddingVertical: 5, borderRadius: 14, marginBottom: 10 },
+  aboutTitle: { fontFamily: FONTS.bold, fontSize: 20, marginBottom: 4 },
+  aboutSub: { fontFamily: FONTS.bold, fontSize: 13, marginBottom: 14, textAlign: 'center' },
+  aboutBody: { fontFamily: FONTS.regular, fontSize: 14, lineHeight: 23, width: '100%' },
 });

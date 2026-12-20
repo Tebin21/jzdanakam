@@ -50,6 +50,7 @@ const KEYS = {
   driveEmail: '@jzdanakam_drive_email',
   googleClientId: '@jzdanakam_google_client_id',
   hideAmounts: '@jzdanakam_hide_amounts',
+  accentColor: '@jzdanakam_accent_color',
 };
 
 interface AppContextValue {
@@ -109,6 +110,8 @@ interface AppContextValue {
   setDriveAuth: (token: string | null, email: string | null) => void;
   hideAmounts: boolean;
   toggleHideAmounts: () => void;
+  accentColor: string | null;
+  setAccentColor: (hex: string | null) => void;
   formatMoney: (amount: number, currency: Currency) => string;
 }
 
@@ -130,6 +133,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [driveEmail, setDriveEmail] = useState<string | null>(null);
   const [googleClientId, setGoogleClientIdState] = useState('');
   const [hideAmounts, setHideAmounts] = useState(false);
+  const [accentColor, setAccentColorState] = useState<string | null>(null);
 
   const loadUserData = useCallback(async (userId: string) => {
     const [w, tx, cats, rems, plns] = await Promise.all([
@@ -154,7 +158,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     (async () => {
       try {
-        const [savedTheme, savedLang, savedOnboard, savedUserId, dToken, dEmail, clientId, hidden] =
+        const [savedTheme, savedLang, savedOnboard, savedUserId, dToken, dEmail, clientId, hidden, savedAccent] =
           await Promise.all([
             AsyncStorage.getItem(KEYS.theme),
             AsyncStorage.getItem(KEYS.lang),
@@ -164,6 +168,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             AsyncStorage.getItem(KEYS.driveEmail),
             AsyncStorage.getItem(KEYS.googleClientId),
             AsyncStorage.getItem(KEYS.hideAmounts),
+            AsyncStorage.getItem(KEYS.accentColor),
           ]);
 
         if (savedTheme === 'light' || savedTheme === 'dark') setThemeModeState(savedTheme);
@@ -175,6 +180,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (dEmail) setDriveEmail(dEmail);
         if (clientId) setGoogleClientIdState(clientId);
         if (hidden === 'true') setHideAmounts(true);
+        if (savedAccent) setAccentColorState(savedAccent);
 
         await refreshSavedUsers();
 
@@ -406,6 +412,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [language]
   );
 
+  const setAccentColor = useCallback((hex: string | null) => {
+    setAccentColorState(hex);
+    if (hex) AsyncStorage.setItem(KEYS.accentColor, hex);
+    else AsyncStorage.removeItem(KEYS.accentColor);
+  }, []);
+
   const toggleHideAmounts = useCallback(() => {
     setHideAmounts((prev) => {
       const next = !prev;
@@ -428,7 +440,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [hideAmounts]
   );
 
-  const theme = themeMode === 'dark' ? DARK_THEME : LIGHT_THEME;
+  const baseTheme = themeMode === 'dark' ? DARK_THEME : LIGHT_THEME;
+  const theme: AppTheme = accentColor
+    ? {
+        ...baseTheme,
+        primary: accentColor,
+        primarySoft: `${accentColor}26`,
+      }
+    : baseTheme;
   const rtl = isRTL(language);
 
   return (
@@ -477,6 +496,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setDriveAuth,
         hideAmounts,
         toggleHideAmounts,
+        accentColor,
+        setAccentColor,
         formatMoney,
       }}
     >

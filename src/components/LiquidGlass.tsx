@@ -269,7 +269,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
           ]}
         >
           <LinearGradient
-            colors={themeMode === 'dark' ? ['#38BDF8', '#2563EB'] : ['#007AFF', '#2563EB']}
+            colors={[theme.primary, theme.primary]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.fabGradient}
