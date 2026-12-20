@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Search } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
@@ -15,6 +15,7 @@ export const HistoryScreen: React.FC<Props> = ({ onSelectTx }) => {
   const { theme, rtl, t, transactions } = useApp();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | TransactionType>('all');
+  const filterScrollRef = useRef<ScrollView>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -60,8 +61,21 @@ export const HistoryScreen: React.FC<Props> = ({ onSelectTx }) => {
           </View>
         </GlassCard>
 
-        {/* Filter Pills (RTL-aware, Responsive Wrap) */}
-        <View style={[styles.filterRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+        {/* Filter Pills - Single Horizontal Row (RTL-aware) */}
+        <ScrollView
+          ref={filterScrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          onContentSizeChange={() => {
+            if (rtl) {
+              filterScrollRef.current?.scrollToEnd({ animated: false });
+            }
+          }}
+          contentContainerStyle={[
+            styles.filterRow,
+            { flexDirection: rtl ? 'row-reverse' : 'row' },
+          ]}
+        >
           {filters.map((f) => {
             const active = filter === f.id;
             return (
@@ -89,7 +103,7 @@ export const HistoryScreen: React.FC<Props> = ({ onSelectTx }) => {
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
 
         {filtered.length === 0 ? (
           <GlassCard style={styles.emptyCard}>
@@ -113,7 +127,7 @@ const styles = StyleSheet.create({
   searchCard: { marginBottom: 12 },
   searchRow: { alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, fontFamily: FONTS.regular, fontSize: 14, paddingVertical: 2 },
-  filterRow: { flexWrap: 'wrap', gap: 8, paddingBottom: 14 },
+  filterRow: { gap: 8, paddingBottom: 14, minWidth: '100%' },
   filterPill: {
     paddingHorizontal: 14,
     paddingVertical: 8,
