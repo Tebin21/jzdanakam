@@ -30,7 +30,11 @@ import {
   toggleUserReminderDone,
   updateUserAdminSettings,
 } from '../db/database';
-import { pullUserPolicyFromFirebase, syncUserSnapshotToFirebase } from '../services/firebaseAdmin';
+import {
+  isUsernameTakenInFirebase,
+  pullUserPolicyFromFirebase,
+  syncUserSnapshotToFirebase,
+} from '../services/firebaseAdmin';
 import { isRTL, TranslationKeys, translations } from '../i18n/translations';
 import { AppTheme, DARK_THEME, LIGHT_THEME } from '../theme/theme';
 import {
@@ -268,6 +272,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const signUp = useCallback(
     async (fullName: string, username: string, password: string) => {
+      const takenRemotely = await isUsernameTakenInFirebase(username);
+      if (takenRemotely) {
+        throw new Error('USER_EXISTS');
+      }
       const created = await createUserAccount(fullName, username, password);
       setUser(created);
       await AsyncStorage.setItem(KEYS.activeUser, created.id);

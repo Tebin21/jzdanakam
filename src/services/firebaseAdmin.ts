@@ -273,6 +273,38 @@ export function extractYoutubeId(url: string): string {
   return m ? m[1] : '';
 }
 
+export async function isUsernameTakenInFirebase(username: string): Promise<boolean> {
+  const clean = username.trim().toLowerCase();
+  if (!clean) return false;
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return false;
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents:runQuery?key=${cfg.apiKey}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'users' }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: 'username' },
+              op: 'EQUAL',
+              value: { stringValue: clean },
+            },
+          },
+          limit: 1,
+        },
+      }),
+    });
+    if (!res.ok) return false;
+    const rows = (await res.json()) as Array<{ document?: unknown }>;
+    return Array.isArray(rows) && rows.some((r) => Boolean(r.document));
+  } catch {
+    return false;
+  }
+}
+
 export async function fetchRemoteOnboardingSurvey(): Promise<Record<
   Language,
   SurveyQuestion[]

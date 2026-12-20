@@ -732,6 +732,10 @@ el('createUserBtn').onclick = async () => {
     showToast('تکایە ناو و ناوی بەکارهێنەر بنووسە', true);
     return;
   }
+  if (users.some((u) => u.username.toLowerCase() === username)) {
+    showToast('ئەم ناوی بەکارهێنەرە پێشتر تۆمار کراوە!', true);
+    return;
+  }
   const id = `user_${Date.now()}`;
   const days = parseInt(el('newDays').value, 10) || 0;
   const paidAmount = parseFloat(el('newPaid').value) || 0;
