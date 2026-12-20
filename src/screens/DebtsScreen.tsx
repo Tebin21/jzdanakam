@@ -1,8 +1,20 @@
-import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CheckCircle2, Clock } from 'lucide-react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowUpDown,
+  CheckCircle2,
+  Clock,
+  FileSpreadsheet,
+  FileText,
+  LayoutGrid,
+  Table2,
+} from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, ResponsiveContainer } from '../components/LiquidGlass';
+import { exportDebtsExcelCsv, exportDebtsPrintableHtml } from '../services/reportExport';
 import { FONTS } from '../theme/theme';
 import { Transaction, TransactionType } from '../types';
 
@@ -11,14 +23,79 @@ interface Props {
   onOpenAdd: (type: TransactionType) => void;
 }
 
-export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
-  const { theme, rtl, t, transactions, formatMoney } = useApp();
-  const [tab, setTab] = useState<'debt_given' | 'debt_taken'>('debt_given');
+type DebtSort = 'newest' | 'highest' | 'lowest' | 'name';
 
-  const debts = useMemo(
-    () => transactions.filter((tx) => tx.type === tab),
-    [transactions, tab]
-  );
+export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
+  const { theme, rtl, t, language, user, transactions, formatMoney } = useApp();
+  const [tab, setTab] = useState<'debt_given' | 'debt_taken'>('debt_given');
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
+  const [sortBy, setSortBy] = useState<DebtSort>('newest');
+  const [showArchived, setShowArchived] = useState(false);
+  const [archivedIds, setArchivedIds] = useState<string[]>([]);
+
+  const archiveKey = user ? `@jzdanakam_archived_debts_${user.id}` : '@jzdanakam_archived_debts';
+
+  useEffect(() => {
+    AsyncStorage.getItem(archiveKey)
+      .then((raw) => {
+        if (raw) setArchivedIds(JSON.parse(raw) as string[]);
+        else setArchivedIds([]);
+      })
+      .catch(() => {});
+  }, [archiveKey]);
+
+  const toggleArchive = async (id: string) => {
+    const next = archivedIds.includes(id)
+      ? archivedIds.filter((x) => x !== id)
+      : [...archivedIds, id];
+    setArchivedIds(next);
+    await AsyncStorage.setItem(archiveKey, JSON.stringify(next)).catch(() => {});
+  };
+
+  const cycleSort = () => {
+    const order: DebtSort[] = ['newest', 'highest', 'lowest', 'name'];
+    const next = order[(order.indexOf(sortBy) + 1) % order.length];
+    setSortBy(next);
+  };
+
+  const sortLabel =
+    sortBy === 'newest'
+      ? language === 'ku'
+        ? 'نوێترین'
+        : language === 'ar'
+        ? 'الأحدث'
+        : 'Newest'
+      : sortBy === 'highest'
+      ? language === 'ku'
+        ? 'زۆرترین بڕ'
+        : language === 'ar'
+        ? 'الأعلى مبلغاً'
+        : 'Highest'
+      : sortBy === 'lowest'
+      ? language === 'ku'
+        ? 'کەمترین بڕ'
+        : language === 'ar'
+        ? 'الأقل مبلغاً'
+        : 'Lowest'
+      : language === 'ku'
+      ? 'ناو'
+      : language === 'ar'
+      ? 'الاسم'
+      : 'Name';
+
+  const debts = useMemo(() => {
+    const list = transactions.filter((tx) => {
+      if (tx.type !== tab) return false;
+      const isArch = archivedIds.includes(tx.id);
+      return showArchived ? isArch : !isArch;
+    });
+    return [...list].sort((a, b) => {
+      if (sortBy === 'highest') return b.amount - b.settledAmount - (a.amount - a.settledAmount);
+      if (sortBy === 'lowest') return a.amount - a.settledAmount - (b.amount - b.settledAmount);
+      if (sortBy === 'name') return (a.personName || a.title).localeCompare(b.personName || b.title);
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }, [transactions, tab, archivedIds, showArchived, sortBy]);
 
   const openTotalIQD = useMemo(
     () =>
@@ -27,6 +104,21 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
         .reduce((acc, d) => acc + Math.max(0, d.amount - d.settledAmount), 0),
     [debts]
   );
+
+  const handleExport = async (kind: 'excel' | 'pdf') => {
+    try {
+      if (kind === 'excel') {
+        await exportDebtsExcelCsv(debts);
+      } else {
+        await exportDebtsPrintableHtml(
+          debts,
+          tab === 'debt_given' ? t('owedToMe') : t('iOwe')
+        );
+      }
+    } catch {
+      Alert.alert(t('tabDebts'), t('syncError'));
+    }
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -50,10 +142,7 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
                 <Pressable
                   key={typeKey}
                   onPress={() => setTab(typeKey)}
-                  style={[
-                    styles.segmentBtn,
-                    active && { backgroundColor: theme.primary },
-                  ]}
+                  style={[styles.segmentBtn, active && { backgroundColor: theme.primary }]}
                 >
                   <Text
                     style={{
@@ -70,9 +159,92 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
           </View>
         </GlassCard>
 
+        {/* Tools Bar: Table/Card + Sort + Archive + Excel/PDF */}
+        <View style={[styles.toolsRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <Pressable
+            onPress={() => setViewMode((m) => (m === 'cards' ? 'table' : 'cards'))}
+            style={[
+              styles.toolChip,
+              {
+                backgroundColor: viewMode === 'table' ? theme.primarySoft : theme.glassBg,
+                borderColor: viewMode === 'table' ? theme.primary : theme.glassBorder,
+              },
+            ]}
+          >
+            {viewMode === 'table' ? (
+              <LayoutGrid size={14} color={theme.primary} />
+            ) : (
+              <Table2 size={14} color={theme.text} />
+            )}
+            <Text style={[styles.toolText, { color: viewMode === 'table' ? theme.primary : theme.text }]}>
+              {viewMode === 'table'
+                ? language === 'ku'
+                  ? 'کارت'
+                  : 'Cards'
+                : language === 'ku'
+                ? 'تەیبڵ'
+                : 'Table'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={cycleSort}
+            style={[
+              styles.toolChip,
+              { backgroundColor: theme.glassBg, borderColor: theme.glassBorder },
+            ]}
+          >
+            <ArrowUpDown size={14} color={theme.primary} />
+            <Text style={[styles.toolText, { color: theme.text }]}>{sortLabel}</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setShowArchived((v) => !v)}
+            style={[
+              styles.toolChip,
+              {
+                backgroundColor: showArchived ? theme.warningSoft : theme.glassBg,
+                borderColor: showArchived ? theme.warning : theme.glassBorder,
+              },
+            ]}
+          >
+            <Archive size={14} color={showArchived ? theme.warning : theme.textMuted} />
+            <Text style={[styles.toolText, { color: showArchived ? theme.warning : theme.text }]}>
+              {language === 'ku' ? 'ئەرشیف' : language === 'ar' ? 'الأرشيف' : 'Archive'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => handleExport('excel')}
+            style={[
+              styles.toolChip,
+              { backgroundColor: theme.successSoft, borderColor: theme.success + '55' },
+            ]}
+          >
+            <FileSpreadsheet size={14} color={theme.success} />
+            <Text style={[styles.toolText, { color: theme.success }]}>Excel</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => handleExport('pdf')}
+            style={[
+              styles.toolChip,
+              { backgroundColor: theme.primarySoft, borderColor: theme.primary + '55' },
+            ]}
+          >
+            <FileText size={14} color={theme.primary} />
+            <Text style={[styles.toolText, { color: theme.primary }]}>PDF</Text>
+          </Pressable>
+        </View>
+
         {/* Summary Card */}
         <GlassCard strong style={styles.summaryCard}>
-          <Text style={[styles.summaryLabel, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
+          <Text
+            style={[
+              styles.summaryLabel,
+              { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
+            ]}
+          >
             {tab === 'debt_given' ? t('owedToMe') : t('iOwe')} ({t('unsettled')})
           </Text>
           <Text
@@ -96,9 +268,64 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
               </Text>
             </View>
           </GlassCard>
+        ) : viewMode === 'table' ? (
+          <GlassCard style={styles.tableCard}>
+            <View
+              style={[
+                styles.tableRow,
+                styles.tableHeader,
+                { flexDirection: rtl ? 'row-reverse' : 'row', borderBottomColor: theme.glassBorder },
+              ]}
+            >
+              <Text style={[styles.thCell, { flex: 1.4, color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
+                {language === 'ku' ? 'کەس' : language === 'ar' ? 'الشخص' : 'Person'}
+              </Text>
+              <Text style={[styles.thCell, { flex: 1, color: theme.textSecondary, textAlign: 'center' }]}>
+                {language === 'ku' ? 'ماوە' : language === 'ar' ? 'المتبقي' : 'Left'}
+              </Text>
+              <Text style={[styles.thCell, { flex: 0.9, color: theme.textSecondary, textAlign: 'center' }]}>
+                {language === 'ku' ? 'دۆخ' : language === 'ar' ? 'الحالة' : 'Status'}
+              </Text>
+            </View>
+            {debts.map((d) => {
+              const remaining = Math.max(0, d.amount - d.settledAmount);
+              return (
+                <Pressable
+                  key={d.id}
+                  onPress={() => onSelectTx(d)}
+                  style={[
+                    styles.tableRow,
+                    { flexDirection: rtl ? 'row-reverse' : 'row', borderBottomColor: theme.glassBorder },
+                  ]}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.tdCell, { flex: 1.4, color: theme.text, fontFamily: FONTS.bold, textAlign: rtl ? 'right' : 'left' }]}
+                  >
+                    {d.personName || d.title}
+                  </Text>
+                  <Text style={[styles.tdCell, { flex: 1, color: theme.text, textAlign: 'center' }]}>
+                    {formatMoney(remaining, d.currency)}
+                  </Text>
+                  <View style={{ flex: 0.9, alignItems: 'center' }}>
+                    <Text
+                      style={{
+                        color: d.isSettled ? theme.success : theme.warning,
+                        fontFamily: FONTS.bold,
+                        fontSize: 11,
+                      }}
+                    >
+                      {d.isSettled ? t('settled') : t('unsettled')}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </GlassCard>
         ) : (
           debts.map((d) => {
             const remaining = Math.max(0, d.amount - d.settledAmount);
+            const isArch = archivedIds.includes(d.id);
             return (
               <GlassCard key={d.id} onPress={() => onSelectTx(d)} style={styles.debtCard}>
                 <View style={[styles.debtRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
@@ -132,30 +359,43 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
                     )}
                   </View>
 
-                  <View style={{ alignItems: rtl ? 'flex-start' : 'flex-end', gap: 4 }}>
+                  <View style={{ alignItems: rtl ? 'flex-start' : 'flex-end', gap: 5 }}>
                     <Text style={[styles.debtAmt, { color: theme.text }]}>
                       {formatMoney(remaining, d.currency)}
                     </Text>
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        { backgroundColor: d.isSettled ? theme.successSoft : theme.warningSoft },
-                      ]}
-                    >
-                      {d.isSettled ? (
-                        <CheckCircle2 size={12} color={theme.success} />
-                      ) : (
-                        <Clock size={12} color={theme.warning} />
-                      )}
-                      <Text
-                        style={{
-                          color: d.isSettled ? theme.success : theme.warning,
-                          fontFamily: FONTS.bold,
-                          fontSize: 11,
-                        }}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Pressable
+                        onPress={() => toggleArchive(d.id)}
+                        hitSlop={8}
+                        style={[styles.archBtn, { borderColor: theme.glassBorder }]}
                       >
-                        {d.isSettled ? t('settled') : t('unsettled')}
-                      </Text>
+                        {isArch ? (
+                          <ArchiveRestore size={13} color={theme.primary} />
+                        ) : (
+                          <Archive size={13} color={theme.textMuted} />
+                        )}
+                      </Pressable>
+                      <View
+                        style={[
+                          styles.statusBadge,
+                          { backgroundColor: d.isSettled ? theme.successSoft : theme.warningSoft },
+                        ]}
+                      >
+                        {d.isSettled ? (
+                          <CheckCircle2 size={12} color={theme.success} />
+                        ) : (
+                          <Clock size={12} color={theme.warning} />
+                        )}
+                        <Text
+                          style={{
+                            color: d.isSettled ? theme.success : theme.warning,
+                            fontFamily: FONTS.bold,
+                            fontSize: 11,
+                          }}
+                        >
+                          {d.isSettled ? t('settled') : t('unsettled')}
+                        </Text>
+                      </View>
                     </View>
                   </View>
                 </View>
@@ -174,7 +414,7 @@ const styles = StyleSheet.create({
   pageTitle: { fontFamily: FONTS.bold, fontSize: 24 },
   addBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16 },
   addBtnText: { color: '#FFFFFF', fontFamily: FONTS.bold, fontSize: 13 },
-  segmentCard: { marginBottom: 12, padding: 0 },
+  segmentCard: { marginBottom: 10, padding: 0 },
   segmentRow: { gap: 6 },
   segmentBtn: {
     flex: 1,
@@ -183,17 +423,48 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  toolsRow: {
+    flexWrap: 'wrap',
+    gap: 7,
+    marginBottom: 12,
+  },
+  toolChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  toolText: { fontFamily: FONTS.bold, fontSize: 12 },
   summaryCard: { marginBottom: 14 },
   summaryLabel: { fontFamily: FONTS.bold, fontSize: 13 },
   summaryAmount: { fontFamily: FONTS.bold, fontSize: 28, marginTop: 4 },
   emptyInner: { alignItems: 'center', justifyContent: 'center', paddingVertical: 16 },
   emptyText: { fontFamily: FONTS.bold, fontSize: 15, textAlign: 'center' },
+  tableCard: { padding: 0 },
+  tableRow: {
+    alignItems: 'center',
+    paddingVertical: 11,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    gap: 6,
+  },
+  tableHeader: { opacity: 0.9 },
+  thCell: { fontFamily: FONTS.bold, fontSize: 12 },
+  tdCell: { fontFamily: FONTS.regular, fontSize: 13 },
   debtCard: { marginBottom: 10 },
   debtRow: { alignItems: 'center', gap: 12 },
   personTitle: { fontFamily: FONTS.bold, fontSize: 16 },
   subTitle: { fontFamily: FONTS.regular, fontSize: 13 },
   note: { fontFamily: FONTS.regular, fontSize: 12 },
   debtAmt: { fontFamily: FONTS.bold, fontSize: 16 },
+  archBtn: {
+    padding: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',

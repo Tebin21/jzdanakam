@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -8,10 +8,14 @@ import Svg, {
   Path,
   Stop,
 } from 'react-native-svg';
-import { Banknote, BarChart3, Clock } from 'lucide-react-native';
+import { Banknote, BarChart3, Clock, FileSpreadsheet, FileText } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, ResponsiveContainer } from '../components/LiquidGlass';
 import { HistoryScreen } from './HistoryScreen';
+import {
+  exportTransactionsExcelCsv,
+  exportTransactionsPrintableHtml,
+} from '../services/reportExport';
 import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
 import { Transaction } from '../types';
 
@@ -189,9 +193,41 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
       <ResponsiveContainer>
-        <Text style={[styles.pageTitle, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-          {t('reportsTitle')}
-        </Text>
+        <View style={[styles.headerExportRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <Text style={[styles.pageTitle, { color: theme.text, marginBottom: 0 }]}>
+            {t('reportsTitle')}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Pressable
+              onPress={() =>
+                exportTransactionsExcelCsv(filteredTx).catch(() =>
+                  Alert.alert(t('reportsTitle'), t('syncError'))
+                )
+              }
+              style={[
+                styles.exportChip,
+                { backgroundColor: theme.successSoft, borderColor: theme.success + '55' },
+              ]}
+            >
+              <FileSpreadsheet size={14} color={theme.success} />
+              <Text style={[styles.exportChipText, { color: theme.success }]}>Excel</Text>
+            </Pressable>
+            <Pressable
+              onPress={() =>
+                exportTransactionsPrintableHtml(filteredTx, t('reportsTitle')).catch(() =>
+                  Alert.alert(t('reportsTitle'), t('syncError'))
+                )
+              }
+              style={[
+                styles.exportChip,
+                { backgroundColor: theme.primarySoft, borderColor: theme.primary + '55' },
+              ]}
+            >
+              <FileText size={14} color={theme.primary} />
+              <Text style={[styles.exportChipText, { color: theme.primary }]}>PDF</Text>
+            </Pressable>
+          </View>
+        </View>
 
         {/* Sub-tab Switcher: Charts vs History */}
         <GlassCard style={styles.rangeCard}>
@@ -539,6 +575,24 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
 
 const styles = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 120 },
+  headerExportRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  exportChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  exportChipText: {
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+  },
   pageTitle: { fontFamily: FONTS.bold, fontSize: 24, marginBottom: 12, lineHeight: 34 },
   rangeCard: { marginBottom: 14, padding: 0 },
   rangeRow: { gap: 6 },
