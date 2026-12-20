@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -15,7 +15,7 @@ import { HistoryScreen } from './HistoryScreen';
 import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
 import { Transaction } from '../types';
 
-type RangeFilter = 'all' | 'month' | 'week';
+type RangeFilter = 'today' | 'week' | 'month' | 'all' | 'custom';
 
 interface Props {
   onSelectTx: (tx: Transaction) => void;
@@ -25,17 +25,29 @@ interface Props {
 export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'charts' }) => {
   const { theme, rtl, t, transactions, wallets, formatMoney, getCategoryLabel } = useApp();
   const [subTab, setSubTab] = useState<'charts' | 'history'>(initialSubTab);
-  const [range, setRange] = useState<RangeFilter>('all');
+  const [range, setRange] = useState<RangeFilter>('today');
+  const [customFrom, setCustomFrom] = useState(() => new Date().toISOString().slice(0, 10));
+  const [customTo, setCustomTo] = useState(() => new Date().toISOString().slice(0, 10));
   const { width } = useWindowDimensions();
   const chartWidth = Math.min(width - 64, 620);
 
   const filteredTx = useMemo(() => {
     if (range === 'all') return transactions;
+    if (range === 'today') {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      return transactions.filter((tx) => tx.createdAt.slice(0, 10) === todayKey);
+    }
+    if (range === 'custom') {
+      return transactions.filter((tx) => {
+        const d = tx.createdAt.slice(0, 10);
+        return (!customFrom || d >= customFrom) && (!customTo || d <= customTo);
+      });
+    }
     const now = Date.now();
     const days = range === 'week' ? 7 : 30;
     const cutoff = now - days * 24 * 60 * 60 * 1000;
     return transactions.filter((tx) => new Date(tx.createdAt).getTime() >= cutoff);
-  }, [transactions, range]);
+  }, [transactions, range, customFrom, customTo]);
 
   const summary = useMemo(() => {
     let income = 0;
@@ -230,38 +242,82 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
           <HistoryScreen onSelectTx={onSelectTx} />
         ) : (
           <>
-            {/* Time Range Selector */}
-        <GlassCard style={styles.rangeCard}>
-          <View style={[styles.rangeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            {(
-              [
-                { id: 'all', label: t('rangeAll') },
-                { id: 'month', label: t('rangeMonth') },
-                { id: 'week', label: t('rangeWeek') },
-              ] as { id: RangeFilter; label: string }[]
-            ).map((r) => {
-              const active = range === r.id;
-              return (
-                <Pressable
-                  key={r.id}
-                  onPress={() => setRange(r.id)}
-                  style={[styles.rangeBtn, active && { backgroundColor: theme.primary }]}
-                >
-                  <Text
-                    style={{
-                      color: active ? '#FFFFFF' : theme.text,
-                      fontFamily: FONTS.bold,
-                      fontSize: 12,
-                      lineHeight: 18,
-                    }}
-                  >
-                    {r.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </GlassCard>
+                {/* Time Range Selector (Defaults to Today + Custom) */}
+            <GlassCard style={styles.rangeCard}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={[
+                  styles.rangeScrollRow,
+                  { flexDirection: rtl ? 'row-reverse' : 'row' },
+                ]}
+              >
+                {(
+                  [
+                    { id: 'today', label: t('rangeToday') },
+                    { id: 'week', label: t('rangeWeek') },
+                    { id: 'month', label: t('rangeMonth') },
+                    { id: 'all', label: t('rangeAll') },
+                    { id: 'custom', label: t('rangeCustom') },
+                  ] as { id: RangeFilter; label: string }[]
+                ).map((r) => {
+                  const active = range === r.id;
+                  return (
+                    <Pressable
+                      key={r.id}
+                      onPress={() => setRange(r.id)}
+                      style={[styles.rangeBtnPill, active && { backgroundColor: theme.primary }]}
+                    >
+                      <Text
+                        style={{
+                          color: active ? '#FFFFFF' : theme.text,
+                          fontFamily: FONTS.bold,
+                          fontSize: 12,
+                          lineHeight: 18,
+                        }}
+                      >
+                        {r.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              {range === 'custom' && (
+                <View style={[styles.customRangeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text style={{ color: theme.textMuted, fontFamily: FONTS.bold, fontSize: 11, textAlign: rtl ? 'right' : 'left' }}>
+                      {t('fromDateLabel')}
+                    </Text>
+                    <TextInput
+                      value={customFrom}
+                      onChangeText={setCustomFrom}
+                      placeholder="YYYY-MM-DD"
+                      placeholderTextColor={theme.textMuted}
+                      style={[
+                        styles.dateInput,
+                        { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder },
+                      ]}
+                    />
+                  </View>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text style={{ color: theme.textMuted, fontFamily: FONTS.bold, fontSize: 11, textAlign: rtl ? 'right' : 'left' }}>
+                      {t('toDateLabel')}
+                    </Text>
+                    <TextInput
+                      value={customTo}
+                      onChangeText={setCustomTo}
+                      placeholder="YYYY-MM-DD"
+                      placeholderTextColor={theme.textMuted}
+                      style={[
+                        styles.dateInput,
+                        { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder },
+                      ]}
+                    />
+                  </View>
+                </View>
+              )}
+            </GlassCard>
 
         {/* 1. Donut Chart Overview */}
         <GlassCard strong style={styles.card}>
@@ -494,12 +550,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  rangeBtn: {
-    flex: 1,
+  rangeScrollRow: {
+    gap: 6,
+    minWidth: '100%',
+    alignItems: 'center',
+  },
+  rangeBtnPill: {
+    paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  customRangeRow: {
+    gap: 10,
+    marginTop: 12,
+  },
+  dateInput: {
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    textAlign: 'center',
   },
   card: { marginBottom: 14 },
   cardTitle: { fontFamily: FONTS.bold, fontSize: 16, marginBottom: 14, lineHeight: 24 },
