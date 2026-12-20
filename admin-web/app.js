@@ -1,7 +1,7 @@
 const SESSION_KEY = 'jz_admin_logged_in';
 const fbCfg = {
-  projectId: 'managerx-bac3a',
-  apiKey: 'AIzaSyCkaZz2d2rmwJ7TB9J6bNrrAKMgLKZeps4',
+  projectId: 'jzdanakam-app-2026',
+  apiKey: 'AIzaSyDUvQ1pYeCXliRV0yDDciirN81TqDyypms',
 };
 
 let users = [];

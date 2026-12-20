@@ -16,8 +16,8 @@ export const DEFAULT_ADMIN_EMAIL = 'admin@bexdery.com';
 export const DEFAULT_ADMIN_PASS = 'Bexdery@2026';
 
 export const DEFAULT_FIREBASE_CONFIG: FirebaseConfig = {
-  projectId: 'managerx-bac3a',
-  apiKey: 'AIzaSyCkaZz2d2rmwJ7TB9J6bNrrAKMgLKZeps4',
+  projectId: 'jzdanakam-app-2026',
+  apiKey: 'AIzaSyDUvQ1pYeCXliRV0yDDciirN81TqDyypms',
 };
 
 export async function getFirebaseConfig(): Promise<FirebaseConfig> {
