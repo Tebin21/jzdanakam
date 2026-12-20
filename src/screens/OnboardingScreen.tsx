@@ -36,55 +36,55 @@ const SLIDE_COPY: Record<Language, Array<{ title: string; desc: string }>> = {
   ku: [
     {
       title: 'حیسابات و خەرجییەکانت بە وردی ڕێکبخە',
-      desc: 'بزانە ڕۆژانە و مانگانە چەندت خەرج کردووە، چەند داهاتت هەبووە و چی شتێکت کڕیوە بە پۆلێن و تێبینی درێژ لەسەر مۆبایلەکەت.',
+      desc: 'بزانە ڕۆژانە، هەفتانە و مانگانە چەندت خەرج کردووە، چەند داهاتت هەبووە و چی شتێکت کڕیوە. هەموو مامەڵەکانت بە پۆلێنی کەستەم، تێبینی درێژ و وێنەی پسوولە بە خێرایی و بە فۆنتی باهێج جەنە لەسەر مۆبایلەکەت تۆمار بکە.',
     },
     {
       title: 'هەموو جزدانەکان لە یەک شوێندا',
-      desc: 'باڵانسی کاش، FIB، FastPay، Qi Card و AsiaPay بەیەکەوە بەڕێوەببە و لە ڕێکخستن هەڵبژێرە کامانە دەرکەون.',
+      desc: 'باڵانسی کاش، FIB، FastPay، Qi Card و AsiaPay بەیەکەوە بەڕێوەببە و لە هەر کاتێکدا بتەوێت لە ڕێکخستن هەڵبژێرە کام پەیمێنتانە دەرکەون. لەگەڵ هەر مامەڵەیەکدا باڵانسی جزدانی هەڵبژێردراو خۆکارانە نوێ دەبێتەوە.',
     },
     {
       title: 'قەرز، بیرخەرەوە و پلانی زیرەک',
-      desc: 'بزانە چەند قەرزت لای خەڵکە و چەند قەرزت لەسەرە، لەگەڵ تایمەر و بیرخەرەوەی جەڕەس و پلانی مانگانە و ساڵانە.',
+      desc: 'بە وردی بزانە چەند قەرزت لای خەڵکە و چەند قەرزت لەسەرە، لەگەڵ توانای پاکتاوکردنی بەشەکی یان گشتی. تایمەر و بیرخەرەوەی جەڕەس دابنێ بۆ کارە گرنگەکانت و پلانی مانگانە و ساڵانە بۆ ئامانجەکانت دروست بکە.',
     },
     {
-      title: 'ڕاپۆرت، وێنەی پسوولە و گووگڵ درایڤ',
-      desc: 'هێڵکاری وردی دارایی ببینە، وێنەی پسوولە دابنێ، نرخەکان بشارەوە و داتاکانت لە گووگڵ درایڤ یان JSON پاشەکەوت بکە.',
+      title: 'ڕاپۆرت، شاردنەوەی نرخ و گووگڵ درایڤ',
+      desc: 'هێڵکاری وردی دارایی بۆ ئەمڕۆ و ماوەی کەستەم ببینە، بە یەک کلیک نرخەکان بشارەوە کاتێک کەسێک لە تەنیشتتە، و داتاکانت بە سەلامەتی لە گووگڵ درایڤ یان بە فایلی JSON پاشەکەوت بکە.',
     },
   ],
   ar: [
     {
       title: 'نظّم مصاريفك ودخلك بدقة وسهولة',
-      desc: 'تعرّف على مصاريفك اليومية والشهرية ومشترياتك مع تصنيفات مرنة وملاحظات مفصلة على جهازك.',
+      desc: 'تعرّف على مصاريفك اليومية والشهرية ومشترياتك بدقة. سجّل كل عملياتك مع تصنيفات مخصصة وملاحظات مفصلة وصور الفواتير بسرعة وأمان تام على جهازك.',
     },
     {
       title: 'جميع محافظك الإلكترونية في مكان واحد',
-      desc: 'تابع أرصدة الكاش و FIB و FastPay و Qi Card و AsiaPay مع إمكانية إظهار أو إخفاء أي محفظة.',
+      desc: 'تابع أرصدة الكاش و FIB و FastPay و Qi Card و AsiaPay مع إمكانية إظهار أو إخفاء أي محفظة من الإعدادات، حيث يتحدث الرصيد تلقائياً مع كل عملية.',
     },
     {
       title: 'الديون والتذكيرات والخطط المالية',
-      desc: 'سجّل الديون لك وعليك، واضبط تذكيرات بمؤقت وإشعارات، وأنشئ خططاً شهرية وسنوية.',
+      desc: 'سجّل الديون لك وعليك مع إمكانية التسديد الجزئي أو الكلي، واضبط تذكيرات بمؤقت وإشعارات، وأنشئ خططاً شهرية وسنوية لتحقيق أهدافك.',
     },
     {
-      title: 'التقارير، صور الفواتير وجوجل درايف',
-      desc: 'تصفح التقارير والرسوم البيانية، أرفق صور الفواتير، واحفظ نسخاً احتياطية على Google Drive أو JSON.',
+      title: 'التقارير، الخصوصية وجوجل درايف',
+      desc: 'تصفح الرسوم البيانية اليومية والمخصصة، وأخفِ الأرقام بنقرة واحدة في الأماكن العامة، واحفظ نسخاً احتياطية آمنة على Google Drive أو JSON.',
     },
   ],
   en: [
     {
       title: 'Track Your Income & Expenses Effortlessly',
-      desc: 'See exactly how much you spend and earn every day with custom categories and detailed notes on your device.',
+      desc: 'See exactly how much you spend and earn daily, weekly, and monthly. Record every purchase with custom categories, detailed notes, and receipt photos safely on your device.',
     },
     {
       title: 'All Your Wallets in One Clean Dashboard',
-      desc: 'Manage Cash, FIB, FastPay, Qi Card, and AsiaPay balances together and customize visible wallets anytime.',
+      desc: 'Manage Cash, FIB, FastPay, Qi Card, and AsiaPay balances together and choose which wallets appear in Settings. Every transaction automatically updates the selected wallet.',
     },
     {
       title: 'Debts, Smart Reminders & Yearly Plans',
-      desc: 'Track money owed to you or by you, schedule timer reminders, and organize monthly & yearly plans.',
+      desc: 'Keep track of money owed to you or by you with partial or full settlements, schedule timer & alarm reminders, and organize your monthly and yearly financial plans.',
     },
     {
-      title: 'Visual Charts, Receipt Photos & Drive Sync',
-      desc: 'Inspect daily & custom charts, attach receipt photos, hide amounts in public, and back up to Google Drive or JSON.',
+      title: 'Visual Charts, Privacy & Drive Backup',
+      desc: 'Explore daily and custom charts, hide balances with one tap in public, and keep your data safe with Google Drive cloud backup and local JSON export.',
     },
   ],
 };
@@ -105,7 +105,12 @@ export const OnboardingScreen: React.FC = () => {
   }));
 
   const isDark = themeMode === 'dark';
-  const heroHeight = Math.min(250, Math.max(175, Math.round(height * 0.28)));
+  const isCompact = width < 370 || height < 680;
+  const heroHeight = isCompact
+    ? Math.max(155, Math.round(height * 0.24))
+    : Math.min(265, Math.round(height * 0.29));
+  const titleSize = isCompact ? 19 : width >= 600 ? 25 : 22;
+  const descSize = isCompact ? 13.5 : width >= 600 ? 16 : 14.5;
   const ctaBg = isDark ? theme.primary : '#242B30';
 
   const handleNext = () => {
@@ -204,7 +209,7 @@ export const OnboardingScreen: React.FC = () => {
                 <Text
                   style={[
                     styles.title,
-                    { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                    { color: theme.text, fontSize: titleSize, lineHeight: titleSize + 10 },
                   ]}
                 >
                   {item.title}
@@ -213,7 +218,7 @@ export const OnboardingScreen: React.FC = () => {
                 <Text
                   style={[
                     styles.desc,
-                    { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
+                    { color: theme.textSecondary, fontSize: descSize, lineHeight: descSize + 9 },
                   ]}
                 >
                   {item.desc}
@@ -321,11 +326,14 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bold,
     fontSize: 22,
     lineHeight: 32,
+    textAlign: 'center',
   },
   desc: {
     fontFamily: FONTS.regular,
     fontSize: 14.5,
-    lineHeight: 23,
+    lineHeight: 24,
+    textAlign: 'center',
+    paddingHorizontal: 6,
   },
   noteBox: {
     borderRadius: 14,
