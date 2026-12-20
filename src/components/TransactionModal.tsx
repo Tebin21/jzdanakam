@@ -169,14 +169,17 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     }
   };
 
-  const types: { id: TransactionType; label: string; color: string }[] = [
+  const topTypes: { id: TransactionType; label: string; color: string }[] = [
     { id: 'expense', label: t('typeExpense'), color: theme.danger },
     { id: 'income', label: t('typeIncome'), color: theme.success },
-    { id: 'debt_given', label: t('typeDebtGiven'), color: theme.warning },
-    { id: 'debt_taken', label: t('typeDebtTaken'), color: theme.info },
     ...(hasMultipleWallets
       ? [{ id: 'transfer' as TransactionType, label: t('typeTransfer'), color: theme.primary }]
       : []),
+  ];
+
+  const debtTypes: { id: TransactionType; label: string; color: string }[] = [
+    { id: 'debt_given', label: t('typeDebtGiven'), color: theme.warning },
+    { id: 'debt_taken', label: t('typeDebtTaken'), color: theme.info },
   ];
 
   const walletList: WalletId[] = enabledWallets;
@@ -203,44 +206,75 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Transaction Type Chips - All 4 Fit Cleanly in Single Row (RTL-aware) */}
-            <View
-              style={[
-                styles.chipRow,
-                { flexDirection: rtl ? 'row-reverse' : 'row' },
-              ]}
-            >
-              {types.map((item) => {
-                const active = type === item.id;
-                return (
-                  <Pressable
-                    key={item.id}
-                    onPress={() => setType(item.id)}
-                    style={[
-                      styles.typeChip,
-                      {
-                        backgroundColor: active ? item.color : theme.glassBg,
-                        borderColor: active ? item.color : theme.glassBorder,
-                      },
-                    ]}
-                  >
-                    <Text
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.72}
-                      style={{
-                        color: active ? '#FFFFFF' : theme.text,
-                        fontFamily: FONTS.bold,
-                        fontSize: 12,
-                        lineHeight: 18,
-                        textAlign: 'center',
-                      }}
+            {/* Transaction Type Chips: Row 1 (Expense/Income/Transfer) + Row 2 (Debts equally) */}
+            <View style={{ gap: 8 }}>
+              <View style={[styles.chipRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                {topTypes.map((item) => {
+                  const active = type === item.id;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => setType(item.id)}
+                      style={[
+                        styles.typeChip,
+                        {
+                          backgroundColor: active ? item.color : theme.glassBg,
+                          borderColor: active ? item.color : theme.glassBorder,
+                        },
+                      ]}
                     >
-                      {item.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.78}
+                        style={{
+                          color: active ? '#FFFFFF' : theme.text,
+                          fontFamily: FONTS.bold,
+                          fontSize: 13,
+                          lineHeight: 19,
+                          textAlign: 'center',
+                        }}
+                      >
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <View style={[styles.chipRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                {debtTypes.map((item) => {
+                  const active = type === item.id;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => setType(item.id)}
+                      style={[
+                        styles.typeChip,
+                        {
+                          backgroundColor: active ? item.color : theme.glassBg,
+                          borderColor: active ? item.color : theme.glassBorder,
+                        },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.78}
+                        style={{
+                          color: active ? '#FFFFFF' : theme.text,
+                          fontFamily: FONTS.bold,
+                          fontSize: 13,
+                          lineHeight: 19,
+                          textAlign: 'center',
+                        }}
+                      >
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
 
             {/* Amount (IQD only) + Inline Custom Touch Numpad */}
