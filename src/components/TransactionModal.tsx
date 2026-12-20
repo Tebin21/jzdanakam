@@ -139,6 +139,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     const created = await addCategory(clean);
     if (created) {
       setCategory(created.name);
+      setTitle(created.name);
       setNewCatName('');
       setCatPickerOpen(false);
     }
@@ -373,59 +374,47 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               )}
 
               <Text style={[styles.label, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
-                {t('titleLabel')}
+                {type === 'transfer' ? t('titleLabel') : `${t('titleLabel')} / ${t('category')}`}
               </Text>
-              <TextInput
-                value={title}
-                onChangeText={setTitle}
-                placeholder={t('titleLabel')}
-                placeholderTextColor={theme.textMuted}
+              <View
                 style={[
-                  styles.textField,
+                  styles.comboBox,
                   {
-                    color: theme.text,
                     backgroundColor: theme.inputBg,
                     borderColor: theme.glassBorder,
-                    textAlign: rtl ? 'right' : 'left',
+                    flexDirection: rtl ? 'row-reverse' : 'row',
                   },
                 ]}
-              />
-
-              {type !== 'transfer' && (
-                <>
-                  <Text
-                    style={[
-                      styles.label,
-                      { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left', marginTop: 10 },
-                    ]}
-                  >
-                    {t('category')}
-                  </Text>
+              >
+                <TextInput
+                  value={title}
+                  onChangeText={setTitle}
+                  placeholder={type === 'transfer' ? t('titleLabel') : getCategoryLabel(category)}
+                  placeholderTextColor={theme.textMuted}
+                  style={[
+                    styles.comboInput,
+                    {
+                      color: theme.text,
+                      textAlign: rtl ? 'right' : 'left',
+                    },
+                  ]}
+                />
+                {type !== 'transfer' && (
                   <Pressable
                     onPress={() => setCatPickerOpen(true)}
                     style={[
-                      styles.selectBox,
+                      styles.comboArrowBtn,
                       {
-                        backgroundColor: theme.inputBg,
                         borderColor: theme.glassBorder,
-                        flexDirection: rtl ? 'row-reverse' : 'row',
+                        borderLeftWidth: rtl ? 0 : 1,
+                        borderRightWidth: rtl ? 1 : 0,
                       },
                     ]}
                   >
-                    <Text
-                      style={{
-                        color: theme.text,
-                        fontFamily: FONTS.bold,
-                        fontSize: 15,
-                        lineHeight: 22,
-                      }}
-                    >
-                      {getCategoryLabel(category)}
-                    </Text>
-                    <ChevronDown size={18} color={theme.textMuted} />
+                    <ChevronDown size={19} color={theme.primary} />
                   </Pressable>
-                </>
-              )}
+                )}
+              </View>
 
               <Text
                 style={[
@@ -577,6 +566,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       <Pressable
                         onPress={() => {
                           setCategory(item.name);
+                          setTitle(getCategoryLabel(item.name));
                           setCatPickerOpen(false);
                         }}
                         style={[
@@ -712,14 +702,25 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginBottom: 10,
   },
-  selectBox: {
+  comboBox: {
     borderRadius: 14,
     borderWidth: 1,
+    alignItems: 'center',
+    overflow: 'hidden',
+    marginBottom: 6,
+  },
+  comboInput: {
+    flex: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontFamily: FONTS.regular,
+    fontSize: 15,
+  },
+  comboArrowBtn: {
     paddingHorizontal: 14,
     paddingVertical: 12,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
+    justifyContent: 'center',
   },
   pickerOverlay: {
     flex: 1,
