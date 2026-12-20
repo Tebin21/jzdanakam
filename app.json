@@ -14,7 +14,8 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "Allow Jzdanakam to access your photos to attach receipts and notes.",
-        "NSCameraUsageDescription": "Allow Jzdanakam to take photos of receipts and payment proofs."
+        "NSCameraUsageDescription": "Allow Jzdanakam to take photos of receipts and payment proofs.",
+        "NSMicrophoneUsageDescription": "Allow Jzdanakam to record voice messages for the AI assistant."
       }
     },
     "android": {

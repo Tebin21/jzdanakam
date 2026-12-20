@@ -1383,6 +1383,8 @@ el('testAiBtn').onclick = async () => {
 
     if (workingModel) {
       showToast(`✅ کلیل و مۆدێلی ${workingModel} بە سەرکەوتوویی کار دەکات!`);
+    } else if (provider === 'gemini' && apiKey.startsWith('AQ.')) {
+      showToast('❌ ئەم کلیلە (AQ...) هی Vertex AIـە و کار ناکات! تکایە لە Google AI Studio کلیلێک دروست بکە کە بە AIza... دەست پێبکات', true);
     } else {
       showToast('❌ هیچ مۆدێلێک بەم کلیلە وەڵامی نەدایەوە، کلیلەکە بپشکنە', true);
     }
@@ -1408,7 +1410,13 @@ el('saveAiConfigBtn').onclick = async () => {
     supportPhone,
     updatedAt: new Date().toISOString(),
   });
-  showToast('ڕێکخستنی زیرەکی دەستکرد پاشەکەوت کرا');
+  if (provider === 'gemini' && apiKey.startsWith('AQ.')) {
+    showToast('⚠️ پاشەکەوت کرا، بەڵام کلیلی AQ... کار ناکات! تکایە کلیلی AIza... لە Google AI Studio بهێنە', true);
+  } else if (apiKey && !aiEnabled) {
+    showToast('⚠️ پاشەکەوت کرا، بەڵام بیرت نەچێت سەح لە «چالاککردنی زیرەکی دەستکرد» بدەیت!', true);
+  } else {
+    showToast('ڕێکخستنی زیرەکی دەستکرد پاشەکەوت کرا ✅');
+  }
 };
 
 renderAiModelOptions('gemini', 'auto');
