@@ -78,11 +78,18 @@ export const SettingsScreen: React.FC = () => {
   } = useApp();
 
   const [busy, setBusy] = useState(false);
+  const [openSection, setOpenSection] = useState<
+    'appearance' | 'colors' | 'language' | 'drive' | 'local' | null
+  >(null);
   const [showCustomPalette, setShowCustomPalette] = useState(false);
   const [hexInput, setHexInput] = useState(() => accentColor ?? '#007AFF');
   const [spectrumWidth, setSpectrumWidth] = useState(260);
   const [infoModal, setInfoModal] = useState<'terms' | 'faq' | 'about' | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+
+  const toggleSection = (key: 'appearance' | 'colors' | 'language' | 'drive' | 'local') => {
+    setOpenSection((prev) => (prev === key ? null : key));
+  };
 
   const hslToHex = (h: number, s = 88, l = 52) => {
     const lNorm = l / 100;
@@ -230,321 +237,397 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </GlassCard>
 
-        {/* Theme Mode */}
+        {/* Theme Mode (Collapsible) */}
         <GlassCard style={styles.card}>
-          <Text style={[styles.sectionLabel, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-            {t('appearance')}
-          </Text>
-          <View style={[styles.rowGap, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <Pressable
-              onPress={() => setThemeMode('light')}
-              style={[
-                styles.optionBtn,
-                {
-                  backgroundColor: themeMode === 'light' ? theme.primary : theme.inputBg,
-                  borderColor: theme.glassBorder,
-                },
-              ]}
-            >
-              <Sun size={16} color={themeMode === 'light' ? '#FFFFFF' : theme.text} />
-              <Text
-                style={{
-                  color: themeMode === 'light' ? '#FFFFFF' : theme.text,
-                  fontFamily: FONTS.bold,
-                  fontSize: 13,
-                }}
-              >
-                {t('lightMode')}
-              </Text>
-            </Pressable>
+          <Pressable
+            onPress={() => toggleSection('appearance')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.warningSoft }]}>
+              {themeMode === 'dark' ? (
+                <Moon size={18} color={theme.warning} />
+              ) : (
+                <Sun size={18} color={theme.warning} />
+              )}
+            </View>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {t('appearance')}
+            </Text>
+            {openSection === 'appearance' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
 
-            <Pressable
-              onPress={() => setThemeMode('dark')}
-              style={[
-                styles.optionBtn,
-                {
-                  backgroundColor: themeMode === 'dark' ? theme.primary : theme.inputBg,
-                  borderColor: theme.glassBorder,
-                },
-              ]}
-            >
-              <Moon size={16} color={themeMode === 'dark' ? '#FFFFFF' : theme.text} />
-              <Text style={{ color: themeMode === 'dark' ? '#FFFFFF' : theme.text, fontFamily: FONTS.bold, fontSize: 13 }}>
-                {t('darkMode')}
-              </Text>
-            </Pressable>
-          </View>
+          {openSection === 'appearance' && (
+            <View style={[styles.rowGap, { flexDirection: rtl ? 'row-reverse' : 'row', marginTop: 14 }]}>
+              <Pressable
+                onPress={() => setThemeMode('light')}
+                style={[
+                  styles.optionBtn,
+                  {
+                    backgroundColor: themeMode === 'light' ? theme.primary : theme.inputBg,
+                    borderColor: theme.glassBorder,
+                  },
+                ]}
+              >
+                <Sun size={16} color={themeMode === 'light' ? '#FFFFFF' : theme.text} />
+                <Text
+                  style={{
+                    color: themeMode === 'light' ? '#FFFFFF' : theme.text,
+                    fontFamily: FONTS.bold,
+                    fontSize: 13,
+                  }}
+                >
+                  {t('lightMode')}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setThemeMode('dark')}
+                style={[
+                  styles.optionBtn,
+                  {
+                    backgroundColor: themeMode === 'dark' ? theme.primary : theme.inputBg,
+                    borderColor: theme.glassBorder,
+                  },
+                ]}
+              >
+                <Moon size={16} color={themeMode === 'dark' ? '#FFFFFF' : theme.text} />
+                <Text style={{ color: themeMode === 'dark' ? '#FFFFFF' : theme.text, fontFamily: FONTS.bold, fontSize: 13 }}>
+                  {t('darkMode')}
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </GlassCard>
 
-        {/* Theme Accent Color (5 Presets + 7 Custom Colors) */}
+        {/* Theme Accent Color (Collapsible) */}
         <GlassCard style={styles.card}>
-          <View style={[styles.labelIconRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <Palette size={17} color={theme.primary} />
-            <Text style={[styles.sectionLabel, { color: theme.text, marginBottom: 0 }]}>
+          <Pressable
+            onPress={() => toggleSection('colors')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
+              <Palette size={18} color={theme.primary} />
+            </View>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('themeColorsTitle')}
             </Text>
-          </View>
+            {openSection === 'colors' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
 
-          <View style={[styles.colorRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            {PRESET_THEME_COLORS.map((c) => {
-              const active = theme.primary.toLowerCase() === c.hex.toLowerCase() && !showCustomPalette;
-              return (
-                <Pressable
-                  key={c.id}
-                  onPress={() => {
-                    setShowCustomPalette(false);
-                    setAccentColor(c.hex);
-                  }}
-                  style={[
-                    styles.colorCircle,
-                    {
-                      backgroundColor: c.hex,
-                      borderWidth: active ? 3 : 1,
-                      borderColor: active ? theme.text : theme.glassBorder,
-                    },
-                  ]}
-                >
-                  {active && <Check size={16} color="#FFFFFF" />}
-                </Pressable>
-              );
-            })}
-
-            <Pressable
-              onPress={() => setShowCustomPalette((v) => !v)}
-              style={[
-                styles.customColorPill,
-                {
-                  backgroundColor: showCustomPalette ? theme.primary : theme.inputBg,
-                  borderColor: showCustomPalette ? theme.primary : theme.glassBorder,
-                },
-              ]}
-            >
-              <Text
-                style={{
-                  color: showCustomPalette ? '#FFFFFF' : theme.text,
-                  fontFamily: FONTS.bold,
-                  fontSize: 12,
-                }}
-              >
-                {t('customColorBtn')}
-              </Text>
-            </Pressable>
-          </View>
-
-          {showCustomPalette && (
-            <View style={[styles.customPaletteWrap, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}>
-              {/* Full-Width Interactive Rainbow Spectrum Bar */}
-              <View
-                onLayout={(e) => setSpectrumWidth(e.nativeEvent.layout.width)}
-                onStartShouldSetResponder={() => true}
-                onMoveShouldSetResponder={() => true}
-                onResponderGrant={(e) => handleSpectrumTouch(e.nativeEvent.locationX)}
-                onResponderMove={(e) => handleSpectrumTouch(e.nativeEvent.locationX)}
-                style={styles.spectrumTouchWrap}
-              >
-                <LinearGradient
-                  colors={['#FF0000', '#FFFF00', '#00FF00', '#00FFFF', '#0000FF', '#FF00FF', '#FF0000']}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.spectrumBar}
-                />
-              </View>
-
-              {/* 7 Quick Custom Swatches */}
-              <View style={[styles.colorRow, { flexDirection: rtl ? 'row-reverse' : 'row', marginTop: 10 }]}>
-                {CUSTOM_SEVEN_COLORS.map((hex) => {
-                  const active = accentColor?.toLowerCase() === hex.toLowerCase();
+          {openSection === 'colors' && (
+            <>
+              <View style={[styles.colorRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                {PRESET_THEME_COLORS.map((c) => {
+                  const active = theme.primary.toLowerCase() === c.hex.toLowerCase() && !showCustomPalette;
                   return (
                     <Pressable
-                      key={hex}
+                      key={c.id}
                       onPress={() => {
-                        setHexInput(hex);
-                        setAccentColor(hex);
+                        setShowCustomPalette(false);
+                        setHexInput(c.hex);
+                        setAccentColor(c.hex);
                       }}
                       style={[
-                        styles.colorCircleSmall,
+                        styles.colorCircle,
                         {
-                          backgroundColor: hex,
+                          backgroundColor: c.hex,
                           borderWidth: active ? 3 : 1,
                           borderColor: active ? theme.text : theme.glassBorder,
                         },
                       ]}
                     >
-                      {active && <Check size={14} color="#FFFFFF" />}
+                      {active && <Check size={16} color="#FFFFFF" />}
                     </Pressable>
                   );
                 })}
-              </View>
 
-              {/* Custom Hex Code Input */}
-              <View style={[styles.hexRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                <View style={[styles.hexPreview, { backgroundColor: theme.primary, borderColor: theme.glassBorder }]} />
-                <TextInput
-                  value={hexInput}
-                  onChangeText={setHexInput}
-                  placeholder="#007AFF"
-                  placeholderTextColor={theme.textMuted}
-                  autoCapitalize="characters"
-                  maxLength={7}
-                  style={[
-                    styles.hexInput,
-                    { color: theme.text, backgroundColor: theme.glassBg, borderColor: theme.glassBorder },
-                  ]}
-                />
                 <Pressable
-                  onPress={handleApplyHex}
-                  style={[styles.hexApplyBtn, { backgroundColor: theme.primary }]}
-                >
-                  <Check size={16} color="#FFFFFF" />
-                </Pressable>
-              </View>
-            </View>
-          )}
-        </GlassCard>
-
-        {/* 3 Languages */}
-        <GlassCard style={styles.card}>
-          <View style={[styles.labelIconRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <Globe size={16} color={theme.primary} />
-            <Text style={[styles.sectionLabel, { color: theme.text, marginBottom: 0 }]}>
-              {t('language')}
-            </Text>
-          </View>
-          <View style={[styles.rowGap, { flexDirection: rtl ? 'row-reverse' : 'row', marginTop: 10 }]}>
-            {(
-              [
-                { code: 'ku', label: 'کوردی' },
-                { code: 'ar', label: 'العربية' },
-                { code: 'en', label: 'English' },
-              ] as { code: Language; label: string }[]
-            ).map((item) => {
-              const active = language === item.code;
-              return (
-                <Pressable
-                  key={item.code}
-                  onPress={() => setLanguage(item.code)}
+                  onPress={() => setShowCustomPalette((v) => !v)}
                   style={[
-                    styles.optionBtn,
+                    styles.customColorPill,
                     {
-                      backgroundColor: active ? theme.primary : theme.inputBg,
-                      borderColor: theme.glassBorder,
+                      backgroundColor: showCustomPalette ? theme.primary : theme.inputBg,
+                      borderColor: showCustomPalette ? theme.primary : theme.glassBorder,
                     },
                   ]}
                 >
                   <Text
                     style={{
-                      color: active ? '#FFFFFF' : theme.text,
+                      color: showCustomPalette ? '#FFFFFF' : theme.text,
                       fontFamily: FONTS.bold,
-                      fontSize: 13,
+                      fontSize: 12,
                     }}
                   >
-                    {item.label}
+                    {t('customColorBtn')}
                   </Text>
                 </Pressable>
-              );
-            })}
-          </View>
+              </View>
+
+              {showCustomPalette && (
+                <View style={[styles.customPaletteWrap, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}>
+                  <View
+                    onLayout={(e) => setSpectrumWidth(e.nativeEvent.layout.width)}
+                    onStartShouldSetResponder={() => true}
+                    onMoveShouldSetResponder={() => true}
+                    onResponderGrant={(e) => handleSpectrumTouch(e.nativeEvent.locationX)}
+                    onResponderMove={(e) => handleSpectrumTouch(e.nativeEvent.locationX)}
+                    style={styles.spectrumTouchWrap}
+                  >
+                    <LinearGradient
+                      colors={['#FF0000', '#FFFF00', '#00FF00', '#00FFFF', '#0000FF', '#FF00FF', '#FF0000']}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
+                      style={styles.spectrumBar}
+                    />
+                  </View>
+
+                  <View style={[styles.colorRow, { flexDirection: rtl ? 'row-reverse' : 'row', marginTop: 10 }]}>
+                    {CUSTOM_SEVEN_COLORS.map((hex) => {
+                      const active = accentColor?.toLowerCase() === hex.toLowerCase();
+                      return (
+                        <Pressable
+                          key={hex}
+                          onPress={() => {
+                            setHexInput(hex);
+                            setAccentColor(hex);
+                          }}
+                          style={[
+                            styles.colorCircleSmall,
+                            {
+                              backgroundColor: hex,
+                              borderWidth: active ? 3 : 1,
+                              borderColor: active ? theme.text : theme.glassBorder,
+                            },
+                          ]}
+                        >
+                          {active && <Check size={14} color="#FFFFFF" />}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+
+                  <View style={[styles.hexRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                    <View style={[styles.hexPreview, { backgroundColor: theme.primary, borderColor: theme.glassBorder }]} />
+                    <TextInput
+                      value={hexInput}
+                      onChangeText={setHexInput}
+                      placeholder="#007AFF"
+                      placeholderTextColor={theme.textMuted}
+                      autoCapitalize="characters"
+                      maxLength={7}
+                      style={[
+                        styles.hexInput,
+                        { color: theme.text, backgroundColor: theme.glassBg, borderColor: theme.glassBorder },
+                      ]}
+                    />
+                    <Pressable
+                      onPress={handleApplyHex}
+                      style={[styles.hexApplyBtn, { backgroundColor: theme.primary }]}
+                    >
+                      <Check size={16} color="#FFFFFF" />
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+            </>
+          )}
         </GlassCard>
 
-        {/* Google Drive Sync */}
+        {/* 3 Languages (Collapsible) */}
         <GlassCard style={styles.card}>
-          <View style={[styles.labelIconRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <Cloud size={18} color={theme.primary} />
-            <Text style={[styles.sectionLabel, { color: theme.text, marginBottom: 0 }]}>
-              {t('googleDriveSync')}
-            </Text>
-          </View>
-          <Text style={[styles.desc, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
-            {t('googleDriveDesc')}
-          </Text>
-
-          {driveToken ? (
-            <View style={{ gap: 10, marginTop: 10 }}>
-              <Text style={{ color: theme.success, fontFamily: FONTS.bold, fontSize: 13 }}>
-                {t('connectedAs')} {driveEmail}
-              </Text>
-              <View style={[styles.rowGap, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                <Pressable
-                  onPress={handleDriveBackup}
-                  disabled={busy}
-                  style={[styles.actionBtn, { backgroundColor: theme.primary }]}
-                >
-                  <CloudUpload size={16} color="#FFFFFF" />
-                  <Text style={styles.actionText}>{t('backupNow')}</Text>
-                </Pressable>
-                <Pressable
-                  onPress={handleDriveRestore}
-                  disabled={busy}
-                  style={[styles.actionBtn, { backgroundColor: theme.success }]}
-                >
-                  <CloudDownload size={16} color="#FFFFFF" />
-                  <Text style={styles.actionText}>{t('restoreDrive')}</Text>
-                </Pressable>
-              </View>
-              <Pressable
-                onPress={() => setDriveAuth(null, null)}
-                style={[styles.outlineBtn, { borderColor: theme.danger }]}
-              >
-                <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 13 }}>
-                  {t('disconnectDrive')}
-                </Text>
-              </Pressable>
+          <Pressable
+            onPress={() => toggleSection('language')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.infoSoft }]}>
+              <Globe size={18} color={theme.info} />
             </View>
-          ) : (
-            <View style={{ gap: 10, marginTop: 10 }}>
-              <TextInput
-                value={googleClientId}
-                onChangeText={setGoogleClientId}
-                placeholder={t('googleClientIdLabel')}
-                placeholderTextColor={theme.textMuted}
-                style={[
-                  styles.clientInput,
-                  {
-                    color: theme.text,
-                    backgroundColor: theme.inputBg,
-                    borderColor: theme.glassBorder,
-                    textAlign: rtl ? 'right' : 'left',
-                  },
-                ]}
-              />
-              <Pressable
-                onPress={handleConnectDrive}
-                style={[styles.actionBtn, { backgroundColor: theme.primary }]}
-              >
-                <Cloud size={17} color="#FFFFFF" />
-                <Text style={styles.actionText}>{t('connectDrive')}</Text>
-              </Pressable>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {t('language')}
+            </Text>
+            {openSection === 'language' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
+
+          {openSection === 'language' && (
+            <View style={[styles.rowGap, { flexDirection: rtl ? 'row-reverse' : 'row', marginTop: 14 }]}>
+              {(
+                [
+                  { code: 'ku', label: 'کوردی' },
+                  { code: 'ar', label: 'العربية' },
+                  { code: 'en', label: 'English' },
+                ] as { code: Language; label: string }[]
+              ).map((item) => {
+                const active = language === item.code;
+                return (
+                  <Pressable
+                    key={item.code}
+                    onPress={() => setLanguage(item.code)}
+                    style={[
+                      styles.optionBtn,
+                      {
+                        backgroundColor: active ? theme.primary : theme.inputBg,
+                        borderColor: theme.glassBorder,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: active ? '#FFFFFF' : theme.text,
+                        fontFamily: FONTS.bold,
+                        fontSize: 13,
+                      }}
+                    >
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           )}
         </GlassCard>
 
-        {/* Local JSON Export / Import */}
+        {/* Google Drive Sync (Collapsible) */}
         <GlassCard style={styles.card}>
-          <Text style={[styles.sectionLabel, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-            {t('localBackup')}
-          </Text>
-          <View style={[styles.rowGap, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <Pressable
-              onPress={handleExportLocal}
-              disabled={busy}
-              style={[styles.optionBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
-            >
-              <Upload size={16} color={theme.primary} />
-              <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 12 }}>
-                {t('exportLocal')}
+          <Pressable
+            onPress={() => toggleSection('drive')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
+              <Cloud size={18} color={theme.primary} />
+            </View>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {t('googleDriveSync')}
+            </Text>
+            {openSection === 'drive' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
+
+          {openSection === 'drive' && (
+            <View style={{ marginTop: 12 }}>
+              <Text style={[styles.desc, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left', marginTop: 0 }]}>
+                {t('googleDriveDesc')}
               </Text>
-            </Pressable>
-            <Pressable
-              onPress={handleImportLocal}
-              disabled={busy}
-              style={[styles.optionBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
-            >
-              <Download size={16} color={theme.success} />
-              <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 12 }}>
-                {t('importLocal')}
-              </Text>
-            </Pressable>
-          </View>
+
+              {driveToken ? (
+                <View style={{ gap: 10, marginTop: 10 }}>
+                  <Text style={{ color: theme.success, fontFamily: FONTS.bold, fontSize: 13 }}>
+                    {t('connectedAs')} {driveEmail}
+                  </Text>
+                  <View style={[styles.rowGap, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                    <Pressable
+                      onPress={handleDriveBackup}
+                      disabled={busy}
+                      style={[styles.actionBtn, { backgroundColor: theme.primary }]}
+                    >
+                      <CloudUpload size={16} color="#FFFFFF" />
+                      <Text style={styles.actionText}>{t('backupNow')}</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={handleDriveRestore}
+                      disabled={busy}
+                      style={[styles.actionBtn, { backgroundColor: theme.success }]}
+                    >
+                      <CloudDownload size={16} color="#FFFFFF" />
+                      <Text style={styles.actionText}>{t('restoreDrive')}</Text>
+                    </Pressable>
+                  </View>
+                  <Pressable
+                    onPress={() => setDriveAuth(null, null)}
+                    style={[styles.outlineBtn, { borderColor: theme.danger }]}
+                  >
+                    <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 13 }}>
+                      {t('disconnectDrive')}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={{ gap: 10, marginTop: 10 }}>
+                  <TextInput
+                    value={googleClientId}
+                    onChangeText={setGoogleClientId}
+                    placeholder={t('googleClientIdLabel')}
+                    placeholderTextColor={theme.textMuted}
+                    style={[
+                      styles.clientInput,
+                      {
+                        color: theme.text,
+                        backgroundColor: theme.inputBg,
+                        borderColor: theme.glassBorder,
+                        textAlign: rtl ? 'right' : 'left',
+                      },
+                    ]}
+                  />
+                  <Pressable
+                    onPress={handleConnectDrive}
+                    style={[styles.actionBtn, { backgroundColor: theme.primary }]}
+                  >
+                    <Cloud size={17} color="#FFFFFF" />
+                    <Text style={styles.actionText}>{t('connectDrive')}</Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          )}
+        </GlassCard>
+
+        {/* Local JSON Export / Import (Collapsible) */}
+        <GlassCard style={styles.card}>
+          <Pressable
+            onPress={() => toggleSection('local')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.successSoft }]}>
+              <Upload size={18} color={theme.success} />
+            </View>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {t('localBackup')}
+            </Text>
+            {openSection === 'local' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
+
+          {openSection === 'local' && (
+            <View style={[styles.rowGap, { flexDirection: rtl ? 'row-reverse' : 'row', marginTop: 14 }]}>
+              <Pressable
+                onPress={handleExportLocal}
+                disabled={busy}
+                style={[styles.optionBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
+              >
+                <Upload size={16} color={theme.primary} />
+                <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 12 }}>
+                  {t('exportLocal')}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={handleImportLocal}
+                disabled={busy}
+                style={[styles.optionBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
+              >
+                <Download size={16} color={theme.success} />
+                <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 12 }}>
+                  {t('importLocal')}
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </GlassCard>
 
         {/* Separate Glass Cards for Terms, 10 FAQs & About Bexdery */}
