@@ -214,81 +214,100 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
         ? `أنت مساعد مالي ذكي لتطبيق جزداناكەم. أجب باللغة العربية بوضوح واختصار. الملخص المالي للمستخدم: ${financialContext}`
         : `You are the smart financial assistant for Jzdanakam app. Reply concisely and clearly. User financial summary: ${financialContext}`;
 
-    if (cfg.provider === 'claude') {
-      const res = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': cfg.apiKey,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true',
-        },
-        body: JSON.stringify({
-          model: cfg.model || 'claude-3-5-sonnet-latest',
-          max_tokens: 700,
-          system: systemPrompt,
-          messages: [
-            ...history.slice(-8).map((m) => ({ role: m.role, content: m.text })),
-            { role: 'user', content: userPrompt },
-          ],
-        }),
-      });
-      if (!res.ok) throw new Error(`Claude HTTP ${res.status}`);
-      const data = (await res.json()) as {
-        content?: Array<{ type?: string; text?: string }>;
-      };
-      return data.content?.find((c) => c.type === 'text')?.text?.trim() || '';
-    }
-
-    if (cfg.provider === 'openai') {
-      const res = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${cfg.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: cfg.model || 'gpt-4o-mini',
-          max_tokens: 700,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            ...history.slice(-8).map((m) => ({ role: m.role, content: m.text })),
-            { role: 'user', content: userPrompt },
-          ],
-        }),
-      });
-      if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}`);
-      const data = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      return data.choices?.[0]?.message?.content?.trim() || '';
-    }
-
-    // Default: Gemini
-    const model = cfg.model || 'gemini-2.0-flash';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
-    const contents = [
-      ...history.slice(-8).map((m) => ({
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: m.text }],
-      })),
-      { role: 'user', parts: [{ text: userPrompt }] },
-    ];
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents,
-      }),
-    });
-    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-    const data = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    const autoModels: Record<string, string[]> = {
+      gemini: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro'],
+      claude: ['claude-sonnet-4-20250514', 'claude-3-5-sonnet-latest', 'claude-3-5-haiku-latest'],
+      openai: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini'],
     };
-    return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+
+    const chosen = (cfg.model || '').trim();
+    const candidates =
+      !chosen || chosen.toLowerCase() === 'auto'
+        ? autoModels[cfg.provider] || autoModels.gemini
+        : [chosen];
+
+    let lastErr: unknown = null;
+    for (const model of candidates) {
+      try {
+        if (cfg.provider === 'claude') {
+          const res = await fetch('https://api.anthropic.com/v1/messages', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': cfg.apiKey,
+              'anthropic-version': '2023-06-01',
+              'anthropic-dangerous-direct-browser-access': 'true',
+            },
+            body: JSON.stringify({
+              model,
+              max_tokens: 700,
+              system: systemPrompt,
+              messages: [
+                ...history.slice(-8).map((m) => ({ role: m.role, content: m.text })),
+                { role: 'user', content: userPrompt },
+              ],
+            }),
+          });
+          if (!res.ok) throw new Error(`Claude HTTP ${res.status}`);
+          const data = (await res.json()) as {
+            content?: Array<{ type?: string; text?: string }>;
+          };
+          const text = data.content?.find((c) => c.type === 'text')?.text?.trim();
+          if (text) return text;
+        } else if (cfg.provider === 'openai') {
+          const res = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${cfg.apiKey}`,
+            },
+            body: JSON.stringify({
+              model,
+              max_tokens: 700,
+              messages: [
+                { role: 'system', content: systemPrompt },
+                ...history.slice(-8).map((m) => ({ role: m.role, content: m.text })),
+                { role: 'user', content: userPrompt },
+              ],
+            }),
+          });
+          if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}`);
+          const data = (await res.json()) as {
+            choices?: Array<{ message?: { content?: string } }>;
+          };
+          const text = data.choices?.[0]?.message?.content?.trim();
+          if (text) return text;
+        } else {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            model
+          )}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+          const contents = [
+            ...history.slice(-8).map((m) => ({
+              role: m.role === 'assistant' ? 'model' : 'user',
+              parts: [{ text: m.text }],
+            })),
+            { role: 'user', parts: [{ text: userPrompt }] },
+          ];
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents,
+            }),
+          });
+          if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+          const data = (await res.json()) as {
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          };
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+          if (text) return text;
+        }
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error('No working AI model responded');
   };
 
   const handleSend = async (customText?: string) => {

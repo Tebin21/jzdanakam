@@ -1245,36 +1245,156 @@ document.querySelectorAll('.fb-filter').forEach((btn) => {
   };
 });
 
+const AI_MODEL_PRESETS = {
+  gemini: [
+    { value: 'auto', label: '✨ خۆکارانە (باشترین مۆدێلی کارا)' },
+    { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash (نوێترین و خێرا)' },
+    { value: 'gemini-2.0-flash', label: 'gemini-2.0-flash (باشترین هاوسەنگی)' },
+    { value: 'gemini-1.5-flash', label: 'gemini-1.5-flash' },
+    { value: 'gemini-1.5-pro', label: 'gemini-1.5-pro (زیرەکتر)' },
+  ],
+  claude: [
+    { value: 'auto', label: '✨ خۆکارانە (باشترین مۆدێلی کارا)' },
+    { value: 'claude-sonnet-4-20250514', label: 'claude-sonnet-4 (نوێترین)' },
+    { value: 'claude-3-5-sonnet-latest', label: 'claude-3.5-sonnet' },
+    { value: 'claude-3-5-haiku-latest', label: 'claude-3.5-haiku (خێرا)' },
+  ],
+  openai: [
+    { value: 'auto', label: '✨ خۆکارانە (باشترین مۆدێلی کارا)' },
+    { value: 'gpt-4o-mini', label: 'gpt-4o-mini (خێرا و هەرزان)' },
+    { value: 'gpt-4o', label: 'gpt-4o (بەهێزترین)' },
+    { value: 'gpt-4.1-mini', label: 'gpt-4.1-mini' },
+  ],
+};
+
+function renderAiModelOptions(provider, currentModel) {
+  const list = AI_MODEL_PRESETS[provider] || AI_MODEL_PRESETS.gemini;
+  const sel = el('aiModelSelect');
+  sel.innerHTML =
+    list.map((m) => `<option value="${esc(m.value)}">${esc(m.label)}</option>`).join('') +
+    `<option value="__custom__">✏️ مۆدێلی تر (دەستکرد)...</option>`;
+
+  const match = list.find((m) => m.value === currentModel);
+  if (match) {
+    sel.value = match.value;
+    el('aiModelInput').value = match.value;
+  } else {
+    sel.value = '__custom__';
+    el('aiModelInput').value = currentModel || 'auto';
+  }
+}
+
 async function fetchAiConfigAdmin() {
   try {
     const url = `https://firestore.googleapis.com/v1/projects/${fbCfg.projectId}/databases/(default)/documents/admin_config/ai_config?key=${fbCfg.apiKey}`;
     const res = await fetch(url);
-    if (!res.ok) return;
+    if (!res.ok) {
+      renderAiModelOptions('gemini', 'auto');
+      return;
+    }
     const doc = await res.json();
     const f = doc.fields || {};
     const str = (k, d = '') => f[k]?.stringValue ?? d;
     const num = (k, d = 0) => Number(f[k]?.integerValue ?? f[k]?.doubleValue ?? d);
     const bool = (k, d = false) => (f[k]?.booleanValue !== undefined ? Boolean(f[k].booleanValue) : d);
+    const provider = str('provider', 'gemini');
+    const model = str('model', 'auto') || 'auto';
     el('aiEnabledToggle').checked = bool('aiEnabled', false);
-    el('aiProviderSelect').value = str('provider', 'gemini');
-    el('aiModelInput').value = str('model', 'gemini-2.0-flash');
+    el('aiProviderSelect').value = provider;
+    renderAiModelOptions(provider, model);
     el('aiApiKeyInput').value = str('apiKey', '');
     el('aiDefaultLimitInput').value = num('defaultAiLimit', 5) || 5;
     el('aiSupportPhoneInput').value = str('supportPhone', '0708229696') || '0708229696';
-  } catch {}
+  } catch {
+    renderAiModelOptions('gemini', 'auto');
+  }
 }
 
 el('aiProviderSelect').onchange = () => {
   const p = el('aiProviderSelect').value;
-  if (p === 'claude') el('aiModelInput').value = 'claude-3-5-sonnet-latest';
-  else if (p === 'openai') el('aiModelInput').value = 'gpt-4o-mini';
-  else el('aiModelInput').value = 'gemini-2.0-flash';
+  renderAiModelOptions(p, 'auto');
+};
+
+el('aiModelSelect').onchange = () => {
+  const val = el('aiModelSelect').value;
+  if (val !== '__custom__') {
+    el('aiModelInput').value = val;
+  } else {
+    el('aiModelInput').focus();
+  }
+};
+
+el('aiAutoBtn').onclick = () => {
+  el('aiModelSelect').value = 'auto';
+  el('aiModelInput').value = 'auto';
+  showToast('مۆدی خۆکارانە (Auto) دیاری کرا — خۆی باشترین مۆدێل هەڵدەبژێرێت');
+};
+
+el('testAiBtn').onclick = async () => {
+  const provider = el('aiProviderSelect').value || 'gemini';
+  const apiKey = el('aiApiKeyInput').value.trim();
+  const chosenModel = el('aiModelInput').value.trim() || 'auto';
+  if (!apiKey) {
+    showToast('تکایە سەرەتا API Key دابنێ', true);
+    return;
+  }
+  const candidates =
+    chosenModel === 'auto'
+      ? (AI_MODEL_PRESETS[provider] || []).filter((m) => m.value !== 'auto').map((m) => m.value)
+      : [chosenModel];
+
+  el('testAiBtn').textContent = '⏳ پشکنین...';
+  try {
+    let workingModel = '';
+    for (const model of candidates) {
+      try {
+        if (provider === 'gemini') {
+          const r = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Say OK' }] }] }),
+            }
+          );
+          if (r.ok) { workingModel = model; break; }
+        } else if (provider === 'claude') {
+          const r = await fetch('https://api.anthropic.com/v1/messages', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': apiKey,
+              'anthropic-version': '2023-06-01',
+              'anthropic-dangerous-direct-browser-access': 'true',
+            },
+            body: JSON.stringify({ model, max_tokens: 10, messages: [{ role: 'user', content: 'Say OK' }] }),
+          });
+          if (r.ok) { workingModel = model; break; }
+        } else if (provider === 'openai') {
+          const r = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+            body: JSON.stringify({ model, max_tokens: 10, messages: [{ role: 'user', content: 'Say OK' }] }),
+          });
+          if (r.ok) { workingModel = model; break; }
+        }
+      } catch {}
+    }
+
+    if (workingModel) {
+      showToast(`✅ کلیل و مۆدێلی ${workingModel} بە سەرکەوتوویی کار دەکات!`);
+    } else {
+      showToast('❌ هیچ مۆدێلێک بەم کلیلە وەڵامی نەدایەوە، کلیلەکە بپشکنە', true);
+    }
+  } finally {
+    el('testAiBtn').textContent = '🧪 تاقیکردنەوەی کلیل';
+  }
 };
 
 el('saveAiConfigBtn').onclick = async () => {
   const aiEnabled = Boolean(el('aiEnabledToggle').checked);
   const provider = el('aiProviderSelect').value || 'gemini';
-  const model = el('aiModelInput').value.trim() || 'gemini-2.0-flash';
+  const model = el('aiModelInput').value.trim() || 'auto';
   const apiKey = el('aiApiKeyInput').value.trim();
   const defaultAiLimit = Math.max(1, parseInt(el('aiDefaultLimitInput').value, 10) || 5);
   const supportPhone = el('aiSupportPhoneInput').value.trim() || '0708229696';
