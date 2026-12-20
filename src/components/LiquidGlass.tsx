@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  PanResponder,
   Platform,
   Pressable,
   StyleProp,
@@ -9,6 +11,7 @@ import {
   ViewStyle,
   useWindowDimensions,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -168,10 +171,73 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
 }) => {
   const { theme, themeMode, rtl } = useApp();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const compact = width < 380;
 
   const orderedTabs = rtl ? [...tabs].reverse() : tabs;
+
+  // Freely draggable + button (persisted position, never moves the tab pill)
+  const pan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const offsetRef = useRef({ x: 0, y: 0 });
+  const didDragRef = useRef(false);
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem('@jzdanakam_fab_offset')
+      .then((raw) => {
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as { x: number; y: number };
+        if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+          offsetRef.current = parsed;
+          pan.setValue(parsed);
+        }
+      })
+      .catch(() => {});
+  }, [pan]);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        didDragRef.current = false;
+        pan.setOffset(offsetRef.current);
+        pan.setValue({ x: 0, y: 0 });
+      },
+      onPanResponderMove: (_, g) => {
+        if (!didDragRef.current && (Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6)) {
+          didDragRef.current = true;
+          setDragging(true);
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        }
+        if (didDragRef.current) {
+          pan.setValue({ x: g.dx, y: g.dy });
+        }
+      },
+      onPanResponderRelease: (_, g) => {
+        pan.flattenOffset();
+        setDragging(false);
+        if (!didDragRef.current) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+          onPressAdd();
+          return;
+        }
+        const minX = -(width - 96);
+        const maxX = 12;
+        const minY = -(height - 160);
+        const maxY = 12;
+        const clampedX = Math.max(minX, Math.min(maxX, offsetRef.current.x + g.dx));
+        const clampedY = Math.max(minY, Math.min(maxY, offsetRef.current.y + g.dy));
+        offsetRef.current = { x: clampedX, y: clampedY };
+        Animated.spring(pan, {
+          toValue: offsetRef.current,
+          useNativeDriver: false,
+          friction: 7,
+        }).start();
+        AsyncStorage.setItem('@jzdanakam_fab_offset', JSON.stringify(offsetRef.current)).catch(() => {});
+      },
+    })
+  ).current;
 
   return (
     <View
@@ -272,17 +338,17 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
           })()}
         </View>
 
-        {/* Liquid Glass Floating Action Orb */}
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-            onPressAdd();
-          }}
-          style={({ pressed }) => [
+        {/* Liquid Glass Draggable Floating Action Orb */}
+        <Animated.View
+          {...panResponder.panHandlers}
+          style={[
             styles.fabOuter,
             {
               shadowColor: theme.primary,
-              transform: [{ scale: pressed ? 0.92 : 1 }],
+              transform: [
+                ...pan.getTranslateTransform(),
+                { scale: dragging ? 1.08 : 1 },
+              ],
             },
           ]}
         >
@@ -294,7 +360,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
           >
             {addIcon}
           </LinearGradient>
-        </Pressable>
+        </Animated.View>
       </View>
     </View>
   );
@@ -384,14 +450,15 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   fabOuter: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     overflow: 'hidden',
+    zIndex: 40,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.38,
     shadowRadius: 16,
-    elevation: 10,
+    elevation: 12,
   },
   fabGradient: {
     flex: 1,
