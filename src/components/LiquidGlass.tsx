@@ -248,48 +248,45 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   const dragX = useRef(new Animated.Value(0)).current;
   const didDragRef = useRef(false);
   const [dragging, setDragging] = useState(false);
-  const barWidth = Math.min(width - 28, 660);
+  const barWidth = Math.min(width, 680);
   const slotWidth = barWidth / (maxSlot + 1);
-  const barHeight = 68;
+  const bottomSafe = Math.max(insets.bottom, 10);
+  const topBarH = 66;
+  const barHeight = topBarH + bottomSafe;
+  const barFill = themeMode === 'dark' ? '#1D1F24' : '#FFFFFF';
+  const inactiveColor = themeMode === 'dark' ? '#BDBDBD' : '#828282';
 
-  // Build smooth SVG U-notch path centered exactly under the + orb at fabSlot
+  // Exact Frame 24 / Frame 33858 smooth curved U-notch path centered at fabSlot
   const notchPath = (() => {
     const W = barWidth;
     const H = barHeight;
     const R = 24;
-    const B = 22;
-    const innerSlotW = (W - 8) / (maxSlot + 1);
-    const nx = 4 + (fabSlot + 0.5) * innerSlotW;
-    const nh = 38;
-    const nd = 35;
+    const innerSlotW = (W - 16) / (maxSlot + 1);
+    const nx = 8 + (fabSlot + 0.5) * innerSlotW;
+    const nh = 46;
+    const nd = 36;
 
     if (fabSlot === 0) {
-      // Smooth left-end cradle
       return [
         `M 0 ${R + 10}`,
-        `C 0 ${nd}, ${nx - 18} ${nd}, ${nx} ${nd}`,
-        `C ${nx + 24} ${nd}, ${nx + 22} 0, ${nx + nh} 0`,
+        `C 4 ${nd}, ${nx - 18} ${nd}, ${nx} ${nd}`,
+        `C ${nx + 24} ${nd}, ${nx + 25} 0, ${nx + nh} 0`,
         `L ${W - R} 0`,
         `Q ${W} 0 ${W} ${R}`,
-        `L ${W} ${H - B}`,
-        `Q ${W} ${H} ${W - B} ${H}`,
-        `L ${B} ${H}`,
-        `Q 0 ${H} 0 ${H - B}`,
+        `L ${W} ${H}`,
+        `L 0 ${H}`,
         `Z`,
       ].join(' ');
     }
     if (fabSlot === maxSlot) {
-      // Smooth right-end cradle
       return [
         `M 0 ${R}`,
         `Q 0 0 ${R} 0`,
         `L ${nx - nh} 0`,
-        `C ${nx - 22} 0, ${nx - 24} ${nd}, ${nx} ${nd}`,
-        `C ${nx + 18} ${nd}, ${W} ${nd}, ${W} ${R + 10}`,
-        `L ${W} ${H - B}`,
-        `Q ${W} ${H} ${W - B} ${H}`,
-        `L ${B} ${H}`,
-        `Q 0 ${H} 0 ${H - B}`,
+        `C ${nx - 25} 0, ${nx - 24} ${nd}, ${nx} ${nd}`,
+        `C ${nx + 18} ${nd}, ${W - 4} ${nd}, ${W} ${R + 10}`,
+        `L ${W} ${H}`,
+        `L 0 ${H}`,
         `Z`,
       ].join(' ');
     }
@@ -297,14 +294,12 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       `M 0 ${R}`,
       `Q 0 0 ${R} 0`,
       `L ${nx - nh} 0`,
-      `C ${nx - 22} 0, ${nx - 24} ${nd}, ${nx} ${nd}`,
-      `C ${nx + 24} ${nd}, ${nx + 22} 0, ${nx + nh} 0`,
+      `C ${nx - 25} 0, ${nx - 24} ${nd}, ${nx} ${nd}`,
+      `C ${nx + 24} ${nd}, ${nx + 25} 0, ${nx + nh} 0`,
       `L ${W - R} 0`,
       `Q ${W} 0 ${W} ${R}`,
-      `L ${W} ${H - B}`,
-      `Q ${W} ${H} ${W - B} ${H}`,
-      `L ${B} ${H}`,
-      `Q 0 ${H} 0 ${H - B}`,
+      `L ${W} ${H}`,
+      `L 0 ${H}`,
       `Z`,
     ].join(' ');
   })();
@@ -369,7 +364,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
         style={[
           styles.fabOuter,
           {
-            borderColor: themeMode === 'dark' ? 'rgba(255,255,255,0.12)' : '#FFFFFF',
+            borderColor: barFill,
             shadowColor: theme.primary,
             transform: [
               { translateX: dragX },
@@ -399,7 +394,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
     const tab = orderedTabs[i];
     if (tab) {
       const active = tab.key === activeTab;
-      const color = active ? theme.primary : theme.textMuted;
+      const color = active ? theme.primary : inactiveColor;
       slotItems.push(
         <Pressable
           key={tab.key}
@@ -407,14 +402,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
             onSelect(tab.key);
           }}
-          style={[
-            styles.tabButton,
-            active && {
-              backgroundColor: theme.primarySoft,
-              borderColor: theme.glassBorder,
-              borderWidth: 1,
-            },
-          ]}
+          style={styles.tabButton}
         >
           {tab.icon(color, active)}
           {!compact && (
@@ -438,16 +426,12 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
     }
   }
 
-  const barFill = themeMode === 'dark' ? '#1A1B22' : '#F8FAFC';
-
   return (
     <View
       pointerEvents="box-none"
       style={[
         styles.tabBarWrapper,
-        {
-          paddingBottom: Math.max(insets.bottom, 12),
-        },
+        { paddingHorizontal: 0, paddingBottom: 0 },
       ]}
     >
       <View
@@ -465,12 +449,12 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
           <Path
             d={notchPath}
             fill={barFill}
-            stroke={theme.glassBorder}
-            strokeWidth={1.2}
+            stroke={themeMode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)'}
+            strokeWidth={1}
           />
         </Svg>
 
-        <View style={styles.tabPillBlur}>
+        <View style={[styles.tabPillBlur, { paddingBottom: bottomSafe, height: barHeight, paddingHorizontal: 8 }]}>
           {slotItems}
         </View>
       </View>
@@ -572,15 +556,15 @@ const styles = StyleSheet.create({
     overflow: 'visible',
   },
   fabOuter: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 3,
-    marginTop: -26,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 4.5,
+    marginTop: -28,
     overflow: 'hidden',
     zIndex: 40,
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.32,
     shadowRadius: 14,
     elevation: 12,
   },
