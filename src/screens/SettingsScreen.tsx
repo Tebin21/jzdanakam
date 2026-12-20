@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   Check,
   ChevronDown,
@@ -78,8 +79,42 @@ export const SettingsScreen: React.FC = () => {
 
   const [busy, setBusy] = useState(false);
   const [showCustomPalette, setShowCustomPalette] = useState(false);
+  const [hexInput, setHexInput] = useState(() => accentColor ?? '#007AFF');
+  const [spectrumWidth, setSpectrumWidth] = useState(260);
   const [infoModal, setInfoModal] = useState<'terms' | 'faq' | 'about' | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+
+  const hslToHex = (h: number, s = 88, l = 52) => {
+    const lNorm = l / 100;
+    const a = (s * Math.min(lNorm, 1 - lNorm)) / 100;
+    const f = (n: number) => {
+      const k = (n + h / 30) % 12;
+      const color = lNorm - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+      return Math.round(255 * color)
+        .toString(16)
+        .padStart(2, '0');
+    };
+    return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
+  };
+
+  const handleSpectrumTouch = (locationX: number) => {
+    if (spectrumWidth <= 0) return;
+    const ratio = Math.max(0, Math.min(1, locationX / spectrumWidth));
+    const hue = Math.round(ratio * 360);
+    const hex = hslToHex(hue);
+    setHexInput(hex);
+    setAccentColor(hex);
+  };
+
+  const handleApplyHex = () => {
+    const normalized = hexInput.trim().startsWith('#') ? hexInput.trim() : `#${hexInput.trim()}`;
+    if (/^#[0-9A-Fa-f]{6}$/.test(normalized)) {
+      setHexInput(normalized.toUpperCase());
+      setAccentColor(normalized.toUpperCase());
+    } else {
+      Alert.alert(t('themeColorsTitle'), '#RRGGBB (e.g. #10B981)');
+    }
+  };
 
   const redirectUri = AuthSession.makeRedirectUri({ scheme: 'jzdanakam' });
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
@@ -298,13 +333,34 @@ export const SettingsScreen: React.FC = () => {
 
           {showCustomPalette && (
             <View style={[styles.customPaletteWrap, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}>
-              <View style={[styles.colorRow, { flexDirection: rtl ? 'row-reverse' : 'row', marginTop: 0 }]}>
+              {/* Full-Width Interactive Rainbow Spectrum Bar */}
+              <View
+                onLayout={(e) => setSpectrumWidth(e.nativeEvent.layout.width)}
+                onStartShouldSetResponder={() => true}
+                onMoveShouldSetResponder={() => true}
+                onResponderGrant={(e) => handleSpectrumTouch(e.nativeEvent.locationX)}
+                onResponderMove={(e) => handleSpectrumTouch(e.nativeEvent.locationX)}
+                style={styles.spectrumTouchWrap}
+              >
+                <LinearGradient
+                  colors={['#FF0000', '#FFFF00', '#00FF00', '#00FFFF', '#0000FF', '#FF00FF', '#FF0000']}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={styles.spectrumBar}
+                />
+              </View>
+
+              {/* 7 Quick Custom Swatches */}
+              <View style={[styles.colorRow, { flexDirection: rtl ? 'row-reverse' : 'row', marginTop: 10 }]}>
                 {CUSTOM_SEVEN_COLORS.map((hex) => {
                   const active = accentColor?.toLowerCase() === hex.toLowerCase();
                   return (
                     <Pressable
                       key={hex}
-                      onPress={() => setAccentColor(hex)}
+                      onPress={() => {
+                        setHexInput(hex);
+                        setAccentColor(hex);
+                      }}
                       style={[
                         styles.colorCircleSmall,
                         {
@@ -318,6 +374,29 @@ export const SettingsScreen: React.FC = () => {
                     </Pressable>
                   );
                 })}
+              </View>
+
+              {/* Custom Hex Code Input */}
+              <View style={[styles.hexRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                <View style={[styles.hexPreview, { backgroundColor: theme.primary, borderColor: theme.glassBorder }]} />
+                <TextInput
+                  value={hexInput}
+                  onChangeText={setHexInput}
+                  placeholder="#007AFF"
+                  placeholderTextColor={theme.textMuted}
+                  autoCapitalize="characters"
+                  maxLength={7}
+                  style={[
+                    styles.hexInput,
+                    { color: theme.text, backgroundColor: theme.glassBg, borderColor: theme.glassBorder },
+                  ]}
+                />
+                <Pressable
+                  onPress={handleApplyHex}
+                  style={[styles.hexApplyBtn, { backgroundColor: theme.primary }]}
+                >
+                  <Check size={16} color="#FFFFFF" />
+                </Pressable>
               </View>
             </View>
           )}
@@ -736,6 +815,43 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 16,
     borderWidth: 1,
+  },
+  spectrumTouchWrap: {
+    width: '100%',
+    height: 30,
+    borderRadius: 15,
+    overflow: 'hidden',
+  },
+  spectrumBar: {
+    flex: 1,
+  },
+  hexRow: {
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  hexPreview: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  hexInput: {
+    flex: 1,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  hexApplyBtn: {
+    width: 38,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   menuRowBtn: {
     alignItems: 'center',
