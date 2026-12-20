@@ -101,10 +101,12 @@ export const HistoryScreen: React.FC<Props> = ({ onSelectTx }) => {
         </ScrollView>
 
         {filtered.length === 0 ? (
-          <GlassCard style={styles.emptyCard}>
-            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-              {t('noTransactions')}
-            </Text>
+          <GlassCard>
+            <View style={styles.emptyInner}>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+                {t('noTransactions')}
+              </Text>
+            </View>
           </GlassCard>
         ) : (
           filtered.map((tx) => (
@@ -127,6 +129,6 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
   },
-  emptyCard: { alignItems: 'center', paddingVertical: 28 },
-  emptyText: { fontFamily: FONTS.bold, fontSize: 15 },
+  emptyInner: { alignItems: 'center', justifyContent: 'center', paddingVertical: 16 },
+  emptyText: { fontFamily: FONTS.bold, fontSize: 15, textAlign: 'center' },
 });
