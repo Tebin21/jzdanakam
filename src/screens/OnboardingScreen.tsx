@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -15,7 +15,8 @@ import { Check, Moon, Sun } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { CircularFlag } from '../components/FlagIcons';
 import { LiquidBackground } from '../components/LiquidGlass';
-import { ONBOARDING_SURVEY } from '../data/onboardingSurvey';
+import { ONBOARDING_SURVEY, SurveyQuestion } from '../data/onboardingSurvey';
+import { fetchRemoteOnboardingSurvey } from '../services/firebaseAdmin';
 import {
   SVG_CREDIT_CARD,
   SVG_EWALLET_AMICO,
@@ -102,6 +103,15 @@ export const OnboardingScreen: React.FC = () => {
   const [surveyIdx, setSurveyIdx] = useState(0);
   const [step, setStep] = useState<'slides' | 'survey'>('slides');
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [remoteSurvey, setRemoteSurvey] = useState<Record<Language, SurveyQuestion[]> | null>(null);
+
+  useEffect(() => {
+    fetchRemoteOnboardingSurvey()
+      .then((res) => {
+        if (res) setRemoteSurvey(res);
+      })
+      .catch(() => {});
+  }, []);
 
   const svgList = [SVG_WALLET_BRO, SVG_EWALLET_AMICO, SVG_CREDIT_CARD, SVG_EWALLET_BRO];
   const copy = SLIDE_COPY[language];
@@ -121,7 +131,7 @@ export const OnboardingScreen: React.FC = () => {
   const ctaBg = isDark ? theme.primary : '#242B30';
   const topBorder = isDark ? theme.glassBorder : '#E2E8F0';
 
-  const questions = ONBOARDING_SURVEY[language];
+  const questions = (remoteSurvey?.[language]?.length ? remoteSurvey[language] : null) ?? ONBOARDING_SURVEY[language];
   const answeredCount = Object.keys(answers).length;
   const allAnswered = answeredCount >= questions.length;
 

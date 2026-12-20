@@ -111,6 +111,13 @@ async function fetchUsers() {
       } catch {
         wallets = {};
       }
+      let surveyAnswers = null;
+      try {
+        const rawSurvey = str('surveyAnswersJson');
+        if (rawSurvey) surveyAnswers = JSON.parse(rawSurvey);
+      } catch {
+        surveyAnswers = null;
+      }
       return {
         id: str('id') || docId,
         fullName: str('fullName') || str('displayName') || str('name') || str('email') || 'بێ ناو',
@@ -133,6 +140,7 @@ async function fetchUsers() {
         platform: str('platform').toLowerCase(),
         osVersion: str('osVersion'),
         wallets,
+        surveyAnswers,
       };
     });
     statusEl.innerHTML = `<span class="dot online"></span><span>Firebase Connected (${users.length})</span>`;
@@ -433,6 +441,7 @@ function renderAll() {
 
   renderCharts({ freeActive, pro, expired, paused });
   updateGlobalImpact();
+  if (typeof renderSurveySection === 'function') renderSurveySection();
 }
 
 window.openUserModal = (id) => {
@@ -520,7 +529,7 @@ async function handleLoginSubmit(e) {
   el('loginError').classList.add('hidden');
   el('loginView').classList.add('hidden');
   el('dashboardView').classList.remove('hidden');
-  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials()]);
+  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials(), fetchSurveyConfig()]);
 }
 
 el('loginForm').onsubmit = handleLoginSubmit;
@@ -542,7 +551,7 @@ el('langBtn').onclick = () => {
 };
 
 el('refreshBtn').onclick = async () => {
-  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials()]);
+  await Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials(), fetchSurveyConfig()]);
   showToast('داتاکان نوێ کرانەوە');
 };
 
@@ -765,7 +774,7 @@ el('createUserBtn').onclick = async () => {
 if (localStorage.getItem(SESSION_KEY) === 'true') {
   el('loginView').classList.add('hidden');
   el('dashboardView').classList.remove('hidden');
-  Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials()]);
+  Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials(), fetchSurveyConfig()]);
 }
 
 setInterval(() => {
@@ -934,3 +943,213 @@ el('saveTutBtn').onclick = async () => {
   renderTutorials();
   showToast('ڤیدیۆی فێرکاری پاشەکەوت کرا');
 };
+
+// --- Onboarding Survey Management & Analytics ---
+const DEFAULT_SURVEY_DATA = {
+  ku: [
+    { id: 'q1', question: '1. ئامانجی سەرەکیت لە بەکارهێنانی جزدانەکەم چییە؟', options: ['ڕێکخستنی خەرجی ڕۆژانە', 'بەدواداچوونی قەرزەکان', 'پاشەکەوتکردنی پارە', 'هەموویان بەیەکەوە'] },
+    { id: 'q2', question: '2. زیاتر پارەکانت لە کام جزدانە هەڵدەگریت؟', options: ['کاش (نەقد)', 'بانکی FIB', 'FastPay / Qi / AsiaPay', 'تێکەڵەی کاش و کارت'] },
+    { id: 'q3', question: '3. چەند جار حیساباتی خۆت تۆمار دەکەیت؟', options: ['هەموو ڕۆژێک', 'هەفتەی چەند جارێک', 'مانگی جارێک', 'تازە دەست پێدەکەم'] },
+    { id: 'q4', question: '4. زۆرترین خەرجی مانگانەت بۆ چییە؟', options: ['خواردن و بازاڕکردن', 'کرێ و فاتوورەکان', 'هاتوچۆ و سوتەمەنی', 'پێداویستی تایبەت'] },
+    { id: 'q5', question: '5. ئایا مامەڵەی قەرزت لەگەڵ خەڵکدا هەیە؟', options: ['بەڵێ، بەردەوام', 'بەڵێ، جاروبار', 'تەنها قەرز دەدەم', 'نەخێر، زۆر بە دەگمەن'] },
+    { id: 'q6', question: '6. کام کاتەت پێ باشترە بۆ بیرخەرەوە و تۆمارکردن؟', options: ['بەیانیان', 'دوانیوەڕوان', 'شەوان پێش خەوتن', 'تەنها کاتی پێویست'] },
+    { id: 'q7', question: '7. شێوازی پاشەکەوتکردنت چۆنە؟', options: ['بڕێکی جێگیری مانگانە', 'ئەوەی لە خەرجی دەمێنێتەوە', 'بۆ ئامانجێکی دیاریکراو', 'دەمەوێت لێرەوە فێربم'] },
+    { id: 'q8', question: '8. کام جۆرە ڕاپۆرتەت زۆرترین سوودی بۆت هەیە؟', options: ['ڕاپۆرتی ئەمڕۆ و ڕۆژانە', 'ڕاپۆرتی هەفتانە', 'ڕاپۆرتی مانگانە', 'ڕاپۆرت بەپێی پۆلێنەکان'] },
+    { id: 'q9', question: '9. چۆن دەتەوێت داتاکانت پاشەکەوت بکرێن؟', options: ['تەنها لەسەر مۆبایلەکەم', 'گووگڵ درایڤ (Google Drive)', 'فایلی لۆکاڵی JSON', 'هەردووکیان بەیەکەوە'] },
+    { id: 'q10', question: '10. چ شێوازێکی ڕووکار زیاتر دەگونجێت لەگەڵت؟', options: ['دۆخی تاریک (Dark)', 'دۆخی ڕووناک (Light)', 'هەردووکیان بەپێی کات', 'ڕەنگی تایبەت و کەستەم'] },
+  ],
+  ar: [
+    { id: 'q1', question: '1. ما هو هدفك الرئيسي من استخدام جزدانكم؟', options: ['تنظيم المصاريف اليومية', 'متابعة الديون', 'الادخار المالي', 'جميعها معاً'] },
+    { id: 'q2', question: '2. أين تحتفظ بأموالك غالباً؟', options: ['نقداً (كاش)', 'مصرف FIB', 'FastPay / Qi / AsiaPay', 'مزيج بين الكاش والبطاقات'] },
+    { id: 'q3', question: '3. كم مرة تسجل حساباتك؟', options: ['يومياً', 'عدة مرات في الأسبوع', 'مرة في الشهر', 'أبدأ الآن'] },
+    { id: 'q4', question: '4. ما هو أكبر بند إنفاق لديك شهرياً؟', options: ['الطعام والتسوق', 'الإيجار والفواتير', 'المواصلات والوقود', 'المشتريات الشخصية'] },
+    { id: 'q5', question: '5. هل لديك تعاملات ديون مع الآخرين؟', options: ['نعم، باستمرار', 'أحياناً', 'أُقرض فقط', 'نادراً جداً'] },
+    { id: 'q6', question: '6. ما الوقت المفضل للتذكيرات؟', options: ['صباحاً', 'عصراً', 'مساءً قبل النوم', 'حسب الحاجة فقط'] },
+    { id: 'q7', question: '7. كيف تدّخر أموالك عادةً؟', options: ['مبلغ ثابت شهرياً', 'المتبقي بعد المصاريف', 'لهدف محدد', 'أريد البدء الآن'] },
+    { id: 'q8', question: '8. أي نوع من التقارير تفضل؟', options: ['تقرير اليوم', 'التقرير الأسبوعي', 'التقرير الشهري', 'حسب التصنيفات'] },
+    { id: 'q9', question: '9. كيف تفضل حفظ نسخة احتياطية؟', options: ['على الهاتف فقط', 'Google Drive', 'ملف JSON محلي', 'كلاهما معاً'] },
+    { id: 'q10', question: '10. ما مظهر التطبيق المفضل لديك؟', options: ['الوضع الداكن', 'الوضع الفاتح', 'تلقائي حسب الوقت', 'ألوان مخصصة'] },
+  ],
+  en: [
+    { id: 'q1', question: '1. What is your main goal with Jzdanakam?', options: ['Track daily expenses', 'Manage debts', 'Save more money', 'All of the above'] },
+    { id: 'q2', question: '2. Where do you keep most of your money?', options: ['Cash', 'FIB Bank', 'FastPay / Qi / AsiaPay', 'Mix of Cash & Cards'] },
+    { id: 'q3', question: '3. How often do you record your finances?', options: ['Every day', 'A few times a week', 'Once a month', 'Just getting started'] },
+    { id: 'q4', question: '4. What is your biggest monthly expense?', options: ['Food & groceries', 'Rent & bills', 'Transport & fuel', 'Personal shopping'] },
+    { id: 'q5', question: '5. Do you track debts with people?', options: ['Yes, frequently', 'Occasionally', 'Only lending', 'Rarely'] },
+    { id: 'q6', question: '6. When do you prefer reminders?', options: ['Morning', 'Afternoon', 'Evening before sleep', 'Only when needed'] },
+    { id: 'q7', question: '7. How do you usually save money?', options: ['Fixed monthly amount', 'Whatever is left over', 'For a specific goal', 'Want to start now'] },
+    { id: 'q8', question: '8. Which report view helps you most?', options: ['Today / Daily report', 'Weekly report', 'Monthly report', 'By category'] },
+    { id: 'q9', question: '9. How do you prefer to back up data?', options: ['On device only', 'Google Drive', 'Local JSON file', 'Both cloud & local'] },
+    { id: 'q10', question: '10. Which app appearance do you prefer?', options: ['Dark mode', 'Light mode', 'Switch by time', 'Custom accent colors'] },
+  ],
+};
+
+let surveyData = JSON.parse(JSON.stringify(DEFAULT_SURVEY_DATA));
+
+async function fetchSurveyConfig() {
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${fbCfg.projectId}/databases/(default)/documents/admin_config/onboarding_survey?key=${fbCfg.apiKey}`;
+    const res = await fetch(url);
+    if (res.ok) {
+      const doc = await res.json();
+      const raw = doc.fields?.surveyJson?.stringValue;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.ku)) surveyData = parsed;
+      }
+    }
+  } catch {}
+  renderSurveySection();
+}
+
+function renderSurveyChart() {
+  if (typeof Chart === 'undefined') return;
+  const sel = el('surveyChartSelect');
+  if (!sel || !surveyData.ku.length) return;
+  const qIdx = Math.max(0, Math.min(surveyData.ku.length - 1, parseInt(sel.value || '0', 10) || 0));
+  const q = surveyData.ku[qIdx];
+  const counts = [0, 0, 0, 0];
+  for (const u of users) {
+    if (u.surveyAnswers && u.surveyAnswers[q.id] !== undefined) {
+      const oi = Number(u.surveyAnswers[q.id]);
+      if (oi >= 0 && oi < 4) counts[oi]++;
+    }
+  }
+  const isLight = document.body.classList.contains('light');
+  const txtColor = isLight ? '#334155' : '#cbd5e1';
+  const gridColor = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.08)';
+  if (charts.survey) charts.survey.destroy();
+  const ctx = el('surveyChart')?.getContext('2d');
+  if (!ctx) return;
+  charts.survey = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: q.options,
+      datasets: [{
+        label: 'ژمارەی هەڵبژاردن',
+        data: counts,
+        backgroundColor: ['#38bdf8', '#4ade80', '#fcd34d', '#c084fc'],
+        borderRadius: 10,
+      }],
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { beginAtZero: true, ticks: { stepSize: 1, color: txtColor }, grid: { color: gridColor } },
+        y: { ticks: { color: txtColor, font: { family: 'BahijJanna', weight: 'bold' } }, grid: { display: false } },
+      },
+      plugins: { legend: { display: false } },
+    },
+  });
+}
+
+function renderSurveySection() {
+  const kuList = surveyData.ku || [];
+  const sel = el('surveyChartSelect');
+  if (sel) {
+    const prev = sel.value || '0';
+    sel.innerHTML = kuList.map((q, i) => `<option value="${i}">${esc(q.question.slice(0, 42))}</option>`).join('');
+    sel.value = prev;
+  }
+
+  const respondents = users.filter((u) => u.surveyAnswers && Object.keys(u.surveyAnswers).length > 0);
+  if (el('surveyRespondentsBadge')) el('surveyRespondentsBadge').textContent = `${respondents.length} وەڵامدەر`;
+  if (el('surveyUserAnswersCount')) el('surveyUserAnswersCount').textContent = respondents.length;
+
+  // Summary Table
+  if (el('surveySummaryBody')) {
+    el('surveySummaryBody').innerHTML = kuList.map((q, i) => {
+      const counts = [0, 0, 0, 0];
+      let total = 0;
+      for (const u of respondents) {
+        const oi = Number(u.surveyAnswers[q.id]);
+        if (!Number.isNaN(oi) && oi >= 0 && oi < 4) {
+          counts[oi]++;
+          total++;
+        }
+      }
+      let bestIdx = 0;
+      for (let k = 1; k < 4; k++) if (counts[k] > counts[bestIdx]) bestIdx = k;
+      const topTxt = total > 0 ? q.options[bestIdx] : 'هێشتا وەڵام نییە';
+      const pct = total > 0 ? Math.round((counts[bestIdx] / total) * 100) : 0;
+      return `
+        <tr>
+          <td><b>${i + 1}</b></td>
+          <td>${esc(q.question)}</td>
+          <td><span class="badge active">${esc(topTxt)}</span></td>
+          <td><b>${counts[bestIdx]}</b> (${pct}%)</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // Per-User Answers
+  if (el('surveyUserAnswersList')) {
+    el('surveyUserAnswersList').innerHTML = respondents.length
+      ? respondents.map((u) => {
+          const rows = kuList.map((q, i) => {
+            const oi = Number(u.surveyAnswers[q.id]);
+            const ansTxt = !Number.isNaN(oi) && q.options[oi] ? q.options[oi] : '-';
+            return `<div class="survey-ans-row"><span><b>پ${i + 1}:</b></span><span>${esc(ansTxt)}</span></div>`;
+          }).join('');
+          return `
+            <div class="glass-card user-card">
+              <div class="user-head">
+                <strong>${esc(u.fullName)} <span class="muted">@${esc(u.username)}</span></strong>
+                <span class="badge ${u.platform === 'ios' ? 'ios' : 'android'}">${u.platform === 'ios' ? '🍎 iOS' : '🤖 Android'}</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:5px;">${rows}</div>
+            </div>
+          `;
+        }).join('')
+      : `<div class="muted">هێشتا هیچ بەکارهێنەرێک وەڵامی ڕاپرسی نەناردووە</div>`;
+  }
+
+  renderSurveyEditor();
+  renderSurveyChart();
+}
+
+function renderSurveyEditor() {
+  const lang = el('surveyEditLang')?.value || 'ku';
+  const list = surveyData[lang] || [];
+  if (!el('surveyEditorList')) return;
+  el('surveyEditorList').innerHTML = list.map((q, qi) => `
+    <div class="glass-card user-card">
+      <label>پرسیاری ${qi + 1}</label>
+      <input type="text" data-sq="${qi}" value="${esc(q.question)}" />
+      <div class="grid-2" style="margin:4px 0 0;">
+        ${q.options.map((opt, oi) => `
+          <div>
+            <label>هەڵبژاردنی ${oi + 1}</label>
+            <input type="text" data-sq="${qi}" data-so="${oi}" value="${esc(opt)}" />
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+if (el('surveyChartSelect')) el('surveyChartSelect').onchange = renderSurveyChart;
+if (el('surveyEditLang')) el('surveyEditLang').onchange = renderSurveyEditor;
+if (el('saveSurveyBtn')) {
+  el('saveSurveyBtn').onclick = async () => {
+    const lang = el('surveyEditLang').value;
+    document.querySelectorAll('#surveyEditorList input[data-sq]').forEach((inp) => {
+      const qi = Number(inp.dataset.sq);
+      if (inp.dataset.so !== undefined) {
+        const oi = Number(inp.dataset.so);
+        surveyData[lang][qi].options[oi] = inp.value.trim();
+      } else {
+        surveyData[lang][qi].question = inp.value.trim();
+      }
+    });
+    await patchFirestore('admin_config/onboarding_survey', {
+      surveyJson: JSON.stringify(surveyData),
+      updatedAt: new Date().toISOString(),
+    });
+    renderSurveySection();
+    showToast('پرسیارەکانی ڕاپرسی پاشەکەوت کران و بۆ ئەپ نێردران');
+  };
+}

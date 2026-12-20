@@ -297,6 +297,17 @@ input:focus, textarea:focus, .select-input:focus { border-color: var(--primary);
   font-size: 22px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
 }
 
+/* Data Table */
+.table-scroll { overflow-x: auto; max-height: 310px; overflow-y: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th, .data-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+}
+.data-table th { color: var(--muted); font-weight: 800; position: sticky; top: 0; background: var(--glass); }
+.survey-ans-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 6px 8px; border-radius: 8px; background: var(--input); }
+
 /* Modal & Toast */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 50; }
 .modal-box { width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto; }

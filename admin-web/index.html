@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Jzdanakam Admin • Firebase Control Center</title>
-  <link rel="stylesheet" href="./styles.css?v=8" />
+  <link rel="stylesheet" href="./styles.css?v=9" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body class="dark">
@@ -61,6 +61,10 @@
           <span class="nav-ico">🎬</span>
           <span data-i18n="tabTutorials">ڤیدیۆی فێرکاری</span>
         </button>
+        <button class="tab-btn" data-tab="survey">
+          <span class="nav-ico">📋</span>
+          <span>ڕاپرسی و وەڵامەکان</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -95,6 +99,7 @@
         <button class="tab-btn" data-tab="global">⚙️ گشتی</button>
         <button class="tab-btn" data-tab="reports">💰 ڕاپۆرت</button>
         <button class="tab-btn" data-tab="tutorials">🎬 فێرکاری</button>
+        <button class="tab-btn" data-tab="survey">📋 ڕاپرسی</button>
       </nav>
 
       <main class="content-area">
@@ -444,6 +449,69 @@
             <div id="tutorialsList" class="users-grid" style="margin-top:12px;"></div>
           </div>
         </section>
+
+        <!-- Tab 6: Onboarding Survey & Answers -->
+        <section id="tab-survey" class="tab-panel hidden">
+          <div class="charts-grid">
+            <div class="glass-card chart-card">
+              <div class="card-head">
+                <h3>هێلکاری زۆرترین وەڵامەکان</h3>
+                <select id="surveyChartSelect" class="select-input" style="max-width:240px;"></select>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="surveyChart"></canvas>
+              </div>
+            </div>
+
+            <div class="glass-card">
+              <div class="card-head">
+                <h3>ئاماری پرسیارەکان (زۆرترین وەڵامی هەڵبژێردراو)</h3>
+                <span class="badge active" id="surveyRespondentsBadge">0 وەڵامدەر</span>
+              </div>
+              <div class="table-scroll" style="margin-top:12px;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>پرسیار</th>
+                      <th>زۆرترین وەڵام</th>
+                      <th>ژمارە / ڕێژە</th>
+                    </tr>
+                  </thead>
+                  <tbody id="surveySummaryBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Per-user answers -->
+          <div class="glass-card">
+            <div class="card-head">
+              <h3>وەڵامی هەر بەکارهێنەرێک بە جیا</h3>
+              <span class="badge pro" id="surveyUserAnswersCount">0</span>
+            </div>
+            <div id="surveyUserAnswersList" class="users-grid" style="margin-top:12px;"></div>
+          </div>
+
+          <!-- Survey Questions Editor -->
+          <div class="glass-card">
+            <div class="card-head">
+              <div>
+                <h3 style="margin:0;">دەستکاریکردنی ١٠ پرسیارەکە و هەڵبژاردنەکان</h3>
+                <p class="muted" style="margin:4px 0 0;">هەر گۆڕانکارییەک لێرە بکرێت ڕاستەوخۆ لە ناو ئەپەکەدا نوێ دەبێتەوە</p>
+              </div>
+              <div class="topbar-actions">
+                <select id="surveyEditLang" class="select-input" style="width:120px;">
+                  <option value="ku">کوردی</option>
+                  <option value="ar">عربي</option>
+                  <option value="en">English</option>
+                </select>
+                <button id="saveSurveyBtn" class="btn-pill">💾 پاشەکەوتکردن بۆ ئەپ</button>
+              </div>
+            </div>
+            <div id="surveyEditorList" class="users-grid" style="margin-top:14px;"></div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -515,6 +583,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=8"></script>
+  <script src="./app.js?v=9"></script>
 </body>
 </html>

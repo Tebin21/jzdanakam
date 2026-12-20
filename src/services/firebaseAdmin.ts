@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AdminUserRecord, GlobalAdminPolicy, WalletBalance } from '../types';
+import { SurveyQuestion } from '../data/onboardingSurvey';
+import { AdminUserRecord, GlobalAdminPolicy, Language, WalletBalance } from '../types';
 
 const FIREBASE_CFG_KEY = '@jzdanakam_firebase_cfg';
 const GLOBAL_POLICY_KEY = '@jzdanakam_global_policy';
@@ -138,6 +139,13 @@ export async function syncUserSnapshotToFirebase(record: AdminUserRecord): Promi
     walletMap[w.walletId] = { iqd: w.balanceIQD, usd: w.balanceUSD };
   }
 
+  let surveyAnswersJson = '';
+  try {
+    surveyAnswersJson = (await AsyncStorage.getItem('@jzdanakam_survey_answers')) || '';
+  } catch {
+    surveyAnswersJson = '';
+  }
+
   await firestoreUpsertDoc(cfg, `users/${record.id}`, {
     id: record.id,
     fullName: record.fullName,
@@ -157,6 +165,7 @@ export async function syncUserSnapshotToFirebase(record: AdminUserRecord): Promi
     incomeIQD: record.incomeIQD,
     expenseIQD: record.expenseIQD,
     walletsJson: JSON.stringify(walletMap),
+    surveyAnswersJson,
     appName: 'jzdanakam',
     platform: Platform.OS,
     osVersion: String(Platform.Version ?? ''),
@@ -262,6 +271,29 @@ export function extractYoutubeId(url: string): string {
     /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
   );
   return m ? m[1] : '';
+}
+
+export async function fetchRemoteOnboardingSurvey(): Promise<Record<
+  Language,
+  SurveyQuestion[]
+> | null> {
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return null;
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/admin_config/onboarding_survey?key=${cfg.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const doc = (await res.json()) as { fields?: Record<string, Record<string, unknown>> };
+    const raw = doc.fields?.surveyJson?.stringValue as string | undefined;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<Language, SurveyQuestion[]>;
+    if (parsed && Array.isArray(parsed.ku) && parsed.ku.length > 0) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchTutorialVideos(): Promise<TutorialVideo[]> {
