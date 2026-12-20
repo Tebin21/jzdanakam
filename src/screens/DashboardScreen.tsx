@@ -156,22 +156,15 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
       showsVerticalScrollIndicator={false}
     >
       <ResponsiveContainer>
-        {/* Top Greeting Header */}
+        {/* Top Greeting Header (Clean Text, No Avatar Circle) */}
         <View style={[styles.headerRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <View style={[styles.userRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <View style={[styles.avatar, { backgroundColor: user?.avatarColor ?? theme.primary }]}>
-              <Text style={styles.avatarLetter}>
-                {(user?.fullName ?? 'U').charAt(0).toUpperCase()}
-              </Text>
-            </View>
-            <View style={{ alignItems: rtl ? 'flex-end' : 'flex-start' }}>
-              <Text style={[styles.helloText, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
-                {t('hello')}
-              </Text>
-              <Text style={[styles.userName, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-                {user?.fullName}
-              </Text>
-            </View>
+          <View style={{ alignItems: rtl ? 'flex-end' : 'flex-start' }}>
+            <Text style={[styles.helloText, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
+              {t('hello')}
+            </Text>
+            <Text style={[styles.userName, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {user?.fullName}
+            </Text>
           </View>
 
           <Pressable
