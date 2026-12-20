@@ -312,12 +312,19 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 1,
     overflow: 'hidden',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.16,
-    shadowRadius: 20,
-    elevation: 6,
+    ...Platform.select({
+      ios: {
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.16,
+        shadowRadius: 20,
+      },
+      android: {
+        elevation: 0,
+      },
+    }),
   },
   glassBlur: {
+    width: '100%',
     padding: 16,
     overflow: 'hidden',
   },
@@ -349,10 +356,16 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     borderWidth: 1,
     overflow: 'hidden',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.22,
-    shadowRadius: 22,
-    elevation: 10,
+    ...Platform.select({
+      ios: {
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.22,
+        shadowRadius: 22,
+      },
+      android: {
+        elevation: 0,
+      },
+    }),
   },
   tabPillBlur: {
     flexDirection: 'row',
