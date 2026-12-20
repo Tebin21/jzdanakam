@@ -217,6 +217,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (found) {
             setUser(found);
             await loadUserData(found.id);
+            syncCurrentUserToCloud(found.id);
           }
         }
       } finally {
@@ -281,8 +282,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setUser(selected);
       await AsyncStorage.setItem(KEYS.activeUser, selected.id);
       await loadUserData(selected.id);
+      syncCurrentUserToCloud(selected.id);
     },
-    [loadUserData]
+    [loadUserData, syncCurrentUserToCloud]
   );
 
   const signOut = useCallback(async () => {
@@ -311,7 +313,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshData = useCallback(async () => {
     if (!user) return;
     await loadUserData(user.id);
-  }, [user, loadUserData]);
+    syncCurrentUserToCloud(user.id);
+  }, [user, loadUserData, syncCurrentUserToCloud]);
 
   const checkCanAddRecord = useCallback(async (): Promise<boolean> => {
     if (!user) return false;

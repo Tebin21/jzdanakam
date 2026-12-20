@@ -105,8 +105,9 @@ async function fetchUsers() {
       }
       return {
         id: str('id') || docId,
-        fullName: str('fullName') || 'بێ ناو',
-        username: str('username') || docId,
+        fullName: str('fullName') || str('displayName') || str('name') || str('email') || 'بێ ناو',
+        username: str('username') || str('email') || docId,
+        appName: str('appName'),
         createdAt: str('createdAt'),
         lastLoginAt: str('lastLoginAt') || str('syncedAt') || '',
         isSuspended: bool('isSuspended'),
@@ -285,6 +286,10 @@ function renderAll() {
 
   el('statTotal').textContent = users.length;
   el('statTotalSub').textContent = `🤖 ${androidCount} Android • 🍎 ${iosCount} iOS`;
+  el('statAndroid').textContent = androidCount;
+  el('statAndroidPct').textContent = `${users.length ? Math.round((androidCount / users.length) * 100) : 0}% لە کۆی گشتی`;
+  el('statIos').textContent = iosCount;
+  el('statIosPct').textContent = `${users.length ? Math.round((iosCount / users.length) * 100) : 0}% لە کۆی گشتی`;
   el('statActive').textContent = active;
   el('statActivePct').textContent = `${users.length ? Math.round((active / users.length) * 100) : 0}% لە کۆی گشتی`;
   el('statPro').textContent = pro;
@@ -310,10 +315,17 @@ function renderAll() {
     ? expiring.map((u) => `<div class="mini-item"><span><strong>${esc(u.fullName)}</strong> (@${esc(u.username)})</span><span class="badge pro">${getDaysLeft(u.planExpiresAt)} ڕۆژ ماوە</span></div>`).join('')
     : `<div class="muted">هیچ ئەکاونتێک لە ٧ ڕۆژی داهاتوودا بەسەرناچێت</div>`;
 
-  const recent = [...users].sort((a, b) => (b.lastLoginAt || '').localeCompare(a.lastLoginAt || '')).slice(0, 6);
+  const recent = [...users].sort((a, b) => (b.lastLoginAt || '').localeCompare(a.lastLoginAt || '')).slice(0, 8);
   el('recentCount').textContent = recent.length;
   el('recentList').innerHTML = recent.length
-    ? recent.map((u) => `<div class="mini-item"><span><strong>${esc(u.fullName)}</strong> (@${esc(u.username)})</span><span class="muted small-txt">${u.lastLoginAt ? u.lastLoginAt.slice(0, 10) : '-'}</span></div>`).join('')
+    ? recent.map((u) => {
+        const pBadge = u.platform === 'android'
+          ? `<span class="badge android">🤖 Android</span>`
+          : u.platform === 'ios'
+          ? `<span class="badge ios">🍎 iOS</span>`
+          : `<span class="badge expired">📱 نادیار</span>`;
+        return `<div class="mini-item"><span><strong>${esc(u.fullName)}</strong> <span class="muted small-txt">(@${esc(u.username)})</span></span><div style="display:flex;gap:6px;align-items:center;">${pBadge}<span class="muted small-txt">${u.lastLoginAt ? u.lastLoginAt.slice(0, 10) : '-'}</span></div></div>`;
+      }).join('')
     : `<div class="muted">هیچ بەکارهێنەرێک نییە</div>`;
 
   // Filter & Sort Users
@@ -330,6 +342,7 @@ function renderAll() {
     if (currentFilter === 'paid') return u.paidAmount > 0;
     if (currentFilter === 'android') return u.platform === 'android';
     if (currentFilter === 'ios') return u.platform === 'ios';
+    if (currentFilter === 'jzdanakam') return u.appName === 'jzdanakam' || Boolean(u.platform);
     return true;
   });
 

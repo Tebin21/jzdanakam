@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Jzdanakam Admin • Firebase Control Center</title>
-  <link rel="stylesheet" href="./styles.css?v=7" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body class="dark">
@@ -131,6 +131,16 @@
               <span class="stat-num" id="statEntries">0</span>
               <span class="stat-sub" id="statEntriesTotal">گشتی: 0 مامەڵە</span>
             </div>
+            <div class="stat-card green">
+              <div class="stat-top"><span class="stat-lbl">بەکارهێنەرانی Android</span><span>🤖</span></div>
+              <span class="stat-num" id="statAndroid">0</span>
+              <span class="stat-sub" id="statAndroidPct">0% لە کۆی گشتی</span>
+            </div>
+            <div class="stat-card blue">
+              <div class="stat-top"><span class="stat-lbl">بەکارهێنەرانی iPhone (iOS)</span><span>🍎</span></div>
+              <span class="stat-num" id="statIos">0</span>
+              <span class="stat-sub" id="statIosPct">0% لە کۆی گشتی</span>
+            </div>
           </div>
 
           <!-- Charts Row -->
@@ -195,6 +205,7 @@
               <button class="filter-btn" data-filter="paid">پارەدراو</button>
               <button class="filter-btn" data-filter="android">🤖 Android</button>
               <button class="filter-btn" data-filter="ios">🍎 iOS</button>
+              <button class="filter-btn" data-filter="jzdanakam">📱 تەنها جزدانەکەم</button>
             </div>
           </div>
           <div id="usersList" class="users-grid"></div>
@@ -504,6 +515,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=7"></script>
+  <script src="./app.js?v=8"></script>
 </body>
 </html>

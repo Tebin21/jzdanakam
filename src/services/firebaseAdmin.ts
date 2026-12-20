@@ -157,6 +157,7 @@ export async function syncUserSnapshotToFirebase(record: AdminUserRecord): Promi
     incomeIQD: record.incomeIQD,
     expenseIQD: record.expenseIQD,
     walletsJson: JSON.stringify(walletMap),
+    appName: 'jzdanakam',
     platform: Platform.OS,
     osVersion: String(Platform.Version ?? ''),
     syncedAt: new Date().toISOString(),
