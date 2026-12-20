@@ -883,13 +883,13 @@ export const SettingsScreen: React.FC = () => {
           )}
         </GlassCard>
 
-        {/* Logout & Delete Account */}
+        {/* Logout (Red) & Delete Account (Neutral) */}
         <Pressable
           onPress={signOut}
-          style={[styles.logoutBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
+          style={[styles.logoutBtn, { backgroundColor: theme.dangerSoft, borderColor: theme.danger }]}
         >
-          <LogOut size={18} color={theme.text} />
-          <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 15 }}>
+          <LogOut size={18} color={theme.danger} />
+          <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 15 }}>
             {t('logout')}
           </Text>
         </Pressable>
@@ -907,10 +907,10 @@ export const SettingsScreen: React.FC = () => {
               },
             ]);
           }}
-          style={[styles.logoutBtn, { backgroundColor: theme.dangerSoft, borderColor: theme.danger, marginTop: 10 }]}
+          style={[styles.logoutBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder, marginTop: 10 }]}
         >
-          <Trash2 size={18} color={theme.danger} />
-          <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 15 }}>
+          <Trash2 size={18} color={theme.textSecondary} />
+          <Text style={{ color: theme.textSecondary, fontFamily: FONTS.bold, fontSize: 15 }}>
             {t('deleteAccount')}
           </Text>
         </Pressable>
