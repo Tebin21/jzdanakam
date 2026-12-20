@@ -79,15 +79,16 @@ export const SettingsScreen: React.FC = () => {
 
   const [busy, setBusy] = useState(false);
   const [openSection, setOpenSection] = useState<
-    'appearance' | 'colors' | 'language' | 'drive' | 'local' | null
+    'appearance' | 'colors' | 'language' | 'drive' | 'local' | 'terms' | 'faq' | 'about' | null
   >(null);
   const [showCustomPalette, setShowCustomPalette] = useState(false);
   const [hexInput, setHexInput] = useState(() => accentColor ?? '#007AFF');
   const [spectrumWidth, setSpectrumWidth] = useState(260);
-  const [infoModal, setInfoModal] = useState<'terms' | 'faq' | 'about' | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
-  const toggleSection = (key: 'appearance' | 'colors' | 'language' | 'drive' | 'local') => {
+  const toggleSection = (
+    key: 'appearance' | 'colors' | 'language' | 'drive' | 'local' | 'terms' | 'faq' | 'about'
+  ) => {
     setOpenSection((prev) => (prev === key ? null : key));
   };
 
@@ -654,38 +655,145 @@ export const SettingsScreen: React.FC = () => {
           </Text>
         </View>
 
-        {/* Separate Glass Cards for Terms, 10 FAQs & About Bexdery */}
-        <GlassCard onPress={() => setInfoModal('terms')} style={styles.card}>
-          <View style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+        {/* Terms (Inline Collapsible) */}
+        <GlassCard style={styles.card}>
+          <Pressable
+            onPress={() => toggleSection('terms')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
             <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
               <FileText size={18} color={theme.primary} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('termsBtn')}
             </Text>
-          </View>
+            {openSection === 'terms' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
+
+          {openSection === 'terms' && (
+            <View style={{ marginTop: 14 }}>
+              <Text style={[styles.termsBody, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
+                {TERMS_TEXT[language]}
+              </Text>
+            </View>
+          )}
         </GlassCard>
 
-        <GlassCard onPress={() => setInfoModal('faq')} style={styles.card}>
-          <View style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+        {/* 10 FAQs (Inline Collapsible) */}
+        <GlassCard style={styles.card}>
+          <Pressable
+            onPress={() => toggleSection('faq')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
             <View style={[styles.menuIconBadge, { backgroundColor: theme.successSoft }]}>
               <HelpCircle size={18} color={theme.success} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('faqBtn')}
             </Text>
-          </View>
+            {openSection === 'faq' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
+
+          {openSection === 'faq' && (
+            <View style={{ marginTop: 14, gap: 8 }}>
+              {FAQ_LIST[language].map((item, idx) => {
+                const isOpen = openFaqIdx === idx;
+                return (
+                  <Pressable
+                    key={idx}
+                    onPress={() => setOpenFaqIdx(isOpen ? null : idx)}
+                    style={[
+                      styles.inlineFaqBox,
+                      { backgroundColor: theme.inputBg, borderColor: theme.glassBorder },
+                    ]}
+                  >
+                    <View style={[styles.faqHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                      <Text
+                        style={[
+                          styles.faqQ,
+                          { color: theme.text, textAlign: rtl ? 'right' : 'left', flex: 1 },
+                        ]}
+                      >
+                        {item.q}
+                      </Text>
+                      {isOpen ? (
+                        <ChevronUp size={16} color={theme.primary} />
+                      ) : (
+                        <ChevronDown size={16} color={theme.textMuted} />
+                      )}
+                    </View>
+                    {isOpen && (
+                      <Text
+                        style={[
+                          styles.faqA,
+                          { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
+                        ]}
+                      >
+                        {item.a}
+                      </Text>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
         </GlassCard>
 
-        <GlassCard onPress={() => setInfoModal('about')} style={styles.card}>
-          <View style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+        {/* About Bexdery (Inline Collapsible) */}
+        <GlassCard style={styles.card}>
+          <Pressable
+            onPress={() => toggleSection('about')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
             <View style={[styles.menuIconBadge, { backgroundColor: theme.warningSoft }]}>
               <Info size={18} color={theme.warning} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('aboutBexderyBtn')}
             </Text>
-          </View>
+            {openSection === 'about' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
+
+          {openSection === 'about' && (
+            <View style={styles.aboutInlineWrap}>
+              <Image
+                source={require('../../assets/icon-ios.png')}
+                style={styles.aboutLogo}
+                resizeMode="cover"
+              />
+              <View style={[styles.bexderyBadge, { backgroundColor: theme.primarySoft }]}>
+                <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 14 }}>
+                  Bexdery
+                </Text>
+              </View>
+              <Text style={[styles.aboutTitle, { color: theme.text }]}>
+                {ABOUT_BEXDERY[language].title}
+              </Text>
+              <Text style={[styles.aboutSub, { color: theme.primary }]}>
+                {ABOUT_BEXDERY[language].subtitle}
+              </Text>
+              <Text
+                style={[
+                  styles.aboutBody,
+                  { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
+                ]}
+              >
+                {ABOUT_BEXDERY[language].body}
+              </Text>
+            </View>
+          )}
         </GlassCard>
 
         {/* Logout */}
@@ -699,109 +807,6 @@ export const SettingsScreen: React.FC = () => {
           </Text>
         </Pressable>
       </ResponsiveContainer>
-
-      {/* Info Modal: Terms / 10 FAQs / About Bexdery */}
-      <Modal
-        visible={!!infoModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setInfoModal(null)}
-      >
-        <LiquidBackground>
-          <View style={[styles.modalHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>
-              {infoModal === 'terms'
-                ? t('termsBtn')
-                : infoModal === 'faq'
-                ? t('faqBtn')
-                : t('aboutBexderyBtn')}
-            </Text>
-            <Pressable
-              onPress={() => setInfoModal(null)}
-              style={[styles.closeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
-            >
-              <X size={18} color={theme.text} />
-            </Pressable>
-          </View>
-
-          <ScrollView contentContainerStyle={styles.modalScroll} showsVerticalScrollIndicator={false}>
-            {infoModal === 'terms' && (
-              <GlassCard strong>
-                <Text style={[styles.termsBody, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-                  {TERMS_TEXT[language]}
-                </Text>
-              </GlassCard>
-            )}
-
-            {infoModal === 'faq' &&
-              FAQ_LIST[language].map((item, idx) => {
-                const isOpen = openFaqIdx === idx;
-                return (
-                  <GlassCard
-                    key={idx}
-                    onPress={() => setOpenFaqIdx(isOpen ? null : idx)}
-                    style={{ marginBottom: 10 }}
-                  >
-                    <View style={[styles.faqHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                      <Text
-                        style={[
-                          styles.faqQ,
-                          { color: theme.text, textAlign: rtl ? 'right' : 'left', flex: 1 },
-                        ]}
-                      >
-                        {item.q}
-                      </Text>
-                      {isOpen ? (
-                        <ChevronUp size={18} color={theme.primary} />
-                      ) : (
-                        <ChevronDown size={18} color={theme.textMuted} />
-                      )}
-                    </View>
-                    {isOpen && (
-                      <Text
-                        style={[
-                          styles.faqA,
-                          { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
-                        ]}
-                      >
-                        {item.a}
-                      </Text>
-                    )}
-                  </GlassCard>
-                );
-              })}
-
-            {infoModal === 'about' && (
-              <GlassCard strong style={styles.aboutCard}>
-                <Image
-                  source={require('../../assets/icon-ios.png')}
-                  style={styles.aboutLogo}
-                  resizeMode="cover"
-                />
-                <View style={[styles.bexderyBadge, { backgroundColor: theme.primarySoft }]}>
-                  <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 14 }}>
-                    Bexdery
-                  </Text>
-                </View>
-                <Text style={[styles.aboutTitle, { color: theme.text }]}>
-                  {ABOUT_BEXDERY[language].title}
-                </Text>
-                <Text style={[styles.aboutSub, { color: theme.primary }]}>
-                  {ABOUT_BEXDERY[language].subtitle}
-                </Text>
-                <Text
-                  style={[
-                    styles.aboutBody,
-                    { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
-                  ]}
-                >
-                  {ABOUT_BEXDERY[language].body}
-                </Text>
-              </GlassCard>
-            )}
-          </ScrollView>
-        </LiquidBackground>
-      </Modal>
     </ScrollView>
   );
 };
@@ -993,7 +998,15 @@ const styles = StyleSheet.create({
   faqHead: { alignItems: 'center', gap: 10 },
   faqQ: { fontFamily: FONTS.bold, fontSize: 14, lineHeight: 22 },
   faqA: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 21, marginTop: 8 },
-  aboutCard: { alignItems: 'center', paddingVertical: 24 },
+  inlineFaqBox: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+  },
+  aboutInlineWrap: {
+    alignItems: 'center',
+    marginTop: 14,
+  },
   aboutLogo: { width: 84, height: 84, borderRadius: 22, marginBottom: 12 },
   bexderyBadge: { paddingHorizontal: 14, paddingVertical: 5, borderRadius: 14, marginBottom: 10 },
   aboutTitle: { fontFamily: FONTS.bold, fontSize: 20, marginBottom: 4 },
