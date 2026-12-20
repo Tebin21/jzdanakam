@@ -6,24 +6,24 @@
   <title>Jzdanakam Admin • Firebase Panel</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=2" />
 </head>
 <body class="dark">
   <!-- Login View -->
   <div id="loginView" class="center-screen">
-    <div class="glass-card login-card">
+    <form id="loginForm" class="glass-card login-card">
       <div class="brand-badge">Jzdanakam Admin</div>
       <h1 id="loginTitle">چوونە ژوورەوەی ئەدمین</h1>
       <p id="loginSub" class="muted">تەنها بەڕێوەبەری سیستەم • بەستراوە بە Firebase</p>
 
       <div class="form-group">
-        <input id="adminEmail" type="email" placeholder="ئیمەیڵ (Email)" />
-        <input id="adminPass" type="password" placeholder="وشەی نهێنی (Password)" />
+        <input id="adminEmail" type="email" required placeholder="ئیمەیڵ (Email)" />
+        <input id="adminPass" type="password" required placeholder="وشەی نهێنی (Password)" />
       </div>
 
       <p id="loginError" class="error-text hidden"></p>
-      <button id="loginBtn" class="btn-primary">چوونە ژوورەوە</button>
-    </div>
+      <button id="loginBtn" type="submit" class="btn-primary">چوونە ژوورەوە</button>
+    </form>
   </div>
 
   <!-- Main Admin Dashboard -->
@@ -148,6 +148,6 @@
     </div>
   </div>
 
-  <script src="./app.js"></script>
+  <script src="./app.js?v=2"></script>
 </body>
 </html>

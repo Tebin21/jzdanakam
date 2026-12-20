@@ -1,3 +1,4 @@
+const SESSION_KEY = 'jz_admin_logged_in';
 const fbCfg = {
   projectId: 'managerx-bac3a',
   apiKey: 'AIzaSyCkaZz2d2rmwJ7TB9J6bNrrAKMgLKZeps4',
@@ -141,9 +142,10 @@ window.toggleSuspend = async (id) => {
   renderAll();
 };
 
-el('loginBtn').onclick = async () => {
+async function handleLoginSubmit(e) {
+  if (e) e.preventDefault();
   const email = el('adminEmail').value.trim().toLowerCase();
-  const pass = el('adminPass').value;
+  const pass = el('adminPass').value.trim();
 
   let ok = false;
   if (email === 'bexdre@test.com' && pass === '1234bexdre') {
@@ -164,13 +166,20 @@ el('loginBtn').onclick = async () => {
     el('loginError').classList.remove('hidden');
     return;
   }
+
+  localStorage.setItem(SESSION_KEY, 'true');
   el('loginError').classList.add('hidden');
   el('loginView').classList.add('hidden');
   el('dashboardView').classList.remove('hidden');
-  await fetchUsers();
-};
+  try {
+    await fetchUsers();
+  } catch {}
+}
+
+el('loginForm').onsubmit = handleLoginSubmit;
 
 el('logoutBtn').onclick = () => {
+  localStorage.removeItem(SESSION_KEY);
   el('dashboardView').classList.add('hidden');
   el('loginView').classList.remove('hidden');
 };
@@ -259,4 +268,8 @@ el('removeProBtn').onclick = async () => {
   renderAll();
 };
 
-// Ready
+if (localStorage.getItem(SESSION_KEY) === 'true') {
+  el('loginView').classList.add('hidden');
+  el('dashboardView').classList.remove('hidden');
+  fetchUsers().catch(() => {});
+}
