@@ -256,6 +256,8 @@ input:focus, textarea:focus, .select-input:focus { border-color: var(--primary);
 .badge.active { background: rgba(74,222,128,0.18); color: var(--success); }
 .badge.suspended { background: rgba(251,113,133,0.18); color: var(--danger); }
 .badge.expired { background: rgba(148,163,184,0.2); color: var(--muted); }
+.badge.android { background: rgba(74,222,128,0.16); color: #4ade80; }
+.badge.ios { background: rgba(56,189,248,0.16); color: #38bdf8; }
 
 /* Tutorial Video Frame */
 .tut-frame {

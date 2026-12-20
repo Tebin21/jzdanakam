@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Jzdanakam Admin • Firebase Control Center</title>
-  <link rel="stylesheet" href="./styles.css?v=6" />
+  <link rel="stylesheet" href="./styles.css?v=7" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body class="dark">
@@ -104,7 +104,7 @@
             <div class="stat-card blue">
               <div class="stat-top"><span class="stat-lbl" data-i18n="totalUsers">کۆی بەکارهێنەران</span><span>👥</span></div>
               <span class="stat-num" id="statTotal">0</span>
-              <span class="stat-sub" id="statTotalSub">هەموو هەژمارە تۆمارکراوەکان</span>
+              <span class="stat-sub" id="statTotalSub">🤖 0 Android • 🍎 0 iOS</span>
             </div>
             <div class="stat-card green">
               <div class="stat-top"><span class="stat-lbl" data-i18n="activeUsers">چالاکەکان</span><span>✅</span></div>
@@ -193,6 +193,8 @@
               <button class="filter-btn" data-filter="expired">بەسەرچوو</button>
               <button class="filter-btn" data-filter="suspended">ڕاگیراو</button>
               <button class="filter-btn" data-filter="paid">پارەدراو</button>
+              <button class="filter-btn" data-filter="android">🤖 Android</button>
+              <button class="filter-btn" data-filter="ios">🍎 iOS</button>
             </div>
           </div>
           <div id="usersList" class="users-grid"></div>
@@ -502,6 +504,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=6"></script>
+  <script src="./app.js?v=7"></script>
 </body>
 </html>

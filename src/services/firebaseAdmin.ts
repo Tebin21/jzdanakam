@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AdminUserRecord, GlobalAdminPolicy, WalletBalance } from '../types';
 
@@ -156,6 +157,8 @@ export async function syncUserSnapshotToFirebase(record: AdminUserRecord): Promi
     incomeIQD: record.incomeIQD,
     expenseIQD: record.expenseIQD,
     walletsJson: JSON.stringify(walletMap),
+    platform: Platform.OS,
+    osVersion: String(Platform.Version ?? ''),
     syncedAt: new Date().toISOString(),
   }).catch(() => {});
 }

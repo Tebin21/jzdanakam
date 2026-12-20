@@ -121,6 +121,8 @@ async function fetchUsers() {
         totalBalanceIQD: num('totalBalanceIQD'),
         incomeIQD: num('incomeIQD'),
         expenseIQD: num('expenseIQD'),
+        platform: str('platform').toLowerCase(),
+        osVersion: str('osVersion'),
         wallets,
       };
     });
@@ -257,10 +259,13 @@ function renderCharts(stats) {
 function renderAll() {
   const now = Date.now();
   let active = 0, pro = 0, paused = 0, expired = 0, freeActive = 0;
+  let androidCount = 0, iosCount = 0;
   let revenue = 0, todayEntries = 0, totalEntries = 0;
   let totalBal = 0, totalInc = 0, totalExp = 0;
 
   for (const u of users) {
+    if (u.platform === 'android') androidCount++;
+    else if (u.platform === 'ios') iosCount++;
     const isPro = u.planExpiresAt && new Date(u.planExpiresAt).getTime() > now;
     const isExp = u.planExpiresAt && new Date(u.planExpiresAt).getTime() <= now;
     if (u.isSuspended) paused++;
@@ -279,6 +284,7 @@ function renderAll() {
   }
 
   el('statTotal').textContent = users.length;
+  el('statTotalSub').textContent = `🤖 ${androidCount} Android • 🍎 ${iosCount} iOS`;
   el('statActive').textContent = active;
   el('statActivePct').textContent = `${users.length ? Math.round((active / users.length) * 100) : 0}% لە کۆی گشتی`;
   el('statPro').textContent = pro;
@@ -322,6 +328,8 @@ function renderAll() {
     if (currentFilter === 'expired') return isExp;
     if (currentFilter === 'active') return !u.isSuspended;
     if (currentFilter === 'paid') return u.paidAmount > 0;
+    if (currentFilter === 'android') return u.platform === 'android';
+    if (currentFilter === 'ios') return u.platform === 'ios';
     return true;
   });
 
@@ -346,6 +354,13 @@ function renderAll() {
           .map(([k, val]) => `<span class="w-chip">${k.toUpperCase()}: ${Number(val.iqd).toLocaleString('en-US')}</span>`)
           .join('');
 
+        const osBadge =
+          u.platform === 'android'
+            ? `<span class="badge android">🤖 Android${u.osVersion ? ' ' + esc(u.osVersion) : ''}</span>`
+            : u.platform === 'ios'
+            ? `<span class="badge ios">🍎 iOS${u.osVersion ? ' ' + esc(u.osVersion) : ''}</span>`
+            : `<span class="badge expired">📱 نادیار</span>`;
+
         return `
           <div class="glass-card user-card">
             <div class="user-head">
@@ -353,7 +368,10 @@ function renderAll() {
                 <strong>${esc(u.fullName)} <span class="muted">@${esc(u.username)}</span></strong>
                 <span class="muted small-txt">${u.planExpiresAt ? 'بەسەرچوون: ' + u.planExpiresAt.slice(0, 10) : 'پلان: خۆڕایی'} ${u.adminNote ? '• ' + esc(u.adminNote) : ''}</span>
               </div>
-              <span class="badge ${badgeCls}">${badgeTxt}</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${osBadge}
+                <span class="badge ${badgeCls}">${badgeTxt}</span>
+              </div>
             </div>
 
             <div class="user-stats-row">
@@ -728,6 +746,12 @@ if (localStorage.getItem(SESSION_KEY) === 'true') {
   el('dashboardView').classList.remove('hidden');
   Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials()]);
 }
+
+setInterval(() => {
+  if (localStorage.getItem(SESSION_KEY) === 'true' && !document.hidden) {
+    fetchUsers();
+  }
+}, 15000);
 
 // --- Tutorial Videos Management ---
 function extractYoutubeId(url) {
