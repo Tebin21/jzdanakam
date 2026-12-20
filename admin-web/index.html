@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Jzdanakam Admin • Firebase Control Center</title>
-  <link rel="stylesheet" href="./styles.css?v=9" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body class="dark">
@@ -560,7 +560,7 @@
               <div class="grid-2" style="margin-top:10px;">
                 <div>
                   <label>جۆری AI (Provider)</label>
-                  <select id="aiProviderSelect" style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--border);background:var(--input-bg, rgba(255,255,255,0.06));color:var(--text);font-family:inherit;">
+                  <select id="aiProviderSelect" class="select-input">
                     <option value="gemini">Google Gemini</option>
                     <option value="claude">Anthropic Claude</option>
                     <option value="openai">OpenAI (ChatGPT)</option>
@@ -568,8 +568,8 @@
                 </div>
                 <div>
                   <label>هەڵبژاردنی مۆدێل (Model)</label>
-                  <div style="display:flex;gap:8px;align-items:center;">
-                    <select id="aiModelSelect" style="flex:1;padding:11px 12px;border-radius:12px;border:1px solid var(--border);background:var(--input-bg, rgba(255,255,255,0.06));color:var(--text);font-family:inherit;"></select>
+                  <div class="ai-model-row">
+                    <select id="aiModelSelect" class="select-input"></select>
                     <button type="button" id="aiAutoBtn" class="btn-pill" title="بە شێوەی خۆکارانە باشترین مۆدێلی کارا هەڵدەبژێرێت">✨ خۆکارانە</button>
                   </div>
                   <input id="aiModelInput" type="text" placeholder="ناوی مۆدێل (یان auto)" style="margin-top:8px;" />
@@ -737,6 +737,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=11"></script>
+  <script src="./app.js?v=12"></script>
 </body>
 </html>

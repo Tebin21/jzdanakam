@@ -1410,3 +1410,5 @@ el('saveAiConfigBtn').onclick = async () => {
   });
   showToast('ڕێکخستنی زیرەکی دەستکرد پاشەکەوت کرا');
 };
+
+renderAiModelOptions('gemini', 'auto');

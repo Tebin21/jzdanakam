@@ -80,19 +80,40 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 
 .form-group { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; text-align: start; }
 label { font-size: 12px; font-weight: 700; color: var(--muted); }
-input, textarea, .select-input {
+input, textarea, select, .select-input {
   width: 100%;
   padding: 12px 14px;
   border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--input);
   color: var(--text);
+  font-family: inherit;
   font-size: 14px;
   outline: none;
   transition: border-color 0.2s;
   resize: vertical;
+  min-width: 0;
+  box-sizing: border-box;
 }
-input:focus, textarea:focus, .select-input:focus { border-color: var(--primary); }
+select option {
+  background: #14171d;
+  color: #f1f5f9;
+}
+body.light select option {
+  background: #ffffff;
+  color: #0f172a;
+}
+.ai-model-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+.ai-model-row select {
+  flex: 1;
+  min-width: 190px;
+}
+input:focus, textarea:focus, select:focus, .select-input:focus { border-color: var(--primary); }
 
 /* Buttons */
 .btn-primary { width: 100%; padding: 13px 18px; border-radius: 16px; border: none; background: var(--primary); color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; transition: opacity 0.2s; }
