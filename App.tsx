@@ -17,6 +17,7 @@ import { GlassTabBar, LiquidBackground, TabItem } from './src/components/LiquidG
 import { TransactionModal } from './src/components/TransactionModal';
 import { TransactionDetailModal } from './src/components/TransactionDetailModal';
 import { UpgradeLimitModal } from './src/components/UpgradeLimitModal';
+import { AlarmRingingModal } from './src/components/AlarmRingingModal';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -162,6 +163,8 @@ const MainAppShell: React.FC = () => {
       />
 
       <UpgradeLimitModal />
+
+      <AlarmRingingModal />
 
       <AiChatScreen visible={aiOpen} onClose={() => setAiOpen(false)} />
     </LiquidBackground>

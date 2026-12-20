@@ -45,7 +45,12 @@
         }
       ],
       "expo-web-browser",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "sounds": ["./assets/sounds/alarm_ring.wav"]
+        }
+      ],
       "expo-audio",
       "expo-asset"
     ],
