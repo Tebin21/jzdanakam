@@ -95,7 +95,7 @@ export async function createUserAccount(
     [id, fullName.trim(), cleanUsername, passwordHash, avatarColor, createdAt]
   );
 
-  const defaultWallets: WalletId[] = ['fib', 'fastpay', 'qi', 'cash'];
+  const defaultWallets: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
   for (const w of defaultWallets) {
     await db.runAsync(
       'INSERT INTO wallets (userId, walletId, balanceIQD, balanceUSD) VALUES (?, ?, 0, 0)',
@@ -131,7 +131,7 @@ export async function getUserWallets(userId: string): Promise<WalletBalance[]> {
     'SELECT walletId, balanceIQD, balanceUSD FROM wallets WHERE userId = ?',
     [userId]
   );
-  const order: WalletId[] = ['fib', 'fastpay', 'qi', 'cash'];
+  const order: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
   return order.map((wid) => {
     const found = rows.find((r) => r.walletId === wid);
     return found ?? { walletId: wid, balanceIQD: 0, balanceUSD: 0 };

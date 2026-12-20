@@ -109,10 +109,23 @@ export const WALLET_META: Record<WalletId, WalletMeta> = {
     accent: '#F59E0B',
     badgeText: 'Qi',
   },
+  asiapay: {
+    id: 'asiapay',
+    gradient: ['#DC2626', '#B91C1C'],
+    accent: '#EF4444',
+    badgeText: 'AsiaPay',
+  },
   cash: {
     id: 'cash',
     gradient: ['#2563EB', '#4F46E5'],
     accent: '#3B82F6',
     badgeText: 'Cash',
   },
+};
+
+export const WALLET_LOGOS: Partial<Record<WalletId, number>> = {
+  fib: require('../../assets/payments/fib.jpg'),
+  fastpay: require('../../assets/payments/fastpay.png'),
+  qi: require('../../assets/payments/qi.png'),
+  asiapay: require('../../assets/payments/asiapay.png'),
 };

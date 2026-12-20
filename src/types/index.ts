@@ -1,7 +1,7 @@
 export type Language = 'ku' | 'ar' | 'en';
 export type ThemeMode = 'light' | 'dark';
 
-export type WalletId = 'fib' | 'fastpay' | 'qi' | 'cash';
+export type WalletId = 'fib' | 'fastpay' | 'qi' | 'asiapay' | 'cash';
 export type Currency = 'IQD' | 'USD';
 
 export type TransactionType =

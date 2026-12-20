@@ -141,7 +141,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     { id: 'transfer', label: t('typeTransfer'), color: theme.primary },
   ];
 
-  const walletList: WalletId[] = ['fib', 'fastpay', 'qi', 'cash'];
+  const walletList: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={resetAndClose}>

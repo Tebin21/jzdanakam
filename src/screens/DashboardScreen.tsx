@@ -1,18 +1,17 @@
 import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Banknote,
   HandCoins,
   Moon,
-  Plus,
   Sun,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, ResponsiveContainer } from '../components/LiquidGlass';
 import { TransactionRow } from '../components/TransactionRow';
-import { FONTS, WALLET_META } from '../theme/theme';
+import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
 import { Transaction, TransactionType, WalletId } from '../types';
 
 interface Props {
@@ -24,6 +23,8 @@ interface Props {
 export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoToTab }) => {
   const { user, theme, themeMode, toggleTheme, rtl, t, wallets, transactions, formatMoney } =
     useApp();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
 
   const stats = useMemo(() => {
     let totalIQD = 0;
@@ -66,7 +67,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                 {(user?.fullName ?? 'U').charAt(0).toUpperCase()}
               </Text>
             </View>
-            <View>
+            <View style={{ alignItems: rtl ? 'flex-end' : 'flex-start' }}>
               <Text style={[styles.helloText, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
                 {t('hello')}
               </Text>
@@ -102,7 +103,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
             </Text>
           )}
 
-          {/* Income / Expense / Debts Mini Grid */}
+          {/* Income / Expense / Debts 2x2 Grid */}
           <View style={styles.miniGrid}>
             <View style={[styles.miniRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
               <View style={[styles.miniBox, { backgroundColor: theme.successSoft }]}>
@@ -150,7 +151,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
           </View>
         </GlassCard>
 
-        {/* Wallets (FIB, FastPay, Qi, Cash) Horizontal Cards */}
+        {/* Payment Wallets: Clean Logo + Amount Grid (RTL-aware, Responsive) */}
         <View style={[styles.sectionHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('myWallets')}</Text>
           <Pressable onPress={() => onGoToTab('wallets')}>
@@ -158,34 +159,80 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
           </Pressable>
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.walletScroll}
+        <View
+          style={[
+            styles.paymentGrid,
+            { flexDirection: rtl ? 'row-reverse' : 'row' },
+          ]}
         >
           {wallets.map((w) => {
             const meta = WALLET_META[w.walletId];
+            const logoSource = WALLET_LOGOS[w.walletId];
             return (
-              <Pressable key={w.walletId} onPress={() => onOpenAdd('expense', w.walletId)}>
-                <LinearGradient
-                  colors={meta.gradient}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.walletCard}
+              <View
+                key={w.walletId}
+                style={{ width: isTablet ? '31.5%' : '48.2%' }}
+              >
+                <GlassCard
+                  onPress={() => onOpenAdd('expense', w.walletId)}
+                  style={styles.paymentCard}
                 >
-                  <View style={styles.walletTop}>
-                    <Text style={styles.walletName}>{t(w.walletId)}</Text>
-                    <Plus size={16} color="rgba(255,255,255,0.85)" />
+                  <View
+                    style={[
+                      styles.paymentInner,
+                      { flexDirection: rtl ? 'row-reverse' : 'row' },
+                    ]}
+                  >
+                    {logoSource ? (
+                      <Image
+                        source={logoSource}
+                        style={[styles.paymentLogo, { borderColor: theme.glassBorder }]}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <View
+                        style={[
+                          styles.cashIconBox,
+                          { backgroundColor: `${meta.accent}26`, borderColor: meta.accent },
+                        ]}
+                      >
+                        <Banknote size={22} color={meta.accent} />
+                      </View>
+                    )}
+
+                    <View
+                      style={{
+                        flex: 1,
+                        alignItems: rtl ? 'flex-end' : 'flex-start',
+                      }}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.paymentAmount,
+                          { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                        ]}
+                      >
+                        {formatMoney(w.balanceIQD, 'IQD')}
+                      </Text>
+                      {w.balanceUSD !== 0 && (
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.paymentUSD,
+                            { color: meta.accent, textAlign: rtl ? 'right' : 'left' },
+                          ]}
+                        >
+                          {formatMoney(w.balanceUSD, 'USD')}
+                        </Text>
+                      )}
+                    </View>
                   </View>
-                  <Text style={styles.walletIQD}>{formatMoney(w.balanceIQD, 'IQD')}</Text>
-                  {w.balanceUSD !== 0 && (
-                    <Text style={styles.walletUSD}>{formatMoney(w.balanceUSD, 'USD')}</Text>
-                  )}
-                </LinearGradient>
-              </Pressable>
+                </GlassCard>
+              </View>
             );
           })}
-        </ScrollView>
+        </View>
 
         {/* Recent Activity */}
         <View style={[styles.sectionHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
@@ -228,8 +275,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarLetter: { color: '#FFFFFF', fontFamily: FONTS.bold, fontSize: 18 },
-  helloText: { fontFamily: FONTS.regular, fontSize: 12 },
-  userName: { fontFamily: FONTS.bold, fontSize: 17 },
+  helloText: { fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
+  userName: { fontFamily: FONTS.bold, fontSize: 17, lineHeight: 24 },
   themeBtn: {
     width: 40,
     height: 40,
@@ -239,9 +286,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   heroCard: { marginBottom: 18 },
-  heroLabel: { fontFamily: FONTS.bold, fontSize: 13 },
-  heroIQD: { fontFamily: FONTS.bold, fontSize: 30, marginTop: 2 },
-  heroUSD: { fontFamily: FONTS.bold, fontSize: 15, marginTop: 2 },
+  heroLabel: { fontFamily: FONTS.bold, fontSize: 13, lineHeight: 20 },
+  heroIQD: { fontFamily: FONTS.bold, fontSize: 30, marginTop: 2, lineHeight: 38 },
+  heroUSD: { fontFamily: FONTS.bold, fontSize: 15, marginTop: 2, lineHeight: 22 },
   miniGrid: {
     gap: 10,
     marginTop: 14,
@@ -262,27 +309,47 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 10,
-    marginTop: 4,
+    marginTop: 6,
   },
-  sectionTitle: { fontFamily: FONTS.bold, fontSize: 17 },
-  seeAll: { fontFamily: FONTS.bold, fontSize: 13 },
-  walletScroll: { gap: 10, paddingBottom: 14 },
-  walletCard: {
-    width: 156,
-    borderRadius: 22,
-    padding: 14,
-    justifyContent: 'space-between',
-    minHeight: 104,
+  sectionTitle: { fontFamily: FONTS.bold, fontSize: 17, lineHeight: 25 },
+  seeAll: { fontFamily: FONTS.bold, fontSize: 13, lineHeight: 20 },
+  paymentGrid: {
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 14,
   },
-  walletTop: {
-    flexDirection: 'row',
+  paymentCard: {
+    borderRadius: 20,
+  },
+  paymentInner: {
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 10,
   },
-  walletName: { color: '#FFFFFF', fontFamily: FONTS.bold, fontSize: 15 },
-  walletIQD: { color: '#FFFFFF', fontFamily: FONTS.bold, fontSize: 16, marginTop: 12 },
-  walletUSD: { color: 'rgba(255,255,255,0.85)', fontFamily: FONTS.bold, fontSize: 12 },
+  paymentLogo: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    borderWidth: 1,
+  },
+  cashIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  paymentAmount: {
+    fontFamily: FONTS.bold,
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  paymentUSD: {
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    lineHeight: 18,
+  },
   emptyCard: { alignItems: 'center', paddingVertical: 24 },
-  emptyTitle: { fontFamily: FONTS.bold, fontSize: 16, marginBottom: 4 },
-  emptySub: { fontFamily: FONTS.regular, fontSize: 13, textAlign: 'center' },
+  emptyTitle: { fontFamily: FONTS.bold, fontSize: 16, marginBottom: 4, lineHeight: 24 },
+  emptySub: { fontFamily: FONTS.regular, fontSize: 13, textAlign: 'center', lineHeight: 20 },
 });

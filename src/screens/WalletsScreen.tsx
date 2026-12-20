@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowLeftRight, Plus } from 'lucide-react-native';
+import { ArrowLeftRight, Banknote, Plus } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, ResponsiveContainer } from '../components/LiquidGlass';
 import { TransactionRow } from '../components/TransactionRow';
-import { FONTS, WALLET_META } from '../theme/theme';
+import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
 import { Transaction, TransactionType, WalletId } from '../types';
 
 interface Props {
@@ -40,10 +40,11 @@ export const WalletsScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx }) => {
           </Pressable>
         </View>
 
-        {/* 2x2 Grid of FIB, FastPay, Qi, Cash */}
-        <View style={styles.grid}>
+        {/* Responsive Grid of FIB, FastPay, Qi, AsiaPay, Cash */}
+        <View style={[styles.grid, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
           {wallets.map((w) => {
             const meta = WALLET_META[w.walletId];
+            const logoSource = WALLET_LOGOS[w.walletId];
             const active = selectedWallet === w.walletId;
             return (
               <Pressable
@@ -60,8 +61,18 @@ export const WalletsScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx }) => {
                     active && { borderWidth: 2.5, borderColor: '#FFFFFF' },
                   ]}
                 >
-                  <View style={styles.cardTop}>
-                    <Text style={styles.walletTitle}>{t(w.walletId)}</Text>
+                  <View style={[styles.cardTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                    {logoSource ? (
+                      <Image
+                        source={logoSource}
+                        style={{ width: 34, height: 34, borderRadius: 10 }}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <View style={styles.plusCircle}>
+                        <Banknote size={18} color="#FFFFFF" />
+                      </View>
+                    )}
                     <Pressable
                       onPress={() => onOpenAdd('income', w.walletId)}
                       style={styles.plusCircle}
@@ -70,8 +81,12 @@ export const WalletsScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx }) => {
                     </Pressable>
                   </View>
 
-                  <Text style={styles.balanceIQD}>{formatMoney(w.balanceIQD, 'IQD')}</Text>
-                  <Text style={styles.balanceUSD}>{formatMoney(w.balanceUSD, 'USD')}</Text>
+                  <Text style={[styles.balanceIQD, { textAlign: rtl ? 'right' : 'left' }]}>
+                    {formatMoney(w.balanceIQD, 'IQD')}
+                  </Text>
+                  <Text style={[styles.balanceUSD, { textAlign: rtl ? 'right' : 'left' }]}>
+                    {formatMoney(w.balanceUSD, 'USD')}
+                  </Text>
                 </LinearGradient>
               </Pressable>
             );
