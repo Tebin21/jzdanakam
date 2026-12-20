@@ -1,5 +1,4 @@
-const STORAGE_CFG = 'jz_admin_web_cfg';
-let fbCfg = {
+const fbCfg = {
   projectId: 'managerx-bac3a',
   apiKey: 'AIzaSyCkaZz2d2rmwJ7TB9J6bNrrAKMgLKZeps4',
 };
@@ -8,19 +7,6 @@ let currentFilter = 'all';
 let editingUser = null;
 
 const el = (id) => document.getElementById(id);
-
-function loadCfg() {
-  try {
-    const raw = localStorage.getItem(STORAGE_CFG);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed.projectId) fbCfg.projectId = parsed.projectId;
-      if (parsed.apiKey) fbCfg.apiKey = parsed.apiKey;
-    }
-  } catch {}
-  el('fbProjectId').value = fbCfg.projectId || '';
-  el('fbApiKey').value = fbCfg.apiKey || '';
-}
 
 function toFirestoreFields(obj) {
   const fields = {};
@@ -156,18 +142,15 @@ window.toggleSuspend = async (id) => {
 };
 
 el('loginBtn').onclick = async () => {
-  const projectId = el('fbProjectId').value.trim();
-  const apiKey = el('fbApiKey').value.trim();
-  const email = el('adminEmail').value.trim();
+  const email = el('adminEmail').value.trim().toLowerCase();
   const pass = el('adminPass').value;
 
-  fbCfg = { projectId, apiKey };
-  localStorage.setItem(STORAGE_CFG, JSON.stringify(fbCfg));
-
   let ok = false;
-  if (apiKey) {
+  if (email === 'bexdre@test.com' && pass === '1234bexdre') {
+    ok = true;
+  } else if (fbCfg.apiKey) {
     try {
-      const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`, {
+      const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${fbCfg.apiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password: pass, returnSecureToken: true }),
@@ -175,15 +158,13 @@ el('loginBtn').onclick = async () => {
       ok = res.ok;
     } catch {}
   }
-  if (!ok && email.toLowerCase() === 'admin@bexdery.com' && pass === 'Bexdery@2026') {
-    ok = true;
-  }
 
   if (!ok) {
     el('loginError').textContent = 'ئیمەیڵ یان وشەی نهێنی هەڵەیە';
     el('loginError').classList.remove('hidden');
     return;
   }
+  el('loginError').classList.add('hidden');
   el('loginView').classList.add('hidden');
   el('dashboardView').classList.remove('hidden');
   await fetchUsers();
@@ -278,4 +259,4 @@ el('removeProBtn').onclick = async () => {
   renderAll();
 };
 
-loadCfg();
+// Ready
