@@ -14,6 +14,7 @@ import { SvgXml } from 'react-native-svg';
 import { Eye, EyeOff, Lock, Moon, Sun, User as UserIcon, UserPlus } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { CircularFlag } from '../components/FlagIcons';
+import { LiquidBackground } from '../components/LiquidGlass';
 import { TABLET_LOGIN_SVG } from '../constants/tabletLoginSvg';
 import { FONTS } from '../theme/theme';
 import { Language } from '../types';
@@ -40,14 +41,13 @@ export const AuthScreen: React.FC = () => {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // KurdCut-inspired clean palette
-  const bgColor = isDark ? '#0E0E12' : '#FAFBFC';
-  const heroCardBg = isDark ? '#18181E' : '#F1F7F4';
-  const heroCardBorder = isDark ? '#2A2A33' : '#E2E8F0';
-  const inputBg = isDark ? '#18181E' : '#F8FAFC';
-  const inputBorder = isDark ? '#2A2A33' : '#E2E8F0';
-  const titleColor = isDark ? '#F4F4F5' : '#1E293B';
-  const subtitleColor = isDark ? '#9CA3AF' : '#64748B';
+  // Match app's exact dark mode tokens in dark mode, clean KurdCut light in light mode
+  const heroCardBg = isDark ? theme.glassBg : '#F1F7F4';
+  const heroCardBorder = isDark ? theme.glassBorder : '#E2E8F0';
+  const inputBg = isDark ? theme.inputBg : '#F8FAFC';
+  const inputBorder = isDark ? theme.glassBorder : '#E2E8F0';
+  const titleColor = isDark ? theme.text : '#1E293B';
+  const subtitleColor = isDark ? theme.textSecondary : '#64748B';
   const btnBg = isDark ? theme.primary : '#263238';
 
   const handleSubmit = async () => {
@@ -74,7 +74,7 @@ export const AuthScreen: React.FC = () => {
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: bgColor }]}>
+    <LiquidBackground>
       <SafeAreaView style={styles.safe}>
         {/* Top Bar: Theme Circle (Left) & 3-Language Circular Flag Pill (Right) */}
         <View style={styles.topBar}>
@@ -83,7 +83,7 @@ export const AuthScreen: React.FC = () => {
             style={[
               styles.themeCircle,
               {
-                backgroundColor: isDark ? '#18181E' : '#FFFFFF',
+                backgroundColor: isDark ? theme.glassBg : '#FFFFFF',
                 borderColor: inputBorder,
               },
             ]}
@@ -99,7 +99,7 @@ export const AuthScreen: React.FC = () => {
             style={[
               styles.flagPill,
               {
-                backgroundColor: isDark ? '#18181E' : '#FFFFFF',
+                backgroundColor: isDark ? theme.glassBg : '#FFFFFF',
                 borderColor: inputBorder,
               },
             ]}
@@ -290,7 +290,7 @@ export const AuthScreen: React.FC = () => {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </View>
+    </LiquidBackground>
   );
 };
 

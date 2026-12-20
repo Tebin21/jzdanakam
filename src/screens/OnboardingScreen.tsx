@@ -119,7 +119,7 @@ export const OnboardingScreen: React.FC = () => {
   const titleSize = isCompact ? 19 : width >= 600 ? 25 : 22;
   const descSize = isCompact ? 13.5 : width >= 600 ? 16 : 14.5;
   const ctaBg = isDark ? theme.primary : '#242B30';
-  const topBorder = isDark ? 'rgba(255,255,255,0.12)' : '#E2E8F0';
+  const topBorder = isDark ? theme.glassBorder : '#E2E8F0';
 
   const questions = ONBOARDING_SURVEY[language];
   const answeredCount = Object.keys(answers).length;
@@ -149,7 +149,7 @@ export const OnboardingScreen: React.FC = () => {
             style={[
               styles.themeCircle,
               {
-                backgroundColor: isDark ? '#18181E' : '#FFFFFF',
+                backgroundColor: isDark ? theme.glassBg : '#FFFFFF',
                 borderColor: topBorder,
               },
             ]}
@@ -165,7 +165,7 @@ export const OnboardingScreen: React.FC = () => {
             style={[
               styles.flagPill,
               {
-                backgroundColor: isDark ? '#18181E' : '#FFFFFF',
+                backgroundColor: isDark ? theme.glassBg : '#FFFFFF',
                 borderColor: topBorder,
               },
             ]}
@@ -219,7 +219,7 @@ export const OnboardingScreen: React.FC = () => {
                         styles.heroBox,
                         {
                           height: heroHeight,
-                          backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#F5F7FA',
+                          backgroundColor: isDark ? theme.glassBg : '#F5F7FA',
                           borderColor: theme.glassBorder,
                         },
                       ]}
