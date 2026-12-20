@@ -52,7 +52,10 @@ const KEYS = {
   googleClientId: '@jzdanakam_google_client_id',
   hideAmounts: '@jzdanakam_hide_amounts',
   accentColor: '@jzdanakam_accent_color',
+  enabledWallets: '@jzdanakam_enabled_wallets',
 };
+
+const ALL_WALLETS: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
 
 interface AppContextValue {
   ready: boolean;
@@ -114,6 +117,10 @@ interface AppContextValue {
   toggleHideAmounts: () => void;
   accentColor: string | null;
   setAccentColor: (hex: string | null) => void;
+  enabledWallets: WalletId[];
+  activeWallets: WalletBalance[];
+  toggleWalletEnabled: (walletId: WalletId) => void;
+  setOnlyCashWallets: () => void;
   formatMoney: (amount: number, currency: Currency) => string;
 }
 
@@ -136,6 +143,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [googleClientId, setGoogleClientIdState] = useState('');
   const [hideAmounts, setHideAmounts] = useState(false);
   const [accentColor, setAccentColorState] = useState<string | null>(null);
+  const [enabledWallets, setEnabledWallets] = useState<WalletId[]>(ALL_WALLETS);
 
   const loadUserData = useCallback(async (userId: string) => {
     const [w, tx, cats, rems, plns] = await Promise.all([
@@ -160,7 +168,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     (async () => {
       try {
-        const [savedTheme, savedLang, savedOnboard, savedUserId, dToken, dEmail, clientId, hidden, savedAccent] =
+        const [savedTheme, savedLang, savedOnboard, savedUserId, dToken, dEmail, clientId, hidden, savedAccent, savedWallets] =
           await Promise.all([
             AsyncStorage.getItem(KEYS.theme),
             AsyncStorage.getItem(KEYS.lang),
@@ -171,6 +179,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             AsyncStorage.getItem(KEYS.googleClientId),
             AsyncStorage.getItem(KEYS.hideAmounts),
             AsyncStorage.getItem(KEYS.accentColor),
+            AsyncStorage.getItem(KEYS.enabledWallets),
           ]);
 
         if (savedTheme === 'light' || savedTheme === 'dark') setThemeModeState(savedTheme);
@@ -183,6 +192,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (clientId) setGoogleClientIdState(clientId);
         if (hidden === 'true') setHideAmounts(true);
         if (savedAccent) setAccentColorState(savedAccent);
+        if (savedWallets) {
+          try {
+            const parsed = JSON.parse(savedWallets) as WalletId[];
+            if (Array.isArray(parsed) && parsed.length > 0) setEnabledWallets(parsed);
+          } catch {
+            // ignore invalid stored list
+          }
+        }
 
         await refreshSavedUsers();
 
@@ -433,6 +450,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     else AsyncStorage.removeItem(KEYS.accentColor);
   }, []);
 
+  const toggleWalletEnabled = useCallback((walletId: WalletId) => {
+    setEnabledWallets((prev) => {
+      const exists = prev.includes(walletId);
+      let next: WalletId[];
+      if (exists) {
+        if (prev.length <= 1) return prev; // Keep at least 1 wallet active
+        next = prev.filter((id) => id !== walletId);
+      } else {
+        next = ALL_WALLETS.filter((id) => id === walletId || prev.includes(id));
+      }
+      AsyncStorage.setItem(KEYS.enabledWallets, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const setOnlyCashWallets = useCallback(() => {
+    const next: WalletId[] = ['cash'];
+    setEnabledWallets(next);
+    AsyncStorage.setItem(KEYS.enabledWallets, JSON.stringify(next));
+  }, []);
+
+  const activeWallets = wallets.filter((w) => enabledWallets.includes(w.walletId));
+
   const toggleHideAmounts = useCallback(() => {
     setHideAmounts((prev) => {
       const next = !prev;
@@ -514,6 +554,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleHideAmounts,
         accentColor,
         setAccentColor,
+        enabledWallets,
+        activeWallets,
+        toggleWalletEnabled,
+        setOnlyCashWallets,
         formatMoney,
       }}
     >

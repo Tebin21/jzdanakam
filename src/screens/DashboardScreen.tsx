@@ -44,6 +44,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
     language,
     t,
     wallets,
+    activeWallets,
     transactions,
     hideAmounts,
     toggleHideAmounts,
@@ -416,10 +417,10 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
               { flexDirection: rtl ? 'row-reverse' : 'row' },
             ]}
           >
-            {wallets.map((w, idx) => {
+            {activeWallets.map((w, idx) => {
               const meta = WALLET_META[w.walletId];
               const logoSource = WALLET_LOGOS[w.walletId];
-              const isLastOddMobile = !isTablet && wallets.length % 2 === 1 && idx === wallets.length - 1;
+              const isLastOddMobile = !isTablet && activeWallets.length % 2 === 1 && idx === activeWallets.length - 1;
               return (
                 <Pressable
                   key={w.walletId}

@@ -44,12 +44,15 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     addCategory,
     removeCategory,
     getCategoryLabel,
+    enabledWallets,
   } = useApp();
 
   const [type, setType] = useState<TransactionType>(initialType);
   const [amountText, setAmountText] = useState('');
   const currency: Currency = 'IQD';
-  const [walletId, setWalletId] = useState<WalletId>(initialWallet);
+  const [walletId, setWalletId] = useState<WalletId>(
+    enabledWallets.includes(initialWallet) ? initialWallet : enabledWallets[0] ?? 'cash'
+  );
   const [toWalletId, setToWalletId] = useState<WalletId>('fastpay');
   const [category, setCategory] = useState<string>('catShopping');
   const [catPickerOpen, setCatPickerOpen] = useState(false);
@@ -167,7 +170,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     { id: 'transfer', label: t('typeTransfer'), color: theme.primary },
   ];
 
-  const walletList: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
+  const walletList: WalletId[] = enabledWallets;
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={resetAndClose}>

@@ -23,7 +23,7 @@ interface Props {
 }
 
 export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'charts' }) => {
-  const { theme, rtl, t, transactions, wallets, formatMoney, getCategoryLabel } = useApp();
+  const { theme, rtl, t, transactions, activeWallets, formatMoney, getCategoryLabel } = useApp();
   const [subTab, setSubTab] = useState<'charts' | 'history'>(initialSubTab);
   const [range, setRange] = useState<RangeFilter>('today');
   const [customFrom, setCustomFrom] = useState(() => new Date().toISOString().slice(0, 10));
@@ -162,8 +162,8 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
   }, [filteredTx]);
 
   const totalWalletIQD = useMemo(
-    () => wallets.reduce((acc, w) => acc + Math.max(0, w.balanceIQD), 0),
-    [wallets]
+    () => activeWallets.reduce((acc, w) => acc + Math.max(0, w.balanceIQD), 0),
+    [activeWallets]
   );
 
   const lineH = 140;
@@ -490,7 +490,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
             {t('walletShare')}
           </Text>
           <View style={{ gap: 12 }}>
-            {wallets.map((w) => {
+            {activeWallets.map((w) => {
               const meta = WALLET_META[w.walletId];
               const logoSource = WALLET_LOGOS[w.walletId];
               const pct = totalWalletIQD > 0 ? Math.round((Math.max(0, w.balanceIQD) / totalWalletIQD) * 100) : 0;

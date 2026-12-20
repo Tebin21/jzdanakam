@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -14,12 +14,14 @@ import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
+  Banknote,
   Check,
   ChevronDown,
   ChevronUp,
   Cloud,
   CloudDownload,
   CloudUpload,
+  CreditCard,
   Download,
   FileText,
   Globe,
@@ -51,8 +53,8 @@ import {
   restoreBackupFromDrive,
   uploadBackupToDrive,
 } from '../services/googleDrive';
-import { FONTS } from '../theme/theme';
-import { Language } from '../types';
+import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
+import { Language, WalletId } from '../types';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -76,11 +78,14 @@ export const SettingsScreen: React.FC = () => {
     setDriveAuth,
     accentColor,
     setAccentColor,
+    enabledWallets,
+    toggleWalletEnabled,
+    setOnlyCashWallets,
   } = useApp();
 
   const [busy, setBusy] = useState(false);
   const [openSection, setOpenSection] = useState<
-    'appearance' | 'colors' | 'language' | 'drive' | 'local' | 'terms' | 'faq' | 'about' | null
+    'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'terms' | 'faq' | 'about' | null
   >(null);
   const [showCustomPalette, setShowCustomPalette] = useState(false);
   const [hexInput, setHexInput] = useState(() => accentColor ?? '#007AFF');
@@ -88,7 +93,7 @@ export const SettingsScreen: React.FC = () => {
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   const toggleSection = (
-    key: 'appearance' | 'colors' | 'language' | 'drive' | 'local' | 'terms' | 'faq' | 'about'
+    key: 'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'terms' | 'faq' | 'about'
   ) => {
     setOpenSection((prev) => (prev === key ? null : key));
   };
@@ -515,6 +520,87 @@ export const SettingsScreen: React.FC = () => {
             {t('secDataBackup')}
           </Text>
         </View>
+
+        {/* Manage Payment Methods (Collapsible) */}
+        <GlassCard style={styles.card}>
+          <Pressable
+            onPress={() => toggleSection('payments')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
+              <CreditCard size={18} color={theme.primary} />
+            </View>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {t('managePayments')}
+            </Text>
+            {openSection === 'payments' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
+
+          {openSection === 'payments' && (
+            <View style={{ marginTop: 14, gap: 10 }}>
+              <Pressable
+                onPress={setOnlyCashWallets}
+                style={[
+                  styles.onlyCashPill,
+                  { backgroundColor: theme.primarySoft, borderColor: theme.primary },
+                ]}
+              >
+                <Banknote size={16} color={theme.primary} />
+                <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 13 }}>
+                  {t('onlyCashBtn')}
+                </Text>
+              </Pressable>
+
+              {(['fib', 'fastpay', 'qi', 'asiapay', 'cash'] as WalletId[]).map((wid) => {
+                const enabled = enabledWallets.includes(wid);
+                const meta = WALLET_META[wid];
+                const logoSource = WALLET_LOGOS[wid];
+                return (
+                  <View
+                    key={wid}
+                    style={[
+                      styles.paymentToggleRow,
+                      {
+                        flexDirection: rtl ? 'row-reverse' : 'row',
+                        backgroundColor: theme.inputBg,
+                        borderColor: theme.glassBorder,
+                      },
+                    ]}
+                  >
+                    {logoSource ? (
+                      <Image source={logoSource} style={styles.settingPayLogo} resizeMode="cover" />
+                    ) : (
+                      <View style={[styles.settingCashBadge, { backgroundColor: `${meta.accent}24` }]}>
+                        <Banknote size={18} color={meta.accent} />
+                      </View>
+                    )}
+                    <Text
+                      style={{
+                        flex: 1,
+                        color: theme.text,
+                        fontFamily: FONTS.bold,
+                        fontSize: 14,
+                        textAlign: rtl ? 'right' : 'left',
+                      }}
+                    >
+                      {t(wid)}
+                    </Text>
+                    <Switch
+                      value={enabled}
+                      onValueChange={() => toggleWalletEnabled(wid)}
+                      trackColor={{ false: theme.glassBorder, true: theme.primary }}
+                      thumbColor="#FFFFFF"
+                    />
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </GlassCard>
 
         {/* Google Drive Sync (Collapsible) */}
         <GlassCard style={styles.card}>
@@ -1028,6 +1114,35 @@ const styles = StyleSheet.create({
   aboutInlineWrap: {
     alignItems: 'center',
     marginTop: 14,
+  },
+  onlyCashPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  paymentToggleRow: {
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  settingPayLogo: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+  },
+  settingCashBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   aboutLogo: { width: 84, height: 84, borderRadius: 22, marginBottom: 12 },
   bexderyBadge: { paddingHorizontal: 14, paddingVertical: 5, borderRadius: 14, marginBottom: 10 },
