@@ -162,42 +162,44 @@ export const ModalHeaderBar: React.FC<ModalHeaderBarProps> = ({
 }) => {
   const { theme, rtl } = useApp();
   const insets = useSafeAreaInsets();
-  const topPad = Platform.OS === 'android' ? Math.max(insets.top, 14) : 14;
+  const topMargin = Platform.OS === 'android' ? Math.max(insets.top + 6, 14) : 12;
 
   return (
-    <View
-      style={[
-        styles.modalBarOuter,
-        {
-          paddingTop: topPad,
-          backgroundColor: theme.glassBgStrong,
-          borderBottomColor: theme.glassBorder,
-          flexDirection: rtl ? 'row-reverse' : 'row',
-        },
-      ]}
-    >
-      <View style={styles.modalBarSide}>
-        {leftAction ?? <View style={styles.modalBarPlaceholder} />}
-      </View>
+    <View style={{ paddingHorizontal: 14, paddingTop: topMargin, paddingBottom: 8 }}>
+      <View
+        style={[
+          styles.modalBarOuter,
+          {
+            backgroundColor: theme.glassBgStrong,
+            borderColor: theme.glassBorder,
+            shadowColor: theme.shadowColor,
+            flexDirection: rtl ? 'row-reverse' : 'row',
+          },
+        ]}
+      >
+        <View style={styles.modalBarSide}>
+          {leftAction ?? <View style={styles.modalBarPlaceholder} />}
+        </View>
 
-      <Text numberOfLines={1} style={[styles.modalBarTitle, { color: theme.text }]}>
-        {title}
-      </Text>
+        <Text numberOfLines={1} style={[styles.modalBarTitle, { color: theme.text }]}>
+          {title}
+        </Text>
 
-      <View style={[styles.modalBarSide, { alignItems: rtl ? 'flex-start' : 'flex-end' }]}>
-        <Pressable
-          onPress={() => {
-            Haptics.selectionAsync().catch(() => {});
-            onClose();
-          }}
-          hitSlop={10}
-          style={[
-            styles.modalBarClose,
-            { backgroundColor: theme.inputBg, borderColor: theme.glassBorder },
-          ]}
-        >
-          <X size={18} color={theme.text} />
-        </Pressable>
+        <View style={[styles.modalBarSide, { alignItems: rtl ? 'flex-start' : 'flex-end' }]}>
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              onClose();
+            }}
+            hitSlop={10}
+            style={[
+              styles.modalBarClose,
+              { backgroundColor: theme.inputBg, borderColor: theme.glassBorder },
+            ]}
+          >
+            <X size={18} color={theme.text} />
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -523,10 +525,21 @@ const styles = StyleSheet.create({
   modalBarOuter: {
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 28,
+    borderWidth: 1,
     gap: 10,
+    ...Platform.select({
+      ios: {
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.16,
+        shadowRadius: 16,
+      },
+      android: {
+        elevation: 0,
+      },
+    }),
   },
   modalBarSide: {
     minWidth: 40,
