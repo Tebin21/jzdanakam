@@ -60,12 +60,8 @@ export const HistoryScreen: React.FC<Props> = ({ onSelectTx }) => {
           </View>
         </GlassCard>
 
-        {/* Filter Pills */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}
-        >
+        {/* Filter Pills (RTL-aware, Responsive Wrap) */}
+        <View style={[styles.filterRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
           {filters.map((f) => {
             const active = filter === f.id;
             return (
@@ -85,6 +81,7 @@ export const HistoryScreen: React.FC<Props> = ({ onSelectTx }) => {
                     color: active ? '#FFFFFF' : theme.text,
                     fontFamily: FONTS.bold,
                     fontSize: 12,
+                    lineHeight: 18,
                   }}
                 >
                   {f.label}
@@ -92,7 +89,7 @@ export const HistoryScreen: React.FC<Props> = ({ onSelectTx }) => {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
 
         {filtered.length === 0 ? (
           <GlassCard style={styles.emptyCard}>
@@ -116,7 +113,7 @@ const styles = StyleSheet.create({
   searchCard: { marginBottom: 12 },
   searchRow: { alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, fontFamily: FONTS.regular, fontSize: 14, paddingVertical: 2 },
-  filterRow: { gap: 8, paddingBottom: 14 },
+  filterRow: { flexWrap: 'wrap', gap: 8, paddingBottom: 14 },
   filterPill: {
     paddingHorizontal: 14,
     paddingVertical: 8,

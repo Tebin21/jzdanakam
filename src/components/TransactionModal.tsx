@@ -165,12 +165,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Transaction Type Chips */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipRow}
-            >
+            {/* Transaction Type Chips (RTL-aware, Responsive Wrap) */}
+            <View style={[styles.chipWrapRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
               {types.map((item) => {
                 const active = type === item.id;
                 return (
@@ -190,6 +186,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                         color: active ? '#FFFFFF' : theme.text,
                         fontFamily: FONTS.bold,
                         fontSize: 13,
+                        lineHeight: 20,
                       }}
                     >
                       {item.label}
@@ -197,7 +194,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </View>
 
             {/* Amount & Currency */}
             <GlassCard strong style={styles.sectionCard}>
@@ -382,11 +379,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   >
                     {t('category')}
                   </Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.catRow}
-                  >
+                  <View style={[styles.catWrapRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                     {CATEGORIES.map((cat) => {
                       const active = category === cat;
                       return (
@@ -406,6 +399,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                               color: active ? theme.primary : theme.text,
                               fontFamily: FONTS.bold,
                               fontSize: 12,
+                              lineHeight: 18,
                             }}
                           >
                             {t(cat)}
@@ -413,7 +407,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                         </Pressable>
                       );
                     })}
-                  </ScrollView>
+                  </View>
                 </>
               )}
 
@@ -530,7 +524,8 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     gap: 14,
   },
-  chipRow: {
+  chipWrapRow: {
+    flexWrap: 'wrap',
     gap: 8,
     paddingVertical: 4,
   },
@@ -595,7 +590,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginBottom: 10,
   },
-  catRow: {
+  catWrapRow: {
+    flexWrap: 'wrap',
     gap: 8,
     paddingVertical: 4,
   },
