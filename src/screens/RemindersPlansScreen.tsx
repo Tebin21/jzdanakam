@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -6,26 +6,53 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   AlarmClock,
+  Baby,
   Bell,
   BellRing,
+  BookOpen,
+  Briefcase,
+  Bus,
   CalendarCheck,
+  Check,
   CheckCircle2,
   Clock,
+  Film,
+  Flame,
+  Fuel,
+  Gift,
+  HeartPulse,
+  KeyRound,
+  LayoutGrid,
+  Megaphone,
+  Monitor,
+  PawPrint,
+  Phone,
+  Plane,
   Plus,
+  Receipt,
+  ShoppingBag,
+  SlidersHorizontal,
+  Sparkles,
   Trash2,
+  Utensils,
+  Wifi,
   X,
+  Zap,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground, ResponsiveContainer } from '../components/LiquidGlass';
 import { InlineAmountKeypad } from '../components/InlineAmountKeypad';
+import { MONTHLY_LIMIT_CATEGORIES, MonthlyLimitCategory } from '../data/monthlyLimitCategories';
 import { FONTS } from '../theme/theme';
 import { AlertStyle, PlanPeriod } from '../types';
 
@@ -136,6 +163,8 @@ export const RemindersPlansScreen: React.FC = () => {
     themeMode,
     rtl,
     t,
+    language,
+    user,
     reminders,
     plans,
     createReminder,
@@ -178,6 +207,65 @@ export const RemindersPlansScreen: React.FC = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
+
+  // Monthly category limits state
+  const [limitsModalOpen, setLimitsModalOpen] = useState(false);
+  const [monthlyLimits, setMonthlyLimits] = useState<
+    Record<string, { enabled: boolean; amount: string }>
+  >({});
+  const limitsKey = user ? `@jzdanakam_monthly_limits_${user.id}` : '@jzdanakam_monthly_limits';
+
+  useEffect(() => {
+    AsyncStorage.getItem(limitsKey)
+      .then((raw) => {
+        if (raw) setMonthlyLimits(JSON.parse(raw));
+        else setMonthlyLimits({});
+      })
+      .catch(() => {});
+  }, [limitsKey]);
+
+  const saveMonthlyLimits = async (
+    next: Record<string, { enabled: boolean; amount: string }>
+  ) => {
+    setMonthlyLimits(next);
+    await AsyncStorage.setItem(limitsKey, JSON.stringify(next)).catch(() => {});
+  };
+
+  const activeLimitsList = useMemo(
+    () =>
+      MONTHLY_LIMIT_CATEGORIES.filter(
+        (cat) => monthlyLimits[cat.id]?.enabled
+      ),
+    [monthlyLimits]
+  );
+
+  const renderCategoryIcon = (icon: MonthlyLimitCategory['icon']) => {
+    const props = { size: 19, color: '#FFFFFF' };
+    switch (icon) {
+      case 'utensils': return <Utensils {...props} />;
+      case 'bus': return <Bus {...props} />;
+      case 'fuel': return <Fuel {...props} />;
+      case 'grid': return <LayoutGrid {...props} />;
+      case 'heart': return <HeartPulse {...props} />;
+      case 'sparkles': return <Sparkles {...props} />;
+      case 'bag': return <ShoppingBag {...props} />;
+      case 'flame': return <Flame {...props} />;
+      case 'wifi': return <Wifi {...props} />;
+      case 'book': return <BookOpen {...props} />;
+      case 'zap': return <Zap {...props} />;
+      case 'monitor': return <Monitor {...props} />;
+      case 'gift': return <Gift {...props} />;
+      case 'receipt': return <Receipt {...props} />;
+      case 'baby': return <Baby {...props} />;
+      case 'film': return <Film {...props} />;
+      case 'briefcase': return <Briefcase {...props} />;
+      case 'paw': return <PawPrint {...props} />;
+      case 'key': return <KeyRound {...props} />;
+      case 'megaphone': return <Megaphone {...props} />;
+      case 'phone': return <Phone {...props} />;
+      case 'plane': return <Plane {...props} />;
+    }
+  };
 
   const filteredPlans = useMemo(() => {
     if (planPeriodFilter === 'all') return plans;
@@ -450,6 +538,52 @@ export const RemindersPlansScreen: React.FC = () => {
                 );
               })}
             </View>
+
+            {/* Monthly Category Limits Entry Card */}
+            <GlassCard onPress={() => setLimitsModalOpen(true)} style={styles.itemCard}>
+              <View style={[styles.itemTop, { flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center' }]}>
+                <View style={[styles.catIconCircle, { backgroundColor: theme.primary }]}>
+                  <SlidersHorizontal size={18} color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[styles.itemTitle, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                    {language === 'ku'
+                      ? 'سنووری مانگانەی هاوپۆلەکان'
+                      : language === 'ar'
+                      ? 'الحد الشهري للفئات'
+                      : 'Monthly Category Limits'}
+                  </Text>
+                  <Text style={[styles.itemDesc, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
+                    {language === 'ku'
+                      ? `${activeLimitsList.length} هاوپۆل چالاک کراوە • دەست بنێ بۆ هەڵبژاردن`
+                      : language === 'ar'
+                      ? `${activeLimitsList.length} فئات مفعلة • اضغط للاختيار`
+                      : `${activeLimitsList.length} active • Tap to configure`}
+                  </Text>
+                </View>
+              </View>
+
+              {activeLimitsList.length > 0 && (
+                <View style={[styles.badgeRow, { flexDirection: rtl ? 'row-reverse' : 'row', marginTop: 10 }]}>
+                  {activeLimitsList.map((cat) => {
+                    const amt = Number(monthlyLimits[cat.id]?.amount || 0);
+                    return (
+                      <View
+                        key={cat.id}
+                        style={[
+                          styles.miniTag,
+                          { backgroundColor: `${cat.color}22`, borderColor: `${cat.color}55`, borderWidth: 1 },
+                        ]}
+                      >
+                        <Text style={{ color: cat.color, fontFamily: FONTS.bold, fontSize: 11 }}>
+                          {cat.label[language]}: {amt > 0 ? formatMoney(amt, 'IQD') : '0'}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </GlassCard>
 
             {filteredPlans.length > 0 && (
               <GlassCard strong style={styles.progressCard}>
@@ -917,6 +1051,100 @@ export const RemindersPlansScreen: React.FC = () => {
           </ScrollView>
         </LiquidBackground>
       </Modal>
+
+      {/* Monthly Category Limits Selection Modal */}
+      <Modal
+        visible={limitsModalOpen}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setLimitsModalOpen(false)}
+      >
+        <LiquidBackground>
+          <View style={[styles.modalHeader, { flexDirection: rtl ? 'row-reverse' : 'row', borderBottomColor: theme.glassBorder }]}>
+            <Pressable
+              onPress={() => {
+                saveMonthlyLimits(monthlyLimits);
+                setLimitsModalOpen(false);
+              }}
+              style={[styles.closeBtn, { backgroundColor: theme.primary, borderColor: theme.primary }]}
+            >
+              <Check size={18} color="#FFFFFF" />
+            </Pressable>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              {language === 'ku'
+                ? 'سنووری مانگانە'
+                : language === 'ar'
+                ? 'الحد الشهري'
+                : 'Monthly Limits'}
+            </Text>
+            <Pressable
+              onPress={() => setLimitsModalOpen(false)}
+              style={[styles.closeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
+            >
+              <X size={18} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <GlassCard style={{ padding: 0 }}>
+              {MONTHLY_LIMIT_CATEGORIES.map((cat, idx) => {
+                const entry = monthlyLimits[cat.id] || { enabled: false, amount: '' };
+                const isLast = idx === MONTHLY_LIMIT_CATEGORIES.length - 1;
+                return (
+                  <View
+                    key={cat.id}
+                    style={[
+                      styles.limitRowWrap,
+                      !isLast && { borderBottomWidth: 1, borderBottomColor: theme.glassBorder },
+                    ]}
+                  >
+                    <View style={[styles.limitRowTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                      <View style={[styles.catIconCircle, { backgroundColor: cat.color }]}>
+                        {renderCategoryIcon(cat.icon)}
+                      </View>
+                      <Text
+                        style={[
+                          styles.limitCatName,
+                          { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                        ]}
+                      >
+                        {cat.label[language]}
+                      </Text>
+                      <Switch
+                        value={entry.enabled}
+                        onValueChange={(val) => {
+                          Haptics.selectionAsync().catch(() => {});
+                          saveMonthlyLimits({
+                            ...monthlyLimits,
+                            [cat.id]: { ...entry, enabled: val },
+                          });
+                        }}
+                        trackColor={{ false: theme.glassBorder, true: theme.success }}
+                        thumbColor="#FFFFFF"
+                      />
+                    </View>
+
+                    {entry.enabled && (
+                      <View style={{ marginTop: 10 }}>
+                        <InlineAmountKeypad
+                          value={entry.amount}
+                          onChange={(amt) =>
+                            saveMonthlyLimits({
+                              ...monthlyLimits,
+                              [cat.id]: { enabled: true, amount: amt },
+                            })
+                          }
+                          placeholder={t('amount')}
+                        />
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </GlassCard>
+          </ScrollView>
+        </LiquidBackground>
+      </Modal>
     </ScrollView>
   );
 };
@@ -925,6 +1153,26 @@ const styles = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 120 },
   header: { alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   pageTitle: { fontFamily: FONTS.bold, fontSize: 22, lineHeight: 32 },
+  catIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  limitRowWrap: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  limitRowTop: {
+    alignItems: 'center',
+    gap: 12,
+  },
+  limitCatName: {
+    flex: 1,
+    fontFamily: FONTS.bold,
+    fontSize: 15,
+  },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
