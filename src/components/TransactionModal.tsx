@@ -48,7 +48,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   const [type, setType] = useState<TransactionType>(initialType);
   const [amountText, setAmountText] = useState('');
-  const [currency, setCurrency] = useState<Currency>('IQD');
+  const currency: Currency = 'IQD';
   const [walletId, setWalletId] = useState<WalletId>(initialWallet);
   const [toWalletId, setToWalletId] = useState<WalletId>('fastpay');
   const [category, setCategory] = useState<string>('catShopping');
@@ -235,7 +235,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               })}
             </ScrollView>
 
-            {/* Amount & Currency (Tap to open Custom Liquid Glass Numpad) */}
+            {/* Amount (IQD only) + Inline Custom Touch Numpad */}
             <GlassCard strong style={styles.sectionCard}>
               <Text style={[styles.label, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
                 {t('amount')}
@@ -244,13 +244,14 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 <Pressable
                   onPress={() => {
                     Haptics.selectionAsync().catch(() => {});
-                    setKeypadOpen(true);
+                    setKeypadOpen((v) => !v);
                   }}
                   style={[
                     styles.amountDisplayBtn,
                     {
                       backgroundColor: theme.inputBg,
                       borderColor: keypadOpen ? theme.primary : theme.glassBorder,
+                      flexDirection: rtl ? 'row-reverse' : 'row',
                     },
                   ]}
                 >
@@ -268,36 +269,101 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       ? Number(amountText).toLocaleString('en-US', { maximumFractionDigits: 2 })
                       : '0'}
                   </Text>
+                  <View style={[styles.iqdBadge, { backgroundColor: theme.primarySoft }]}>
+                    <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 13 }}>
+                      IQD
+                    </Text>
+                  </View>
                 </Pressable>
-                <View style={styles.currencyGroup}>
-                  {(['IQD', 'USD'] as Currency[]).map((cur) => {
-                    const active = currency === cur;
-                    return (
+              </View>
+
+              {keypadOpen && (
+                <View style={styles.inlineKeypadWrap}>
+                  {/* Quick Preset Chips */}
+                  <View style={[styles.presetRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                    {[1000, 5000, 10000, 25000, 50000].map((preset) => (
                       <Pressable
-                        key={cur}
-                        onPress={() => setCurrency(cur)}
+                        key={preset}
+                        onPress={() => {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                          const cur = parseFloat(amountText || '0') || 0;
+                          setAmountText(String(cur + preset));
+                        }}
                         style={[
-                          styles.currencyPill,
-                          {
-                            backgroundColor: active ? theme.primary : theme.inputBg,
-                            borderColor: theme.glassBorder,
-                          },
+                          styles.presetChip,
+                          { backgroundColor: theme.primarySoft, borderColor: theme.glassBorder },
                         ]}
                       >
-                        <Text
-                          style={{
-                            color: active ? '#FFFFFF' : theme.text,
-                            fontFamily: FONTS.bold,
-                            fontSize: 13,
-                          }}
-                        >
-                          {cur}
+                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 12 }}>
+                          +{preset.toLocaleString('en-US')}
                         </Text>
                       </Pressable>
-                    );
-                  })}
+                    ))}
+                  </View>
+
+                  {/* 3x4 Touch Numpad */}
+                  <View style={styles.numpadGrid}>
+                    {[
+                      ['1', '2', '3'],
+                      ['4', '5', '6'],
+                      ['7', '8', '9'],
+                      ['000', '0', 'BACK'],
+                    ].map((row, rIdx) => (
+                      <View key={rIdx} style={styles.numpadRow}>
+                        {row.map((key) => (
+                          <Pressable
+                            key={key}
+                            onPress={() => {
+                              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                              if (key === 'BACK') {
+                                setAmountText((prev) => prev.slice(0, -1));
+                              } else if (key === '000') {
+                                setAmountText((prev) => (prev && prev !== '0' ? `${prev}000` : ''));
+                              } else {
+                                setAmountText((prev) => (prev === '0' ? key : `${prev}${key}`));
+                              }
+                            }}
+                            onLongPress={() => {
+                              if (key === 'BACK') setAmountText('');
+                            }}
+                            style={({ pressed }) => [
+                              styles.numKey,
+                              {
+                                backgroundColor: pressed ? theme.primarySoft : theme.inputBg,
+                                borderColor: theme.glassBorder,
+                              },
+                            ]}
+                          >
+                            {key === 'BACK' ? (
+                              <Delete size={20} color={theme.danger} />
+                            ) : (
+                              <Text style={[styles.numKeyText, { color: theme.text }]}>{key}</Text>
+                            )}
+                          </Pressable>
+                        ))}
+                      </View>
+                    ))}
+                  </View>
+
+                  <View style={styles.keypadActions}>
+                    <Pressable
+                      onPress={() => setAmountText('')}
+                      style={[styles.clearKeyBtn, { backgroundColor: theme.dangerSoft }]}
+                    >
+                      <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 14 }}>C</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setKeypadOpen(false)}
+                      style={[styles.doneKeyBtn, { backgroundColor: theme.primary }]}
+                    >
+                      <Check size={18} color="#FFFFFF" />
+                      <Text style={{ color: '#FFFFFF', fontFamily: FONTS.bold, fontSize: 15 }}>
+                        {t('saveRecord')}
+                      </Text>
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
+              )}
             </GlassCard>
 
             {/* Wallet Selector (FIB, FastPay, Qi, AsiaPay, Cash) - Single Row Logos Only */}
@@ -642,133 +708,6 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </GlassCard>
           </View>
         </Modal>
-
-        {/* Custom Liquid Glass Touch Numpad Modal */}
-        <Modal
-          visible={keypadOpen}
-          animationType="slide"
-          transparent
-          onRequestClose={() => setKeypadOpen(false)}
-        >
-          <View style={styles.keypadOverlay}>
-            <GlassCard strong style={styles.keypadSheet}>
-              <View style={[styles.pickerHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                <Text style={[styles.pickerTitle, { color: theme.text }]}>{t('amount')}</Text>
-                <Pressable
-                  onPress={() => setKeypadOpen(false)}
-                  style={[styles.closeBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
-                >
-                  <X size={18} color={theme.text} />
-                </Pressable>
-              </View>
-
-              {/* Live Display */}
-              <View
-                style={[
-                  styles.keypadDisplay,
-                  { backgroundColor: theme.inputBg, borderColor: theme.glassBorder },
-                ]}
-              >
-                <Text style={[styles.keypadBigNum, { color: theme.text }]}>
-                  {amountText
-                    ? Number(amountText).toLocaleString('en-US', { maximumFractionDigits: 2 })
-                    : '0'}
-                </Text>
-                <Text style={[styles.keypadCurBadge, { color: theme.primary }]}>{currency}</Text>
-              </View>
-
-              {/* Quick Preset Chips */}
-              <View style={[styles.presetRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                {(currency === 'IQD' ? [1000, 5000, 10000, 25000, 50000] : [5, 10, 20, 50, 100]).map(
-                  (preset) => (
-                    <Pressable
-                      key={preset}
-                      onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                        const cur = parseFloat(amountText || '0') || 0;
-                        setAmountText(String(cur + preset));
-                      }}
-                      style={[
-                        styles.presetChip,
-                        { backgroundColor: theme.primarySoft, borderColor: theme.glassBorder },
-                      ]}
-                    >
-                      <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 12 }}>
-                        +{preset.toLocaleString('en-US')}
-                      </Text>
-                    </Pressable>
-                  )
-                )}
-              </View>
-
-              {/* 3x4 Touch Numpad */}
-              <View style={styles.numpadGrid}>
-                {[
-                  ['1', '2', '3'],
-                  ['4', '5', '6'],
-                  ['7', '8', '9'],
-                  [currency === 'IQD' ? '000' : '.', '0', 'BACK'],
-                ].map((row, rIdx) => (
-                  <View key={rIdx} style={styles.numpadRow}>
-                    {row.map((key) => (
-                      <Pressable
-                        key={key}
-                        onPress={() => {
-                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                          if (key === 'BACK') {
-                            setAmountText((prev) => prev.slice(0, -1));
-                          } else if (key === '.') {
-                            setAmountText((prev) =>
-                              prev.includes('.') ? prev : prev ? `${prev}.` : '0.'
-                            );
-                          } else if (key === '000') {
-                            setAmountText((prev) => (prev && prev !== '0' ? `${prev}000` : ''));
-                          } else {
-                            setAmountText((prev) => (prev === '0' ? key : `${prev}${key}`));
-                          }
-                        }}
-                        onLongPress={() => {
-                          if (key === 'BACK') setAmountText('');
-                        }}
-                        style={({ pressed }) => [
-                          styles.numKey,
-                          {
-                            backgroundColor: pressed ? theme.primarySoft : theme.inputBg,
-                            borderColor: theme.glassBorder,
-                          },
-                        ]}
-                      >
-                        {key === 'BACK' ? (
-                          <Delete size={22} color={theme.danger} />
-                        ) : (
-                          <Text style={[styles.numKeyText, { color: theme.text }]}>{key}</Text>
-                        )}
-                      </Pressable>
-                    ))}
-                  </View>
-                ))}
-              </View>
-
-              <View style={styles.keypadActions}>
-                <Pressable
-                  onPress={() => setAmountText('')}
-                  style={[styles.clearKeyBtn, { backgroundColor: theme.dangerSoft }]}
-                >
-                  <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 14 }}>C</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setKeypadOpen(false)}
-                  style={[styles.doneKeyBtn, { backgroundColor: theme.primary }]}
-                >
-                  <Check size={18} color="#FFFFFF" />
-                  <Text style={{ color: '#FFFFFF', fontFamily: FONTS.bold, fontSize: 15 }}>
-                    {t('saveRecord')}
-                  </Text>
-                </Pressable>
-              </View>
-            </GlassCard>
-          </View>
-        </Modal>
       </LiquidBackground>
     </Modal>
   );
@@ -826,12 +765,22 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   amountInput: {
     fontFamily: FONTS.bold,
     fontSize: 28,
     lineHeight: 36,
+  },
+  iqdBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  inlineKeypadWrap: {
+    marginTop: 12,
   },
   keypadOverlay: {
     flex: 1,
