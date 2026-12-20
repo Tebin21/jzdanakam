@@ -8,11 +8,13 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
-import { Moon, Sun } from 'lucide-react-native';
+import { Check, Moon, Sun } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { LiquidBackground } from '../components/LiquidGlass';
+import { ONBOARDING_SURVEY } from '../data/onboardingSurvey';
 import {
   SVG_CREDIT_CARD,
   SVG_EWALLET_AMICO,
@@ -95,6 +97,8 @@ export const OnboardingScreen: React.FC = () => {
   const { width, height } = useWindowDimensions();
   const listRef = useRef<FlatList<SlideData>>(null);
   const [index, setIndex] = useState(0);
+  const [step, setStep] = useState<'slides' | 'survey'>('slides');
+  const [answers, setAnswers] = useState<Record<string, number>>({});
 
   const svgList = [SVG_WALLET_BRO, SVG_EWALLET_AMICO, SVG_CREDIT_CARD, SVG_EWALLET_BRO];
   const copy = SLIDE_COPY[language];
@@ -113,12 +117,22 @@ export const OnboardingScreen: React.FC = () => {
   const descSize = isCompact ? 13.5 : width >= 600 ? 16 : 14.5;
   const ctaBg = isDark ? theme.primary : '#242B30';
 
+  const questions = ONBOARDING_SURVEY[language];
+  const answeredCount = Object.keys(answers).length;
+  const allAnswered = answeredCount >= questions.length;
+
   const handleNext = () => {
     if (index < slides.length - 1) {
       listRef.current?.scrollToIndex({ index: index + 1, animated: true });
     } else {
-      completeOnboarding();
+      setStep('survey');
     }
+  };
+
+  const handleFinishSurvey = async () => {
+    if (!allAnswered) return;
+    await AsyncStorage.setItem('@jzdanakam_survey_answers', JSON.stringify(answers)).catch(() => {});
+    completeOnboarding();
   };
 
   return (
@@ -169,87 +183,220 @@ export const OnboardingScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* 4 KurdCut-style SVG Slides */}
-        <FlatList
-          ref={listRef}
-          data={slides}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(item) => item.key}
-          onMomentumScrollEnd={(e) => {
-            const nextIdx = Math.round(e.nativeEvent.contentOffset.x / width);
-            setIndex(nextIdx);
-          }}
-          renderItem={({ item }) => (
-            <ScrollView
-              style={{ width }}
-              contentContainerStyle={styles.slide}
-              showsVerticalScrollIndicator={false}
-            >
-              <View style={styles.innerCol}>
-                {/* KurdCut-style Framed Illustration */}
+        {/* Body: either 4 SVG Slides OR 10-Question Survey */}
+        {step === 'slides' ? (
+          <>
+            <FlatList
+              ref={listRef}
+              data={slides}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(item) => item.key}
+              onMomentumScrollEnd={(e) => {
+                const nextIdx = Math.round(e.nativeEvent.contentOffset.x / width);
+                setIndex(nextIdx);
+              }}
+              renderItem={({ item }) => (
+                <ScrollView
+                  style={{ width }}
+                  contentContainerStyle={styles.slide}
+                  showsVerticalScrollIndicator={false}
+                >
+                  <View style={styles.innerCol}>
+                    {/* KurdCut-style Framed Illustration */}
+                    <View
+                      style={[
+                        styles.heroBox,
+                        {
+                          height: heroHeight,
+                          backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#F5F7FA',
+                          borderColor: theme.glassBorder,
+                        },
+                      ]}
+                    >
+                      <SvgXml xml={recolorSvg(item.svg, theme.primary)} width="88%" height="88%" />
+                    </View>
+
+                    <View style={[styles.textBlock, { minHeight: isCompact ? 125 : 155 }]}>
+                      <Text
+                        style={[
+                          styles.title,
+                          { color: theme.text, fontSize: titleSize, lineHeight: titleSize + 10 },
+                        ]}
+                      >
+                        {item.title}
+                      </Text>
+
+                      <Text
+                        style={[
+                          styles.desc,
+                          { color: theme.textSecondary, fontSize: descSize, lineHeight: descSize + 9 },
+                        ]}
+                      >
+                        {item.desc}
+                      </Text>
+                    </View>
+                  </View>
+                </ScrollView>
+              )}
+            />
+
+            {/* Pagination & KurdCut-style CTA */}
+            <View style={styles.footer}>
+              <View style={styles.dots}>
+                {slides.map((s, i) => (
+                  <View
+                    key={s.key}
+                    style={[
+                      styles.dot,
+                      {
+                        width: i === index ? 28 : 8,
+                        backgroundColor: i === index ? theme.primary : theme.textMuted,
+                        opacity: i === index ? 1 : 0.35,
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+
+              <Pressable onPress={handleNext} style={[styles.nextBtn, { backgroundColor: ctaBg }]}>
+                <Text style={styles.nextBtnText}>
+                  {index === slides.length - 1 ? t('getStarted') : t('next')}
+                </Text>
+              </Pressable>
+            </View>
+          </>
+        ) : (
+          <View style={{ flex: 1 }}>
+            <View style={styles.surveyHeader}>
+              <Text style={[styles.surveyTitle, { color: theme.text, textAlign: 'center' }]}>
+                {language === 'ku'
+                  ? 'بۆ باشترکردنی ئەزموونەکەت، وەڵامی ئەم ١٠ پرسیارە بدەرەوە'
+                  : language === 'ar'
+                  ? 'لتحسين تجربتك، أجب عن هذه الأسئلة العشرة'
+                  : 'Answer these 10 quick questions to personalize your experience'}
+              </Text>
+              <Text style={[styles.surveySub, { color: theme.primary }]}>
+                {language === 'ku'
+                  ? `وەڵامدراوە: ${answeredCount} / ${questions.length}`
+                  : language === 'ar'
+                  ? `تمت الإجابة: ${answeredCount} / ${questions.length}`
+                  : `Answered: ${answeredCount} / ${questions.length}`}
+              </Text>
+              <View style={[styles.progressTrack, { backgroundColor: theme.glassBg }]}>
                 <View
                   style={[
-                    styles.heroBox,
+                    styles.progressFill,
                     {
-                      height: heroHeight,
-                      backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#F5F7FA',
-                      borderColor: theme.glassBorder,
+                      width: `${Math.round((answeredCount / questions.length) * 100)}%`,
+                      backgroundColor: theme.primary,
                     },
                   ]}
-                >
-                  <SvgXml xml={recolorSvg(item.svg, theme.primary)} width="88%" height="88%" />
-                </View>
-
-                <View style={[styles.textBlock, { minHeight: isCompact ? 125 : 155 }]}>
-                  <Text
-                    style={[
-                      styles.title,
-                      { color: theme.text, fontSize: titleSize, lineHeight: titleSize + 10 },
-                    ]}
-                  >
-                    {item.title}
-                  </Text>
-
-                  <Text
-                    style={[
-                      styles.desc,
-                      { color: theme.textSecondary, fontSize: descSize, lineHeight: descSize + 9 },
-                    ]}
-                  >
-                    {item.desc}
-                  </Text>
-                </View>
+                />
               </View>
-            </ScrollView>
-          )}
-        />
+            </View>
 
-        {/* Pagination & KurdCut-style CTA */}
-        <View style={styles.footer}>
-          <View style={styles.dots}>
-            {slides.map((s, i) => (
-              <View
-                key={s.key}
+            <ScrollView
+              contentContainerStyle={styles.surveyList}
+              showsVerticalScrollIndicator={false}
+            >
+              {questions.map((q) => {
+                const selectedIdx = answers[q.id];
+                return (
+                  <View
+                    key={q.id}
+                    style={[
+                      styles.qCard,
+                      {
+                        backgroundColor: theme.glassBg,
+                        borderColor: selectedIdx !== undefined ? theme.primary + '66' : theme.glassBorder,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.qText,
+                        { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                      ]}
+                    >
+                      {q.question}
+                    </Text>
+
+                    <View style={styles.optionsGrid}>
+                      {q.options.map((opt, oIdx) => {
+                        const isSel = selectedIdx === oIdx;
+                        return (
+                          <Pressable
+                            key={oIdx}
+                            onPress={() => setAnswers((prev) => ({ ...prev, [q.id]: oIdx }))}
+                            style={[
+                              styles.optBtn,
+                              {
+                                flexDirection: rtl ? 'row-reverse' : 'row',
+                                backgroundColor: isSel ? theme.primarySoft : theme.inputBg,
+                                borderColor: isSel ? theme.primary : theme.glassBorder,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.optText,
+                                {
+                                  color: isSel ? theme.primary : theme.textSecondary,
+                                  textAlign: rtl ? 'right' : 'left',
+                                  flex: 1,
+                                },
+                              ]}
+                            >
+                              {opt}
+                            </Text>
+                            {isSel && <Check size={16} color={theme.primary} />}
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.footer}>
+              <Pressable
+                onPress={handleFinishSurvey}
+                disabled={!allAnswered}
                 style={[
-                  styles.dot,
+                  styles.nextBtn,
                   {
-                    width: i === index ? 28 : 8,
-                    backgroundColor: i === index ? theme.primary : theme.textMuted,
-                    opacity: i === index ? 1 : 0.35,
+                    backgroundColor: allAnswered ? ctaBg : theme.glassBg,
+                    opacity: allAnswered ? 1 : 0.65,
+                    borderWidth: allAnswered ? 0 : 1,
+                    borderColor: theme.glassBorder,
                   },
                 ]}
-              />
-            ))}
+              >
+                <Text
+                  style={[
+                    styles.nextBtnText,
+                    { color: allAnswered ? '#FFFFFF' : theme.textMuted },
+                  ]}
+                >
+                  {allAnswered
+                    ? language === 'ku'
+                      ? 'تەواوکردن و چوونە ژوورەوە'
+                      : language === 'ar'
+                      ? 'إنهاء والانتقال لتسجيل الدخول'
+                      : 'Finish & Go to Login'
+                    : language === 'ku'
+                    ? `${questions.length - answeredCount} پرسیاری تر ماوە`
+                    : language === 'ar'
+                    ? `متبقي ${questions.length - answeredCount} أسئلة`
+                    : `${questions.length - answeredCount} questions left`}
+                </Text>
+              </Pressable>
+            </View>
           </View>
-
-          <Pressable onPress={handleNext} style={[styles.nextBtn, { backgroundColor: ctaBg }]}>
-            <Text style={styles.nextBtnText}>
-              {index === slides.length - 1 ? t('getStarted') : t('next')}
-            </Text>
-          </Pressable>
-        </View>
+        )}
       </SafeAreaView>
     </LiquidBackground>
   );
@@ -389,5 +536,69 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: FONTS.bold,
     fontSize: 16,
+  },
+  surveyHeader: {
+    paddingHorizontal: 20,
+    paddingTop: 6,
+    paddingBottom: 10,
+    gap: 8,
+    maxWidth: 560,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  surveyTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 17,
+    lineHeight: 25,
+  },
+  surveySub: {
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  progressTrack: {
+    height: 7,
+    borderRadius: 99,
+    overflow: 'hidden',
+    width: '100%',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 99,
+  },
+  surveyList: {
+    paddingHorizontal: 18,
+    paddingBottom: 18,
+    gap: 12,
+    maxWidth: 560,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  qCard: {
+    borderRadius: 20,
+    borderWidth: 1.2,
+    padding: 14,
+    gap: 10,
+  },
+  qText: {
+    fontFamily: FONTS.bold,
+    fontSize: 14.5,
+    lineHeight: 22,
+  },
+  optionsGrid: {
+    gap: 8,
+  },
+  optBtn: {
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  optText: {
+    fontFamily: FONTS.regular,
+    fontSize: 13.5,
+    lineHeight: 20,
   },
 });
