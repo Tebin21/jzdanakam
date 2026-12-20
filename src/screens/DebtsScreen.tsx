@@ -28,7 +28,7 @@ interface Props {
 type DebtSort = 'newest' | 'highest' | 'lowest' | 'name';
 
 export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
-  const { theme, rtl, t, language, user, transactions, formatMoney } = useApp();
+  const { theme, rtl, t, language, user, transactions, systemCurrency, formatMoney } = useApp();
   const [tab, setTab] = useState<'debt_given' | 'debt_taken'>('debt_given');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [sortBy, setSortBy] = useState<DebtSort>('newest');
@@ -107,12 +107,12 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
     });
   }, [transactions, tab, archivedIds, showArchived, sortBy, searchQuery]);
 
-  const openTotalIQD = useMemo(
+  const openTotal = useMemo(
     () =>
       debts
-        .filter((d) => d.currency === 'IQD' && !d.isSettled)
+        .filter((d) => d.currency === systemCurrency && !d.isSettled)
         .reduce((acc, d) => acc + Math.max(0, d.amount - d.settledAmount), 0),
-    [debts]
+    [debts, systemCurrency]
   );
 
   const handleExport = async (kind: 'excel' | 'pdf') => {
@@ -325,7 +325,7 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
               },
             ]}
           >
-            {formatMoney(openTotalIQD, 'IQD')}
+            {formatMoney(openTotal, systemCurrency)}
           </Text>
         </GlassCard>
 

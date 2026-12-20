@@ -46,6 +46,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     getCategoryLabel,
     enabledWallets,
     wallets,
+    systemCurrency,
     formatMoney,
   } = useApp();
 
@@ -54,12 +55,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     !hasMultipleWallets && initialType === 'transfer' ? 'expense' : initialType
   );
   const [amountText, setAmountText] = useState('');
-  const currency: Currency = 'IQD';
+  const currency: Currency = systemCurrency;
   const [walletId, setWalletId] = useState<WalletId>(
     enabledWallets.includes(initialWallet) ? initialWallet : enabledWallets[0] ?? 'cash'
   );
   const cashWallet = wallets.find((w) => w.walletId === (enabledWallets[0] ?? 'cash'));
-  const availableCashIQD = cashWallet?.balanceIQD ?? 0;
+  const availableCashIQD =
+    systemCurrency === 'USD' ? (cashWallet?.balanceUSD ?? 0) : (cashWallet?.balanceIQD ?? 0);
   const [toWalletId, setToWalletId] = useState<WalletId>('fastpay');
   const [category, setCategory] = useState<string>('catShopping');
   const [catPickerOpen, setCatPickerOpen] = useState(false);
@@ -306,7 +308,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   </Text>
                   <View style={[styles.iqdBadge, { backgroundColor: theme.primarySoft }]}>
                     <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 13 }}>
-                      IQD
+                      {systemCurrency}
                     </Text>
                   </View>
                 </Pressable>
@@ -495,7 +497,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     </Text>
                   </View>
                   <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>
-                    {formatMoney(availableCashIQD, 'IQD')}
+                    {formatMoney(availableCashIQD, systemCurrency)}
                   </Text>
                 </View>
               </GlassCard>

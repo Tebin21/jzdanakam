@@ -48,6 +48,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
     transactions,
     hideAmounts,
     toggleHideAmounts,
+    systemCurrency,
     formatMoney,
   } = useApp();
   const { width } = useWindowDimensions();
@@ -115,31 +116,29 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
   }, [transactions, selectedDateKey]);
 
   const stats = useMemo(() => {
-    let totalIQD = 0;
-    let totalUSD = 0;
+    let total = 0;
     for (const w of wallets) {
-      totalIQD += w.balanceIQD;
-      totalUSD += w.balanceUSD;
+      total += systemCurrency === 'USD' ? w.balanceUSD : w.balanceIQD;
     }
 
-    let incomeIQD = 0;
-    let expenseIQD = 0;
-    let owedToMeIQD = 0;
-    let iOweIQD = 0;
+    let income = 0;
+    let expense = 0;
+    let owedToMe = 0;
+    let iOwe = 0;
 
     for (const tx of filteredTransactions) {
-      if (tx.currency !== 'IQD') continue;
-      if (tx.type === 'income') incomeIQD += tx.amount;
-      else if (tx.type === 'expense') expenseIQD += tx.amount;
+      if (tx.currency !== systemCurrency) continue;
+      if (tx.type === 'income') income += tx.amount;
+      else if (tx.type === 'expense') expense += tx.amount;
       else if (tx.type === 'debt_given' && !tx.isSettled) {
-        owedToMeIQD += Math.max(0, tx.amount - tx.settledAmount);
+        owedToMe += Math.max(0, tx.amount - tx.settledAmount);
       } else if (tx.type === 'debt_taken' && !tx.isSettled) {
-        iOweIQD += Math.max(0, tx.amount - tx.settledAmount);
+        iOwe += Math.max(0, tx.amount - tx.settledAmount);
       }
     }
 
-    return { totalIQD, totalUSD, incomeIQD, expenseIQD, owedToMeIQD, iOweIQD };
-  }, [wallets, filteredTransactions]);
+    return { total, income, expense, owedToMe, iOwe };
+  }, [wallets, filteredTransactions, systemCurrency]);
 
   const rawH = nowTime.getHours();
   const ampm = rawH >= 12 ? 'PM' : 'AM';
@@ -339,13 +338,8 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
             </View>
           </View>
           <Text style={[styles.heroIQD, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-            {formatMoney(stats.totalIQD, 'IQD')}
+            {formatMoney(stats.total, systemCurrency)}
           </Text>
-          {stats.totalUSD !== 0 && (
-            <Text style={[styles.heroUSD, { color: theme.primary, textAlign: rtl ? 'right' : 'left' }]}>
-              + {formatMoney(stats.totalUSD, 'USD')}
-            </Text>
-          )}
 
           {/* Income / Expense / Debts 2x2 Grid */}
           <View style={styles.miniGrid}>
@@ -356,7 +350,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                   <Text style={[styles.miniLabel, { color: theme.success }]}>{t('income')}</Text>
                 </View>
                 <Text style={[styles.miniVal, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-                  {formatMoney(stats.incomeIQD, 'IQD')}
+                  {formatMoney(stats.income, systemCurrency)}
                 </Text>
               </View>
 
@@ -366,7 +360,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                   <Text style={[styles.miniLabel, { color: theme.danger }]}>{t('expense')}</Text>
                 </View>
                 <Text style={[styles.miniVal, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-                  {formatMoney(stats.expenseIQD, 'IQD')}
+                  {formatMoney(stats.expense, systemCurrency)}
                 </Text>
               </View>
             </View>
@@ -378,7 +372,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                   <Text style={[styles.miniLabel, { color: theme.warning }]}>{t('owedToMe')}</Text>
                 </View>
                 <Text style={[styles.miniVal, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-                  {formatMoney(stats.owedToMeIQD, 'IQD')}
+                  {formatMoney(stats.owedToMe, systemCurrency)}
                 </Text>
               </View>
 
@@ -388,7 +382,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                   <Text style={[styles.miniLabel, { color: theme.info }]}>{t('iOwe')}</Text>
                 </View>
                 <Text style={[styles.miniVal, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-                  {formatMoney(stats.iOweIQD, 'IQD')}
+                  {formatMoney(stats.iOwe, systemCurrency)}
                 </Text>
               </View>
             </View>
@@ -466,19 +460,11 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                             { color: theme.text, textAlign: rtl ? 'right' : 'left' },
                           ]}
                         >
-                          {formatMoney(w.balanceIQD, 'IQD')}
+                          {formatMoney(
+                            systemCurrency === 'USD' ? w.balanceUSD : w.balanceIQD,
+                            systemCurrency
+                          )}
                         </Text>
-                        {w.balanceUSD !== 0 && (
-                          <Text
-                            numberOfLines={1}
-                            style={[
-                              styles.paymentUSD,
-                              { color: meta.accent, textAlign: rtl ? 'right' : 'left' },
-                            ]}
-                          >
-                            {formatMoney(w.balanceUSD, 'USD')}
-                          </Text>
-                        )}
                       </View>
                     </View>
                   </Pressable>

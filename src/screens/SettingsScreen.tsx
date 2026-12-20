@@ -90,11 +90,13 @@ export const SettingsScreen: React.FC = () => {
     enabledWallets,
     toggleWalletEnabled,
     setOnlyCashWallets,
+    systemCurrency,
+    setSystemCurrency,
   } = useApp();
 
   const [busy, setBusy] = useState(false);
   const [openSection, setOpenSection] = useState<
-    'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'tutorials' | 'help' | 'feedback' | 'terms' | 'faq' | 'about' | 'aboutApp' | null
+    'appearance' | 'colors' | 'language' | 'currency' | 'payments' | 'drive' | 'local' | 'tutorials' | 'help' | 'feedback' | 'terms' | 'faq' | 'about' | 'aboutApp' | null
   >(null);
   const [tutorials, setTutorials] = useState<TutorialVideo[]>([]);
   const [loadingTutorials, setLoadingTutorials] = useState(false);
@@ -109,7 +111,7 @@ export const SettingsScreen: React.FC = () => {
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   const toggleSection = (
-    key: 'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'tutorials' | 'help' | 'feedback' | 'terms' | 'faq' | 'about' | 'aboutApp'
+    key: 'appearance' | 'colors' | 'language' | 'currency' | 'payments' | 'drive' | 'local' | 'tutorials' | 'help' | 'feedback' | 'terms' | 'faq' | 'about' | 'aboutApp'
   ) => {
     setOpenSection((prev) => {
       const next = prev === key ? null : key;
@@ -564,6 +566,77 @@ export const SettingsScreen: React.FC = () => {
                   </Pressable>
                 );
               })}
+            </View>
+          )}
+        </GlassCard>
+
+        {/* System Currency (IQD vs USD, fixed across whole app) */}
+        <GlassCard style={styles.card}>
+          <Pressable
+            onPress={() => toggleSection('currency')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.successSoft }]}>
+              <Banknote size={18} color={theme.success} />
+            </View>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {language === 'ar' ? 'عملة النظام' : language === 'en' ? 'System Currency' : 'دراوی سیستەم'}
+            </Text>
+            {openSection === 'currency' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
+
+          {openSection === 'currency' && (
+            <View style={{ marginTop: 14, gap: 8 }}>
+              <View style={[styles.rowGap, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                {(
+                  [
+                    {
+                      code: 'IQD' as const,
+                      label: language === 'ar' ? 'دينار (IQD)' : language === 'en' ? 'Dinar (IQD)' : 'دینار (IQD)',
+                    },
+                    {
+                      code: 'USD' as const,
+                      label: language === 'ar' ? 'دولار ($ USD)' : language === 'en' ? 'Dollar ($ USD)' : 'دۆلار ($ USD)',
+                    },
+                  ]
+                ).map((item) => {
+                  const active = systemCurrency === item.code;
+                  return (
+                    <Pressable
+                      key={item.code}
+                      onPress={() => setSystemCurrency(item.code)}
+                      style={[
+                        styles.optionBtn,
+                        {
+                          backgroundColor: active ? theme.primary : theme.inputBg,
+                          borderColor: theme.glassBorder,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: active ? '#FFFFFF' : theme.text,
+                          fontFamily: FONTS.bold,
+                          fontSize: 13.5,
+                        }}
+                      >
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 12, textAlign: rtl ? 'right' : 'left' }}>
+                {language === 'ar'
+                  ? 'سيتم تثبيت العملة المختارة في جميع شاشات التطبيق دون خلط.'
+                  : language === 'en'
+                  ? 'Selected currency is fixed across the entire app with no mixing.'
+                  : 'دراوی هەڵبژێردراو لە هەموو بەشەکانی ئەپەکەدا جێگیر دەبێت بێ تێکەڵبوون.'}
+              </Text>
             </View>
           )}
         </GlassCard>

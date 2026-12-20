@@ -63,6 +63,7 @@ const KEYS = {
   hideAmounts: '@jzdanakam_hide_amounts',
   accentColor: '@jzdanakam_accent_color',
   enabledWallets: '@jzdanakam_enabled_wallets',
+  systemCurrency: '@jzdanakam_system_currency',
 };
 
 const ALL_WALLETS: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
@@ -134,7 +135,9 @@ interface AppContextValue {
   limitBlock: Extract<LimitCheckResult, { allowed: false }> | null;
   clearLimitBlock: () => void;
   checkCanAddRecord: () => Promise<boolean>;
-  formatMoney: (amount: number, currency: Currency) => string;
+  systemCurrency: Currency;
+  setSystemCurrency: (c: Currency) => void;
+  formatMoney: (amount: number, currency?: Currency) => string;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -157,6 +160,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [hideAmounts, setHideAmounts] = useState(false);
   const [accentColor, setAccentColorState] = useState<string | null>(null);
   const [enabledWallets, setEnabledWallets] = useState<WalletId[]>(ALL_WALLETS);
+  const [systemCurrency, setSystemCurrencyState] = useState<Currency>('IQD');
   const [limitBlock, setLimitBlock] = useState<Extract<LimitCheckResult, { allowed: false }> | null>(null);
 
   const loadUserData = useCallback(async (userId: string) => {
@@ -182,7 +186,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     (async () => {
       try {
-        const [savedTheme, savedLang, savedOnboard, savedUserId, dToken, dEmail, clientId, hidden, savedAccent, savedWallets] =
+        const [savedTheme, savedLang, savedOnboard, savedUserId, dToken, dEmail, clientId, hidden, savedAccent, savedWallets, savedCurrency] =
           await Promise.all([
             AsyncStorage.getItem(KEYS.theme),
             AsyncStorage.getItem(KEYS.lang),
@@ -194,6 +198,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             AsyncStorage.getItem(KEYS.hideAmounts),
             AsyncStorage.getItem(KEYS.accentColor),
             AsyncStorage.getItem(KEYS.enabledWallets),
+            AsyncStorage.getItem(KEYS.systemCurrency),
           ]);
 
         if (savedTheme === 'light' || savedTheme === 'dark') setThemeModeState(savedTheme);
@@ -206,6 +211,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (clientId) setGoogleClientIdState(clientId);
         if (hidden === 'true') setHideAmounts(true);
         if (savedAccent) setAccentColorState(savedAccent);
+        if (savedCurrency === 'USD' || savedCurrency === 'IQD') setSystemCurrencyState(savedCurrency);
         if (savedWallets) {
           try {
             const parsed = JSON.parse(savedWallets) as WalletId[];
@@ -541,8 +547,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, []);
 
+  const setSystemCurrency = useCallback((c: Currency) => {
+    setSystemCurrencyState(c);
+    AsyncStorage.setItem(KEYS.systemCurrency, c).catch(() => {});
+  }, []);
+
   const formatMoney = useCallback(
-    (amount: number, currency: Currency): string => {
+    (amount: number, currency: Currency = systemCurrency): string => {
       if (hideAmounts) return '******';
       const abs = Math.abs(amount);
       const formatted =
@@ -552,7 +563,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const sign = amount < 0 ? '-' : '';
       return currency === 'IQD' ? `${sign}${formatted} IQD` : `${sign}$${formatted}`;
     },
-    [hideAmounts]
+    [hideAmounts, systemCurrency]
   );
 
   const baseTheme = themeMode === 'dark' ? DARK_THEME : LIGHT_THEME;
@@ -621,6 +632,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         limitBlock,
         clearLimitBlock,
         checkCanAddRecord,
+        systemCurrency,
+        setSystemCurrency,
         formatMoney,
       }}
     >

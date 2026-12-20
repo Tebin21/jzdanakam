@@ -27,7 +27,7 @@ interface Props {
 }
 
 export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'charts' }) => {
-  const { theme, rtl, language, t, transactions, activeWallets, formatMoney, getCategoryLabel } = useApp();
+  const { theme, rtl, language, t, transactions, activeWallets, systemCurrency, formatMoney, getCategoryLabel } = useApp();
   const [subTab, setSubTab] = useState<'charts' | 'history'>(initialSubTab);
   const [range, setRange] = useState<RangeFilter>('today');
   const [customFrom, setCustomFrom] = useState(() => new Date().toISOString().slice(0, 10));
@@ -61,7 +61,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
     let iOwe = 0;
 
     for (const tx of filteredTx) {
-      if (tx.currency !== 'IQD') continue;
+      if (tx.currency !== systemCurrency) continue;
       if (tx.type === 'income') income += tx.amount;
       else if (tx.type === 'expense') expense += tx.amount;
       else if (tx.type === 'debt_given' && !tx.isSettled) {
@@ -73,7 +73,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
 
     const total = income + expense + owedToMe + iOwe;
     return { income, expense, owedToMe, iOwe, net: income - expense, total };
-  }, [filteredTx]);
+  }, [filteredTx, systemCurrency]);
 
   // Donut Chart Segments
   const donutSize = 158;
@@ -112,7 +112,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
       let inc = 0;
       let exp = 0;
       for (const tx of transactions) {
-        if (tx.currency !== 'IQD') continue;
+        if (tx.currency !== systemCurrency) continue;
         if (tx.createdAt.slice(0, 10) === dayKey) {
           if (tx.type === 'income') inc += tx.amount;
           else if (tx.type === 'expense') exp += tx.amount;
@@ -126,7 +126,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
     }
     const maxVal = Math.max(1, ...days.flatMap((d) => [d.income, d.expense]));
     return { days, maxVal };
-  }, [transactions]);
+  }, [transactions, systemCurrency]);
 
   const buildLinePath = (values: number[], maxVal: number, w: number, h: number) => {
     if (values.length === 0) return '';
@@ -155,7 +155,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
   const topCategories = useMemo(() => {
     const map = new Map<string, number>();
     for (const tx of filteredTx) {
-      if (tx.currency !== 'IQD' || tx.type === 'transfer') continue;
+      if (tx.currency !== systemCurrency || tx.type === 'transfer') continue;
       map.set(tx.category, (map.get(tx.category) ?? 0) + tx.amount);
     }
     const arr = Array.from(map.entries())
@@ -164,11 +164,15 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
       .slice(0, 5);
     const maxAmt = Math.max(1, ...arr.map((a) => a.amount));
     return { arr, maxAmt };
-  }, [filteredTx]);
+  }, [filteredTx, systemCurrency]);
 
-  const totalWalletIQD = useMemo(
-    () => activeWallets.reduce((acc, w) => acc + Math.max(0, w.balanceIQD), 0),
-    [activeWallets]
+  const totalWalletBalance = useMemo(
+    () =>
+      activeWallets.reduce(
+        (acc, w) => acc + Math.max(0, systemCurrency === 'USD' ? w.balanceUSD : w.balanceIQD),
+        0
+      ),
+    [activeWallets, systemCurrency]
   );
 
   const lineH = 140;
@@ -399,7 +403,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
                     { color: summary.net >= 0 ? theme.success : theme.danger },
                   ]}
                 >
-                  {formatMoney(summary.net, 'IQD')}
+                  {formatMoney(summary.net, systemCurrency)}
                 </Text>
               </View>
             </View>
@@ -422,7 +426,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
                       {item.label}
                     </Text>
                     <Text style={[styles.legendVal, { color: theme.text }]}>
-                      {formatMoney(item.val, 'IQD')}
+                      {formatMoney(item.val, systemCurrency)}
                     </Text>
                   </View>
                 </View>
@@ -499,7 +503,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
                         {getCategoryLabel(cat.name)}
                       </Text>
                       <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 13 }}>
-                        {formatMoney(cat.amount, 'IQD')}
+                        {formatMoney(cat.amount, systemCurrency)}
                       </Text>
                     </View>
                     <View style={[styles.barTrack, { backgroundColor: theme.inputBg }]}>
@@ -530,7 +534,8 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
             {activeWallets.map((w) => {
               const meta = WALLET_META[w.walletId];
               const logoSource = WALLET_LOGOS[w.walletId];
-              const pct = totalWalletIQD > 0 ? Math.round((Math.max(0, w.balanceIQD) / totalWalletIQD) * 100) : 0;
+              const wBal = Math.max(0, systemCurrency === 'USD' ? w.balanceUSD : w.balanceIQD);
+              const pct = totalWalletBalance > 0 ? Math.round((wBal / totalWalletBalance) * 100) : 0;
               return (
                 <View key={w.walletId} style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                   {logoSource ? (
@@ -543,7 +548,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
                   <View style={{ flex: 1, gap: 5 }}>
                     <View style={[styles.barHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                       <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 13 }}>
-                        {formatMoney(w.balanceIQD, 'IQD')}
+                        {formatMoney(systemCurrency === 'USD' ? w.balanceUSD : w.balanceIQD, systemCurrency)}
                       </Text>
                       <Text style={{ color: meta.accent, fontFamily: FONTS.bold, fontSize: 12 }}>
                         {pct}%

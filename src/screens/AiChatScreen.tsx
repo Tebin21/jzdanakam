@@ -125,6 +125,7 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
     setThemeMode,
     setLanguage,
     checkCanAddRecord,
+    systemCurrency,
     formatMoney,
   } = useApp();
 
@@ -363,8 +364,8 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
       .map((tx) => `${tx.personName || 'Unknown'} (${tx.type}, remaining ${Math.max(0, tx.amount - tx.settledAmount)} ${tx.currency})`)
       .join('; ');
     const today = new Date().toISOString().slice(0, 10);
-    return `Today: ${today}. User: ${user?.fullName || 'User'}. Wallets: [${walletStr}]. Categories: [${catStr}]. Open debts: [${openDebts || 'none'}].`;
-  }, [wallets, categories, transactions, user?.fullName]);
+    return `Today: ${today}. Active System Currency: ${systemCurrency}. User: ${user?.fullName || 'User'}. Wallets: [${walletStr}]. Categories: [${catStr}]. Open debts: [${openDebts || 'none'}].`;
+  }, [wallets, categories, transactions, user?.fullName, systemCurrency]);
 
   const effectiveLimit = useMemo(() => {
     if (userQuota.aiLimit === -1) return Infinity;
@@ -403,7 +404,8 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
               : 'expense';
           const amount = Math.abs(Number(cmd.amount) || 0);
           if (amount <= 0) continue;
-          const currency: Currency = cmd.currency === 'USD' ? 'USD' : 'IQD';
+          const currency: Currency =
+            cmd.currency === 'USD' || cmd.currency === 'IQD' ? cmd.currency : systemCurrency;
           const walletId: WalletId = VALID_WALLETS.includes(cmd.walletId) ? cmd.walletId : 'cash';
           const category = String(cmd.category || (txType === 'income' ? 'salary' : 'other'));
           const personName = String(cmd.personName || '').trim();
@@ -445,7 +447,8 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
           const toWallet: WalletId = VALID_WALLETS.includes(cmd.toWallet) ? cmd.toWallet : 'cash';
           const amount = Math.abs(Number(cmd.amount) || 0);
           if (amount <= 0 || fromWallet === toWallet) continue;
-          const currency: Currency = cmd.currency === 'USD' ? 'USD' : 'IQD';
+          const currency: Currency =
+            cmd.currency === 'USD' || cmd.currency === 'IQD' ? cmd.currency : systemCurrency;
           const cleanNote = String(cmd.note || '').trim();
           await createRecord({
             title: cleanNote || `گواستنەوە (${fromWallet} ← ${toWallet})`,

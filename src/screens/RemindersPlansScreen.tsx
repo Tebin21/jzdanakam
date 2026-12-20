@@ -190,6 +190,7 @@ export const RemindersPlansScreen: React.FC = () => {
     createPlan,
     togglePlan,
     removePlan,
+    systemCurrency,
     formatMoney,
   } = useApp();
 
@@ -586,7 +587,7 @@ export const RemindersPlansScreen: React.FC = () => {
                       {rem.amount > 0 && (
                         <View style={[styles.miniTag, { backgroundColor: theme.successSoft }]}>
                           <Text style={{ color: theme.success, fontFamily: FONTS.bold, fontSize: 11 }}>
-                            {formatMoney(rem.amount, 'IQD')}
+                            {formatMoney(rem.amount, systemCurrency)}
                           </Text>
                         </View>
                       )}
@@ -693,7 +694,7 @@ export const RemindersPlansScreen: React.FC = () => {
                               {g.name}
                             </Text>
                             <Text style={{ color: theme.textSecondary, fontFamily: FONTS.regular, fontSize: 12, textAlign: rtl ? 'right' : 'left' }}>
-                              {formatMoney(g.savedAmount, 'IQD')} / {formatMoney(g.targetAmount, 'IQD')} ({pct}%)
+                              {formatMoney(g.savedAmount, systemCurrency)} / {formatMoney(g.targetAmount, systemCurrency)} ({pct}%)
                             </Text>
                           </View>
                           <Pressable
@@ -726,7 +727,7 @@ export const RemindersPlansScreen: React.FC = () => {
                         </View>
                         {rem > 0 && (
                           <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 11, marginTop: 4, textAlign: rtl ? 'right' : 'left' }}>
-                            {language === 'ku' ? `ماوە: ${formatMoney(rem, 'IQD')}` : `Left: ${formatMoney(rem, 'IQD')}`}
+                            {language === 'ku' ? `ماوە: ${formatMoney(rem, systemCurrency)}` : `Left: ${formatMoney(rem, systemCurrency)}`}
                             {g.note ? ` • ${g.note}` : ''}
                           </Text>
                         )}
@@ -774,7 +775,7 @@ export const RemindersPlansScreen: React.FC = () => {
                         ]}
                       >
                         <Text style={{ color: cat.color, fontFamily: FONTS.bold, fontSize: 11 }}>
-                          {cat.label[language]}: {amt > 0 ? formatMoney(amt, 'IQD') : '0'}
+                          {cat.label[language]}: {amt > 0 ? formatMoney(amt, systemCurrency) : '0'}
                         </Text>
                       </View>
                     );
@@ -831,7 +832,7 @@ export const RemindersPlansScreen: React.FC = () => {
                         {pln.targetAmount > 0 && (
                           <View style={[styles.miniTag, { backgroundColor: theme.warningSoft }]}>
                             <Text style={{ color: theme.warning, fontFamily: FONTS.bold, fontSize: 11 }}>
-                              {formatMoney(pln.targetAmount, 'IQD')}
+                              {formatMoney(pln.targetAmount, systemCurrency)}
                             </Text>
                           </View>
                         )}
@@ -924,7 +925,7 @@ export const RemindersPlansScreen: React.FC = () => {
               <InlineAmountKeypad
                 value={remAmount}
                 onChange={setRemAmount}
-                placeholder={`${t('amount')} (IQD)`}
+                placeholder={`${t('amount')} (${systemCurrency})`}
               />
               <TextInput
                 value={remNote}
