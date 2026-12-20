@@ -13,16 +13,22 @@ export interface FirebaseConfig {
 export const DEFAULT_ADMIN_EMAIL = 'admin@bexdery.com';
 export const DEFAULT_ADMIN_PASS = 'Bexdery@2026';
 
+export const DEFAULT_FIREBASE_CONFIG: FirebaseConfig = {
+  projectId: 'managerx-bac3a',
+  apiKey: 'AIzaSyCkaZz2d2rmwJ7TB9J6bNrrAKMgLKZeps4',
+};
+
 export async function getFirebaseConfig(): Promise<FirebaseConfig> {
   const raw = await AsyncStorage.getItem(FIREBASE_CFG_KEY);
   if (raw) {
     try {
-      return JSON.parse(raw) as FirebaseConfig;
+      const parsed = JSON.parse(raw) as FirebaseConfig;
+      if (parsed.projectId && parsed.apiKey) return parsed;
     } catch {
       // ignore
     }
   }
-  return { projectId: '', apiKey: '' };
+  return DEFAULT_FIREBASE_CONFIG;
 }
 
 export async function saveFirebaseConfig(cfg: FirebaseConfig): Promise<void> {

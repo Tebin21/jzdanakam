@@ -1,5 +1,8 @@
 const STORAGE_CFG = 'jz_admin_web_cfg';
-let fbCfg = { projectId: '', apiKey: '' };
+let fbCfg = {
+  projectId: 'managerx-bac3a',
+  apiKey: 'AIzaSyCkaZz2d2rmwJ7TB9J6bNrrAKMgLKZeps4',
+};
 let users = [];
 let currentFilter = 'all';
 let editingUser = null;
@@ -10,11 +13,13 @@ function loadCfg() {
   try {
     const raw = localStorage.getItem(STORAGE_CFG);
     if (raw) {
-      fbCfg = JSON.parse(raw);
-      el('fbProjectId').value = fbCfg.projectId || '';
-      el('fbApiKey').value = fbCfg.apiKey || '';
+      const parsed = JSON.parse(raw);
+      if (parsed.projectId) fbCfg.projectId = parsed.projectId;
+      if (parsed.apiKey) fbCfg.apiKey = parsed.apiKey;
     }
   } catch {}
+  el('fbProjectId').value = fbCfg.projectId || '';
+  el('fbApiKey').value = fbCfg.apiKey || '';
 }
 
 function toFirestoreFields(obj) {

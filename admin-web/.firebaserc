@@ -1,0 +1,13 @@
+{
+  "projects": {},
+  "targets": {
+    "managerx-bac3a": {
+      "hosting": {
+        "admin": [
+          "jzdanakam-admin"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
