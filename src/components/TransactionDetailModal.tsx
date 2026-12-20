@@ -61,9 +61,10 @@ export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose }
   return (
     <Modal visible={!!transaction} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <LiquidBackground>
-        <ModalHeaderBar title={t('details')} onClose={onClose} />
-
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+          <View style={{ marginHorizontal: -16 }}>
+            <ModalHeaderBar title={t('details')} onClose={onClose} />
+          </View>
           <GlassCard strong>
             <Text style={[styles.title, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {transaction.title}

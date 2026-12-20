@@ -896,9 +896,10 @@ export const RemindersPlansScreen: React.FC = () => {
         onRequestClose={() => setRemModalOpen(false)}
       >
         <LiquidBackground>
-          <ModalHeaderBar title={t('addReminder')} onClose={() => setRemModalOpen(false)} />
-
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <View style={{ marginHorizontal: -16 }}>
+              <ModalHeaderBar title={t('addReminder')} onClose={() => setRemModalOpen(false)} />
+            </View>
             <GlassCard strong style={styles.formCard}>
               <TextInput
                 value={remTitle}
@@ -1135,9 +1136,10 @@ export const RemindersPlansScreen: React.FC = () => {
         onRequestClose={() => setPlanModalOpen(false)}
       >
         <LiquidBackground>
-          <ModalHeaderBar title={t('addPlan')} onClose={() => setPlanModalOpen(false)} />
-
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <View style={{ marginHorizontal: -16 }}>
+              <ModalHeaderBar title={t('addPlan')} onClose={() => setPlanModalOpen(false)} />
+            </View>
             <GlassCard strong style={styles.formCard}>
               <View style={[styles.modeRow, { flexDirection: rtl ? 'row-reverse' : 'row', marginBottom: 12 }]}>
                 {(
@@ -1232,29 +1234,30 @@ export const RemindersPlansScreen: React.FC = () => {
         onRequestClose={() => setLimitsModalOpen(false)}
       >
         <LiquidBackground>
-          <ModalHeaderBar
-            title={
-              language === 'ku'
-                ? 'سنووری مانگانە'
-                : language === 'ar'
-                ? 'الحد الشهري'
-                : 'Monthly Limits'
-            }
-            onClose={() => setLimitsModalOpen(false)}
-            leftAction={
-              <Pressable
-                onPress={() => {
-                  saveMonthlyLimits(monthlyLimits);
-                  setLimitsModalOpen(false);
-                }}
-                style={[styles.closeBtn, { backgroundColor: theme.primary, borderColor: theme.primary }]}
-              >
-                <Check size={18} color="#FFFFFF" />
-              </Pressable>
-            }
-          />
-
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <View style={{ marginHorizontal: -16 }}>
+              <ModalHeaderBar
+                title={
+                  language === 'ku'
+                    ? 'سنووری مانگانە'
+                    : language === 'ar'
+                    ? 'الحد الشهري'
+                    : 'Monthly Limits'
+                }
+                onClose={() => setLimitsModalOpen(false)}
+                leftAction={
+                  <Pressable
+                    onPress={() => {
+                      saveMonthlyLimits(monthlyLimits);
+                      setLimitsModalOpen(false);
+                    }}
+                    style={[styles.closeBtn, { backgroundColor: theme.primary, borderColor: theme.primary }]}
+                  >
+                    <Check size={18} color="#FFFFFF" />
+                  </Pressable>
+                }
+              />
+            </View>
             <GlassCard style={{ padding: 0 }}>
               {MONTHLY_LIMIT_CATEGORIES.map((cat, idx) => {
                 const entry = monthlyLimits[cat.id] || { enabled: false, amount: '' };
@@ -1323,18 +1326,19 @@ export const RemindersPlansScreen: React.FC = () => {
         onRequestClose={() => setGoalModalOpen(false)}
       >
         <LiquidBackground>
-          <ModalHeaderBar
-            title={
-              language === 'ku'
-                ? 'زیادکردنی ئامانجێکی نوێ'
-                : language === 'ar'
-                ? 'إضافة هدف جديد'
-                : 'Add New Goal'
-            }
-            onClose={() => setGoalModalOpen(false)}
-          />
-
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <View style={{ marginHorizontal: -16 }}>
+              <ModalHeaderBar
+                title={
+                  language === 'ku'
+                    ? 'زیادکردنی ئامانجێکی نوێ'
+                    : language === 'ar'
+                    ? 'إضافة هدف جديد'
+                    : 'Add New Goal'
+                }
+                onClose={() => setGoalModalOpen(false)}
+              />
+            </View>
             <GlassCard strong style={styles.formCard}>
               <Text style={[styles.subLabel, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
                 {language === 'ku' ? 'ناوی ئامانج' : language === 'ar' ? 'اسم الهدف' : 'Goal Name'}

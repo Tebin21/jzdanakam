@@ -191,13 +191,14 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{ flex: 1 }}
         >
-          <ModalHeaderBar title={t('addRecord')} onClose={resetAndClose} />
-
           <ScrollView
             contentContainerStyle={styles.scroll}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
+            <View style={{ marginHorizontal: -16 }}>
+              <ModalHeaderBar title={t('addRecord')} onClose={resetAndClose} />
+            </View>
             {/* Transaction Type Chips: Row 1 (Expense/Income/Transfer) + Row 2 (Debts equally) */}
             <View style={{ gap: 8 }}>
               <View style={[styles.chipRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
