@@ -24,9 +24,17 @@ const IRAQ_SVG = `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
   <rect width="60" height="20" y="0" fill="#CE1126"/>
   <rect width="60" height="20" y="20" fill="#FFFFFF"/>
   <rect width="60" height="20" y="40" fill="#000000"/>
-  <circle cx="22" cy="30" r="2.2" fill="#007A3D"/>
-  <circle cx="30" cy="30" r="2.2" fill="#007A3D"/>
-  <circle cx="38" cy="30" r="2.2" fill="#007A3D"/>
+  <g fill="none" stroke="#007A3D" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter">
+    <!-- الله -->
+    <path d="M45 25 V34"/>
+    <path d="M41.5 25 V34 H35 V28 H38 V34"/>
+    <path d="M38 25 V34"/>
+    <!-- أكبر -->
+    <path d="M29 25 V34"/>
+    <path d="M25.5 25 L22.5 28 L25.5 31 V34 H18.5 V30"/>
+    <path d="M18.5 34 H15.5 L13.5 36.5"/>
+    <circle cx="20.5" cy="36.2" r="0.9" fill="#007A3D" stroke="none"/>
+  </g>
 </svg>`;
 
 const UK_SVG = `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
