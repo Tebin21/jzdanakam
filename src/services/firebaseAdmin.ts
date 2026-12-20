@@ -1,0 +1,206 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AdminUserRecord, GlobalAdminPolicy, WalletBalance } from '../types';
+
+const FIREBASE_CFG_KEY = '@jzdanakam_firebase_cfg';
+const GLOBAL_POLICY_KEY = '@jzdanakam_global_policy';
+const ADMIN_CREDS_KEY = '@jzdanakam_admin_creds';
+
+export interface FirebaseConfig {
+  projectId: string;
+  apiKey: string;
+}
+
+export const DEFAULT_ADMIN_EMAIL = 'admin@bexdery.com';
+export const DEFAULT_ADMIN_PASS = 'Bexdery@2026';
+
+export async function getFirebaseConfig(): Promise<FirebaseConfig> {
+  const raw = await AsyncStorage.getItem(FIREBASE_CFG_KEY);
+  if (raw) {
+    try {
+      return JSON.parse(raw) as FirebaseConfig;
+    } catch {
+      // ignore
+    }
+  }
+  return { projectId: '', apiKey: '' };
+}
+
+export async function saveFirebaseConfig(cfg: FirebaseConfig): Promise<void> {
+  await AsyncStorage.setItem(FIREBASE_CFG_KEY, JSON.stringify(cfg));
+}
+
+export async function getGlobalAdminPolicy(): Promise<GlobalAdminPolicy> {
+  const raw = await AsyncStorage.getItem(GLOBAL_POLICY_KEY);
+  if (raw) {
+    try {
+      return JSON.parse(raw) as GlobalAdminPolicy;
+    } catch {
+      // ignore
+    }
+  }
+  return { defaultDailyLimit: -1, defaultTotalLimit: -1 };
+}
+
+export async function saveGlobalAdminPolicy(policy: GlobalAdminPolicy): Promise<void> {
+  await AsyncStorage.setItem(GLOBAL_POLICY_KEY, JSON.stringify(policy));
+  const cfg = await getFirebaseConfig();
+  if (cfg.projectId && cfg.apiKey) {
+    await firestoreUpsertDoc(cfg, 'admin_config/global_policy', {
+      defaultDailyLimit: policy.defaultDailyLimit,
+      defaultTotalLimit: policy.defaultTotalLimit,
+      updatedAt: new Date().toISOString(),
+    }).catch(() => {});
+  }
+}
+
+export async function verifyAdminCredentials(email: string, password: string): Promise<boolean> {
+  const cleanEmail = email.trim().toLowerCase();
+  const cfg = await getFirebaseConfig();
+
+  // If Firebase Web API Key is configured, verify against Firebase Auth REST API first
+  if (cfg.apiKey) {
+    try {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${cfg.apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: cleanEmail,
+            password,
+            returnSecureToken: true,
+          }),
+        }
+      );
+      if (res.ok) return true;
+    } catch {
+      // fall through to local admin check
+    }
+  }
+
+  const savedRaw = await AsyncStorage.getItem(ADMIN_CREDS_KEY);
+  if (savedRaw) {
+    try {
+      const saved = JSON.parse(savedRaw) as { email: string; password: string };
+      return saved.email.toLowerCase() === cleanEmail && saved.password === password;
+    } catch {
+      // ignore
+    }
+  }
+  return cleanEmail === DEFAULT_ADMIN_EMAIL && password === DEFAULT_ADMIN_PASS;
+}
+
+function toFirestoreFields(obj: Record<string, unknown>): Record<string, unknown> {
+  const fields: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === null || v === undefined) {
+      fields[k] = { nullValue: null };
+    } else if (typeof v === 'boolean') {
+      fields[k] = { booleanValue: v };
+    } else if (typeof v === 'number') {
+      fields[k] = Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+    } else if (typeof v === 'string') {
+      fields[k] = { stringValue: v };
+    } else {
+      fields[k] = { stringValue: JSON.stringify(v) };
+    }
+  }
+  return fields;
+}
+
+async function firestoreUpsertDoc(
+  cfg: FirebaseConfig,
+  docPath: string,
+  data: Record<string, unknown>
+): Promise<void> {
+  if (!cfg.projectId || !cfg.apiKey) return;
+  const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/${docPath}?key=${cfg.apiKey}`;
+  await fetch(url, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: toFirestoreFields(data) }),
+  });
+}
+
+export async function syncUserSnapshotToFirebase(record: AdminUserRecord): Promise<void> {
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return;
+
+  const walletMap: Record<string, { iqd: number; usd: number }> = {};
+  for (const w of record.wallets) {
+    walletMap[w.walletId] = { iqd: w.balanceIQD, usd: w.balanceUSD };
+  }
+
+  await firestoreUpsertDoc(cfg, `users/${record.id}`, {
+    id: record.id,
+    fullName: record.fullName,
+    username: record.username,
+    createdAt: record.createdAt,
+    lastLoginAt: record.lastLoginAt,
+    isSuspended: record.isSuspended,
+    dailyLimit: record.dailyLimit,
+    totalLimit: record.totalLimit,
+    planExpiresAt: record.planExpiresAt,
+    todayCount: record.todayCount,
+    totalCount: record.totalCount,
+    totalBalanceIQD: record.totalBalanceIQD,
+    incomeIQD: record.incomeIQD,
+    expenseIQD: record.expenseIQD,
+    walletsJson: JSON.stringify(walletMap),
+    syncedAt: new Date().toISOString(),
+  }).catch(() => {});
+}
+
+export async function fetchFirebaseUsers(): Promise<Partial<AdminUserRecord>[]> {
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return [];
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/users?key=${cfg.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const json = (await res.json()) as {
+      documents?: Array<{ fields?: Record<string, Record<string, unknown>> }>;
+    };
+    if (!json.documents) return [];
+
+    return json.documents.map((doc) => {
+      const f = doc.fields ?? {};
+      const str = (k: string) => (f[k]?.stringValue as string) ?? '';
+      const num = (k: string) => Number(f[k]?.integerValue ?? f[k]?.doubleValue ?? 0);
+      const bool = (k: string) => Boolean(f[k]?.booleanValue ?? false);
+      let wallets: WalletBalance[] = [];
+      try {
+        const parsed = JSON.parse(str('walletsJson') || '{}') as Record<
+          string,
+          { iqd: number; usd: number }
+        >;
+        wallets = Object.entries(parsed).map(([walletId, val]) => ({
+          walletId: walletId as WalletBalance['walletId'],
+          balanceIQD: val.iqd ?? 0,
+          balanceUSD: val.usd ?? 0,
+        }));
+      } catch {
+        wallets = [];
+      }
+      return {
+        id: str('id'),
+        fullName: str('fullName'),
+        username: str('username'),
+        createdAt: str('createdAt'),
+        lastLoginAt: str('lastLoginAt') || null,
+        isSuspended: bool('isSuspended'),
+        dailyLimit: num('dailyLimit'),
+        totalLimit: num('totalLimit'),
+        planExpiresAt: str('planExpiresAt') || null,
+        todayCount: num('todayCount'),
+        totalCount: num('totalCount'),
+        totalBalanceIQD: num('totalBalanceIQD'),
+        incomeIQD: num('incomeIQD'),
+        expenseIQD: num('expenseIQD'),
+        wallets,
+      };
+    });
+  } catch {
+    return [];
+  }
+}

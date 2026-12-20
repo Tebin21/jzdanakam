@@ -15,6 +15,7 @@ import { AppProvider, useApp } from './src/context/AppContext';
 import { GlassTabBar, LiquidBackground, TabItem } from './src/components/LiquidGlass';
 import { TransactionModal } from './src/components/TransactionModal';
 import { TransactionDetailModal } from './src/components/TransactionDetailModal';
+import { UpgradeLimitModal } from './src/components/UpgradeLimitModal';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -25,7 +26,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { Transaction, TransactionType, WalletId } from './src/types';
 
 const MainAppShell: React.FC = () => {
-  const { ready, theme, themeMode, hasSeenOnboarding, user, t } = useApp();
+  const { ready, theme, themeMode, hasSeenOnboarding, user, t, checkCanAddRecord } = useApp();
   const [activeTab, setActiveTab] = useState('home');
   const [reportsSubTab, setReportsSubTab] = useState<'charts' | 'history'>('charts');
   const [addOpen, setAddOpen] = useState(false);
@@ -61,7 +62,9 @@ const MainAppShell: React.FC = () => {
     );
   }
 
-  const openAddModal = (type: TransactionType = 'expense', wallet: WalletId = 'fib') => {
+  const openAddModal = async (type: TransactionType = 'expense', wallet: WalletId = 'fib') => {
+    const allowed = await checkCanAddRecord();
+    if (!allowed) return;
     setAddType(type);
     setAddWallet(wallet);
     setAddOpen(true);
@@ -143,6 +146,8 @@ const MainAppShell: React.FC = () => {
         transaction={selectedTx}
         onClose={() => setSelectedTx(null)}
       />
+
+      <UpgradeLimitModal />
     </LiquidBackground>
   );
 };

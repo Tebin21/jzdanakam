@@ -18,6 +18,34 @@ export interface User {
   passwordHash: string;
   avatarColor: string;
   createdAt: string;
+  isSuspended?: boolean;
+  dailyLimit?: number; // -1 = unlimited, default 4 when enforced or -1
+  totalLimit?: number; // -1 = unlimited
+  planExpiresAt?: string | null; // ISO date for monthly upgrade
+  lastLoginAt?: string | null;
+}
+
+export interface AdminUserRecord {
+  id: string;
+  fullName: string;
+  username: string;
+  createdAt: string;
+  lastLoginAt: string | null;
+  isSuspended: boolean;
+  dailyLimit: number;
+  totalLimit: number;
+  planExpiresAt: string | null;
+  todayCount: number;
+  totalCount: number;
+  totalBalanceIQD: number;
+  incomeIQD: number;
+  expenseIQD: number;
+  wallets: WalletBalance[];
+}
+
+export interface GlobalAdminPolicy {
+  defaultDailyLimit: number; // e.g., 4 or -1
+  defaultTotalLimit: number; // e.g., -1
 }
 
 export interface WalletBalance {

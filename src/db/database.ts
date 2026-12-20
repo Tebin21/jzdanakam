@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import * as Crypto from 'expo-crypto';
 import {
+  AdminUserRecord,
   AlertStyle,
   BackupPayload,
   CategoryItem,
@@ -86,6 +87,23 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
       createdAt TEXT NOT NULL
     );
   `);
+
+  // Safe migrations for existing users table
+  const alterCols = [
+    'ALTER TABLE users ADD COLUMN isSuspended INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE users ADD COLUMN dailyLimit INTEGER NOT NULL DEFAULT -1',
+    'ALTER TABLE users ADD COLUMN totalLimit INTEGER NOT NULL DEFAULT -1',
+    'ALTER TABLE users ADD COLUMN planExpiresAt TEXT',
+    'ALTER TABLE users ADD COLUMN lastLoginAt TEXT',
+  ];
+  for (const sql of alterCols) {
+    try {
+      await dbInstance.execAsync(sql);
+    } catch {
+      // Column already exists
+    }
+  }
+
   return dbInstance;
 }
 
@@ -125,8 +143,9 @@ export async function createUserAccount(
   const createdAt = new Date().toISOString();
 
   await db.runAsync(
-    'INSERT INTO users (id, fullName, username, passwordHash, avatarColor, createdAt) VALUES (?, ?, ?, ?, ?, ?)',
-    [id, fullName.trim(), cleanUsername, passwordHash, avatarColor, createdAt]
+    `INSERT INTO users (id, fullName, username, passwordHash, avatarColor, createdAt, isSuspended, dailyLimit, totalLimit, lastLoginAt)
+     VALUES (?, ?, ?, ?, ?, ?, 0, -1, -1, ?)`,
+    [id, fullName.trim(), cleanUsername, passwordHash, avatarColor, createdAt, createdAt]
   );
 
   const defaultWallets: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
@@ -151,7 +170,9 @@ export async function authenticateUser(username: string, password: string): Prom
   if (!user) {
     throw new Error('INVALID_CREDS');
   }
-  return user;
+  const now = new Date().toISOString();
+  await db.runAsync('UPDATE users SET lastLoginAt = ? WHERE id = ?', [now, user.id]);
+  return { ...user, lastLoginAt: now };
 }
 
 export async function getUserById(userId: string): Promise<User | null> {
@@ -533,6 +554,189 @@ export async function toggleUserPlanCompleted(userId: string, planId: string): P
 export async function deleteUserPlan(userId: string, planId: string): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM plans WHERE id = ? AND userId = ?', [planId, userId]);
+}
+
+export type LimitCheckResult =
+  | { allowed: true }
+  | {
+      allowed: false;
+      reason: 'ACCOUNT_SUSPENDED' | 'PLAN_EXPIRED' | 'DAILY_LIMIT_REACHED' | 'TOTAL_LIMIT_REACHED';
+      todayCount: number;
+      totalCount: number;
+      dailyLimit: number;
+      totalLimit: number;
+    };
+
+export async function checkUserCanAddTransaction(userId: string): Promise<LimitCheckResult> {
+  const db = await getDb();
+  const u = await db.getFirstAsync<{
+    isSuspended: number;
+    dailyLimit: number;
+    totalLimit: number;
+    planExpiresAt: string | null;
+  }>('SELECT isSuspended, dailyLimit, totalLimit, planExpiresAt FROM users WHERE id = ?', [userId]);
+
+  if (!u) return { allowed: true };
+
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayRow = await db.getFirstAsync<{ cnt: number }>(
+    `SELECT COUNT(*) AS cnt FROM transactions WHERE userId = ? AND substr(createdAt, 1, 10) = ?`,
+    [userId, todayKey]
+  );
+  const totalRow = await db.getFirstAsync<{ cnt: number }>(
+    `SELECT COUNT(*) AS cnt FROM transactions WHERE userId = ?`,
+    [userId]
+  );
+  const todayCount = todayRow?.cnt ?? 0;
+  const totalCount = totalRow?.cnt ?? 0;
+
+  if (u.isSuspended === 1) {
+    return {
+      allowed: false,
+      reason: 'ACCOUNT_SUSPENDED',
+      todayCount,
+      totalCount,
+      dailyLimit: u.dailyLimit,
+      totalLimit: u.totalLimit,
+    };
+  }
+
+  const hasActivePro = u.planExpiresAt ? new Date(u.planExpiresAt).getTime() > Date.now() : false;
+  if (u.planExpiresAt && !hasActivePro) {
+    return {
+      allowed: false,
+      reason: 'PLAN_EXPIRED',
+      todayCount,
+      totalCount,
+      dailyLimit: u.dailyLimit,
+      totalLimit: u.totalLimit,
+    };
+  }
+
+  if (!hasActivePro && u.dailyLimit > 0 && todayCount >= u.dailyLimit) {
+    return {
+      allowed: false,
+      reason: 'DAILY_LIMIT_REACHED',
+      todayCount,
+      totalCount,
+      dailyLimit: u.dailyLimit,
+      totalLimit: u.totalLimit,
+    };
+  }
+
+  if (!hasActivePro && u.totalLimit > 0 && totalCount >= u.totalLimit) {
+    return {
+      allowed: false,
+      reason: 'TOTAL_LIMIT_REACHED',
+      todayCount,
+      totalCount,
+      dailyLimit: u.dailyLimit,
+      totalLimit: u.totalLimit,
+    };
+  }
+
+  return { allowed: true };
+}
+
+export async function getAdminUserRecord(userId: string): Promise<AdminUserRecord | null> {
+  const db = await getDb();
+  const u = await db.getFirstAsync<{
+    id: string;
+    fullName: string;
+    username: string;
+    createdAt: string;
+    lastLoginAt: string | null;
+    isSuspended: number;
+    dailyLimit: number;
+    totalLimit: number;
+    planExpiresAt: string | null;
+  }>(
+    'SELECT id, fullName, username, createdAt, lastLoginAt, isSuspended, dailyLimit, totalLimit, planExpiresAt FROM users WHERE id = ?',
+    [userId]
+  );
+  if (!u) return null;
+
+  const wallets = await getUserWallets(userId);
+  const txs = await getUserTransactions(userId);
+  const todayKey = new Date().toISOString().slice(0, 10);
+
+  let todayCount = 0;
+  let incomeIQD = 0;
+  let expenseIQD = 0;
+  for (const tx of txs) {
+    if (tx.createdAt.slice(0, 10) === todayKey) todayCount++;
+    if (tx.currency === 'IQD') {
+      if (tx.type === 'income') incomeIQD += tx.amount;
+      else if (tx.type === 'expense') expenseIQD += tx.amount;
+    }
+  }
+  const totalBalanceIQD = wallets.reduce((acc, w) => acc + w.balanceIQD, 0);
+
+  return {
+    id: u.id,
+    fullName: u.fullName,
+    username: u.username,
+    createdAt: u.createdAt,
+    lastLoginAt: u.lastLoginAt,
+    isSuspended: u.isSuspended === 1,
+    dailyLimit: u.dailyLimit ?? -1,
+    totalLimit: u.totalLimit ?? -1,
+    planExpiresAt: u.planExpiresAt ?? null,
+    todayCount,
+    totalCount: txs.length,
+    totalBalanceIQD,
+    incomeIQD,
+    expenseIQD,
+    wallets,
+  };
+}
+
+export async function getAllAdminUserRecords(): Promise<AdminUserRecord[]> {
+  const users = await listUsers();
+  const records: AdminUserRecord[] = [];
+  for (const u of users) {
+    const rec = await getAdminUserRecord(u.id);
+    if (rec) records.push(rec);
+  }
+  return records;
+}
+
+export async function updateUserAdminSettings(
+  userId: string,
+  patch: {
+    isSuspended?: boolean;
+    dailyLimit?: number;
+    totalLimit?: number;
+    planExpiresAt?: string | null;
+  }
+): Promise<void> {
+  const db = await getDb();
+  if (patch.isSuspended !== undefined) {
+    await db.runAsync('UPDATE users SET isSuspended = ? WHERE id = ?', [
+      patch.isSuspended ? 1 : 0,
+      userId,
+    ]);
+  }
+  if (patch.dailyLimit !== undefined) {
+    await db.runAsync('UPDATE users SET dailyLimit = ? WHERE id = ?', [patch.dailyLimit, userId]);
+  }
+  if (patch.totalLimit !== undefined) {
+    await db.runAsync('UPDATE users SET totalLimit = ? WHERE id = ?', [patch.totalLimit, userId]);
+  }
+  if (patch.planExpiresAt !== undefined) {
+    await db.runAsync('UPDATE users SET planExpiresAt = ? WHERE id = ?', [
+      patch.planExpiresAt,
+      userId,
+    ]);
+  }
+}
+
+export async function applyLimitsToAllUsers(
+  dailyLimit: number,
+  totalLimit: number
+): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('UPDATE users SET dailyLimit = ?, totalLimit = ?', [dailyLimit, totalLimit]);
 }
 
 export async function exportUserBackup(userId: string): Promise<BackupPayload> {

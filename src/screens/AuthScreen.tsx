@@ -11,9 +11,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Lock, Moon, Sun, User as UserIcon, UserPlus, Wallet } from 'lucide-react-native';
+import { Lock, Moon, Shield, Sun, User as UserIcon, UserPlus, Wallet } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground, ResponsiveContainer } from '../components/LiquidGlass';
+import { AdminPanelScreen } from './AdminPanelScreen';
 import { FONTS } from '../theme/theme';
 import { Language } from '../types';
 
@@ -38,6 +39,7 @@ export const AuthScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
 
   const handleSubmit = async () => {
     setError('');
@@ -106,19 +108,30 @@ export const AuthScreen: React.FC = () => {
                   })}
                 </View>
 
-                <Pressable
-                  onPress={toggleTheme}
-                  style={[
-                    styles.themeBtn,
-                    { backgroundColor: theme.glassBg, borderColor: theme.glassBorder },
-                  ]}
-                >
-                  {themeMode === 'dark' ? (
-                    <Sun size={18} color={theme.warning} />
-                  ) : (
-                    <Moon size={18} color={theme.primary} />
-                  )}
-                </Pressable>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Pressable
+                    onPress={() => setAdminOpen(true)}
+                    style={[
+                      styles.themeBtn,
+                      { backgroundColor: theme.glassBg, borderColor: theme.glassBorder },
+                    ]}
+                  >
+                    <Shield size={17} color={theme.primary} />
+                  </Pressable>
+                  <Pressable
+                    onPress={toggleTheme}
+                    style={[
+                      styles.themeBtn,
+                      { backgroundColor: theme.glassBg, borderColor: theme.glassBorder },
+                    ]}
+                  >
+                    {themeMode === 'dark' ? (
+                      <Sun size={18} color={theme.warning} />
+                    ) : (
+                      <Moon size={18} color={theme.primary} />
+                    )}
+                  </Pressable>
+                </View>
               </View>
 
               {/* Brand Header */}
@@ -308,6 +321,7 @@ export const AuthScreen: React.FC = () => {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+      <AdminPanelScreen visible={adminOpen} onClose={() => setAdminOpen(false)} />
     </LiquidBackground>
   );
 };

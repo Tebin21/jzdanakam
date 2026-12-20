@@ -6,6 +6,7 @@ import {
   addUserPlan,
   addUserReminder,
   authenticateUser,
+  checkUserCanAddTransaction,
   createUserAccount,
   CreateTransactionInput,
   deleteTransaction,
@@ -13,18 +14,21 @@ import {
   deleteUserCategory,
   deleteUserPlan,
   deleteUserReminder,
+  getAdminUserRecord,
   getUserById,
   getUserCategories,
   getUserPlans,
   getUserReminders,
   getUserTransactions,
   getUserWallets,
+  LimitCheckResult,
   listUsers,
   recordDebtPayment,
   setWalletBalance,
   toggleUserPlanCompleted,
   toggleUserReminderDone,
 } from '../db/database';
+import { syncUserSnapshotToFirebase } from '../services/firebaseAdmin';
 import { isRTL, TranslationKeys, translations } from '../i18n/translations';
 import { AppTheme, DARK_THEME, LIGHT_THEME } from '../theme/theme';
 import {
@@ -121,6 +125,9 @@ interface AppContextValue {
   activeWallets: WalletBalance[];
   toggleWalletEnabled: (walletId: WalletId) => void;
   setOnlyCashWallets: () => void;
+  limitBlock: Extract<LimitCheckResult, { allowed: false }> | null;
+  clearLimitBlock: () => void;
+  checkCanAddRecord: () => Promise<boolean>;
   formatMoney: (amount: number, currency: Currency) => string;
 }
 
@@ -144,6 +151,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [hideAmounts, setHideAmounts] = useState(false);
   const [accentColor, setAccentColorState] = useState<string | null>(null);
   const [enabledWallets, setEnabledWallets] = useState<WalletId[]>(ALL_WALLETS);
+  const [limitBlock, setLimitBlock] = useState<Extract<LimitCheckResult, { allowed: false }> | null>(null);
 
   const loadUserData = useCallback(async (userId: string) => {
     const [w, tx, cats, rems, plns] = await Promise.all([
@@ -235,14 +243,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     AsyncStorage.setItem(KEYS.onboarded, 'true');
   }, []);
 
+  const syncCurrentUserToCloud = useCallback(async (userId: string) => {
+    try {
+      const rec = await getAdminUserRecord(userId);
+      if (rec) await syncUserSnapshotToFirebase(rec);
+    } catch {
+      // Offline-safe
+    }
+  }, []);
+
   const signIn = useCallback(
     async (username: string, password: string) => {
       const loggedIn = await authenticateUser(username, password);
       setUser(loggedIn);
       await AsyncStorage.setItem(KEYS.activeUser, loggedIn.id);
       await loadUserData(loggedIn.id);
+      syncCurrentUserToCloud(loggedIn.id);
     },
-    [loadUserData]
+    [loadUserData, syncCurrentUserToCloud]
   );
 
   const signUp = useCallback(
@@ -252,8 +270,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await AsyncStorage.setItem(KEYS.activeUser, created.id);
       await refreshSavedUsers();
       await loadUserData(created.id);
+      syncCurrentUserToCloud(created.id);
     },
-    [loadUserData, refreshSavedUsers]
+    [loadUserData, refreshSavedUsers, syncCurrentUserToCloud]
   );
 
   const quickSelectUser = useCallback(
@@ -293,13 +312,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await loadUserData(user.id);
   }, [user, loadUserData]);
 
+  const checkCanAddRecord = useCallback(async (): Promise<boolean> => {
+    if (!user) return false;
+    const res = await checkUserCanAddTransaction(user.id);
+    if (!res.allowed) {
+      setLimitBlock(res);
+      return false;
+    }
+    return true;
+  }, [user]);
+
+  const clearLimitBlock = useCallback(() => setLimitBlock(null), []);
+
   const createRecord = useCallback(
     async (input: Omit<CreateTransactionInput, 'userId'>) => {
       if (!user) return;
+      const check = await checkUserCanAddTransaction(user.id);
+      if (!check.allowed) {
+        setLimitBlock(check);
+        throw new Error(check.reason);
+      }
       await addTransaction({ ...input, userId: user.id });
       await loadUserData(user.id);
+      syncCurrentUserToCloud(user.id);
     },
-    [user, loadUserData]
+    [user, loadUserData, syncCurrentUserToCloud]
   );
 
   const payDebt = useCallback(
@@ -558,6 +595,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeWallets,
         toggleWalletEnabled,
         setOnlyCashWallets,
+        limitBlock,
+        clearLimitBlock,
+        checkCanAddRecord,
         formatMoney,
       }}
     >
