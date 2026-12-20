@@ -24,6 +24,7 @@ import {
   LimitCheckResult,
   listUsers,
   recordDebtPayment,
+  setUserRecoveryEmail,
   setWalletBalance,
   toggleUserPlanCompleted,
   toggleUserReminderDone,
@@ -470,9 +471,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDriveEmail(email);
     if (token) AsyncStorage.setItem(KEYS.driveToken, token);
     else AsyncStorage.removeItem(KEYS.driveToken);
-    if (email) AsyncStorage.setItem(KEYS.driveEmail, email);
-    else AsyncStorage.removeItem(KEYS.driveEmail);
-  }, []);
+    if (email) {
+      AsyncStorage.setItem(KEYS.driveEmail, email);
+      if (user && email.includes('@')) {
+        setUserRecoveryEmail(user.id, email).catch(() => {});
+      }
+    } else {
+      AsyncStorage.removeItem(KEYS.driveEmail);
+    }
+  }, [user]);
 
   const t = useCallback(
     (key: TranslationKeys): string => {

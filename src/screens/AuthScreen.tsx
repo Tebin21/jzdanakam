@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -9,15 +11,33 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
-import { Eye, EyeOff, Lock, Moon, Sun, User as UserIcon, UserPlus } from 'lucide-react-native';
+import {
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  Mail,
+  Moon,
+  Sun,
+  User as UserIcon,
+  UserPlus,
+  X,
+} from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { CircularFlag } from '../components/FlagIcons';
 import { LiquidBackground } from '../components/LiquidGlass';
 import { TABLET_LOGIN_SVG } from '../constants/tabletLoginSvg';
+import {
+  findUserByRecoveryEmail,
+  listUsers,
+  resetUserPasswordById,
+} from '../db/database';
 import { FONTS } from '../theme/theme';
-import { Language } from '../types';
+import { Language, User } from '../types';
 
 export const AuthScreen: React.FC = () => {
   const {
@@ -40,6 +60,147 @@ export const AuthScreen: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // Forgot Password (via Google Drive linked email + 6-digit verification code)
+  const [forgotVisible, setForgotVisible] = useState(false);
+  const [fpStep, setFpStep] = useState<'email' | 'verify'>('email');
+  const [fpEmail, setFpEmail] = useState('');
+  const [fpCodeInput, setFpCodeInput] = useState('');
+  const [fpGeneratedCode, setFpGeneratedCode] = useState('');
+  const [fpExpiresAt, setFpExpiresAt] = useState(0);
+  const [fpNewPass, setFpNewPass] = useState('');
+  const [fpConfirmPass, setFpConfirmPass] = useState('');
+  const [fpError, setFpError] = useState('');
+  const [fpTargetUser, setFpTargetUser] = useState<User | null>(null);
+
+  const openForgotModal = () => {
+    setFpStep('email');
+    setFpEmail('');
+    setFpCodeInput('');
+    setFpNewPass('');
+    setFpConfirmPass('');
+    setFpError('');
+    setFpTargetUser(null);
+    setForgotVisible(true);
+  };
+
+  const handleSendRecoveryCode = async () => {
+    setFpError('');
+    const cleanEmail = fpEmail.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setFpError(
+        language === 'ku'
+          ? 'تکایە ئیمەیڵێکی دروست بنووسە'
+          : language === 'ar'
+          ? 'يرجى إدخال بريد إلكتروني صحيح'
+          : 'Please enter a valid email address'
+      );
+      return;
+    }
+
+    let matched = await findUserByRecoveryEmail(cleanEmail);
+    if (!matched) {
+      // Fallback: check if Google Drive email was stored in AsyncStorage for an existing local user
+      const savedDriveEmail = (await AsyncStorage.getItem('@jzdanakam_drive_email'))?.trim().toLowerCase();
+      if (savedDriveEmail && savedDriveEmail === cleanEmail) {
+        const all = await listUsers();
+        if (all.length > 0) matched = all[0];
+      }
+    }
+
+    if (!matched) {
+      setFpError(
+        language === 'ku'
+          ? 'هیچ هەژمارێک بەم ئیمەیڵەی گووگڵ درایڤ نەبەستراوەتەوە'
+          : language === 'ar'
+          ? 'لا يوجد حساب مرتبط بهذا البريد الإلكتروني'
+          : 'No account is linked to this Google Drive email'
+      );
+      return;
+    }
+
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    setFpTargetUser(matched);
+    setFpGeneratedCode(code);
+    setFpExpiresAt(Date.now() + 10 * 60 * 1000);
+    setFpStep('verify');
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title:
+          language === 'ku'
+            ? 'کۆدی گەڕاندنەوەی وشەی نهێنی'
+            : language === 'ar'
+            ? 'رمز استعادة كلمة المرور'
+            : 'Password Reset Code',
+        body:
+          language === 'ku'
+            ? `کۆدەکەت بۆ هەژماری @${matched.username}: ${code}`
+            : language === 'ar'
+            ? `رمزك لحساب @${matched.username}: ${code}`
+            : `Your code for @${matched.username}: ${code}`,
+      },
+      trigger: null,
+    }).catch(() => {});
+  };
+
+  const handleConfirmReset = async () => {
+    setFpError('');
+    if (!fpTargetUser) return;
+    if (Date.now() > fpExpiresAt) {
+      setFpError(
+        language === 'ku'
+          ? 'کۆدەکە بەسەرچووە، تکایە دووبارە داوای بکە'
+          : language === 'ar'
+          ? 'انتهت صلاحية الرمز، يرجى المحاولة مجدداً'
+          : 'Code expired, please request a new one'
+      );
+      return;
+    }
+    if (fpCodeInput.trim() !== fpGeneratedCode) {
+      setFpError(
+        language === 'ku'
+          ? 'کۆدی دڵنیاکردنەوە هەڵەیە'
+          : language === 'ar'
+          ? 'رمز التحقق غير صحيح'
+          : 'Invalid verification code'
+      );
+      return;
+    }
+    if (fpNewPass.trim().length < 4) {
+      setFpError(
+        language === 'ku'
+          ? 'وشەی نهێنی نوێ دەبێ لانیکەم ٤ پیت بێت'
+          : language === 'ar'
+          ? 'يجب أن تكون كلمة المرور 4 أحرف على الأقل'
+          : 'New password must be at least 4 characters'
+      );
+      return;
+    }
+    if (fpNewPass.trim() !== fpConfirmPass.trim()) {
+      setFpError(
+        language === 'ku'
+          ? 'وشە نهێنییەکان یەک ناگرنەوە'
+          : language === 'ar'
+          ? 'كلمتا المرور غير متطابقتين'
+          : 'Passwords do not match'
+      );
+      return;
+    }
+
+    await resetUserPasswordById(fpTargetUser.id, fpNewPass.trim());
+    setUsername(fpTargetUser.username);
+    setPassword('');
+    setForgotVisible(false);
+    Alert.alert(
+      language === 'ku' ? 'سەرکەوتوو بوو' : language === 'ar' ? 'تم بنجاح' : 'Success',
+      language === 'ku'
+        ? `وشەی نهێنی هەژماری @${fpTargetUser.username} گۆڕدرا. ئێستا دەتوانیت بچیتە ژوورەوە.`
+        : language === 'ar'
+        ? `تم تغيير كلمة مرور @${fpTargetUser.username} بنجاح.`
+        : `Password updated for @${fpTargetUser.username}. You can sign in now.`
+    );
+  };
 
   // Match app's exact dark mode tokens in dark mode, clean KurdCut light in light mode
   const heroCardBg = isDark ? theme.glassBg : '#F1F7F4';
@@ -253,6 +414,21 @@ export const AuthScreen: React.FC = () => {
                 </Pressable>
               </View>
 
+              {!isSignup && (
+                <Pressable
+                  onPress={openForgotModal}
+                  style={[styles.forgotBtn, { alignSelf: rtl ? 'flex-start' : 'flex-end' }]}
+                >
+                  <Text style={[styles.forgotText, { color: theme.primary }]}>
+                    {language === 'ku'
+                      ? 'وشەی نهێنیت لەبیرکردووە؟'
+                      : language === 'ar'
+                      ? 'هل نسيت كلمة المرور؟'
+                      : 'Forgot password?'}
+                  </Text>
+                </Pressable>
+              )}
+
               {!!error && (
                 <Text style={[styles.errorText, { color: theme.danger }]}>{error}</Text>
               )}
@@ -290,6 +466,222 @@ export const AuthScreen: React.FC = () => {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      {/* Forgot Password Modal */}
+      <Modal
+        visible={forgotVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setForgotVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: isDark ? theme.bgSecondary : '#FFFFFF',
+                borderColor: inputBorder,
+              },
+            ]}
+          >
+            <View style={[styles.modalHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <Text style={[styles.modalTitle, { color: titleColor }]}>
+                {language === 'ku'
+                  ? 'گەڕاندنەوەی وشەی نهێنی'
+                  : language === 'ar'
+                  ? 'استعادة كلمة المرور'
+                  : 'Reset Password'}
+              </Text>
+              <Pressable onPress={() => setForgotVisible(false)} hitSlop={8}>
+                <X size={20} color={subtitleColor} />
+              </Pressable>
+            </View>
+
+            {fpStep === 'email' ? (
+              <>
+                <Text
+                  style={[
+                    styles.modalSub,
+                    { color: subtitleColor, textAlign: rtl ? 'right' : 'left' },
+                  ]}
+                >
+                  {language === 'ku'
+                    ? 'ئەو ئیمەیڵە بنووسە کە بەستووتەتەوە بە گووگڵ درایڤەوە تا کۆدی دڵنیاکردنەوەت بۆ بێت:'
+                    : language === 'ar'
+                    ? 'أدخل البريد الإلكتروني المرتبط بجوجل درايف لاستلام رمز التحقق:'
+                    : 'Enter the Google Drive email linked to your account to receive a verification code:'}
+                </Text>
+
+                <View
+                  style={[
+                    styles.pillInputWrap,
+                    {
+                      flexDirection: rtl ? 'row-reverse' : 'row',
+                      backgroundColor: inputBg,
+                      borderColor: inputBorder,
+                      marginBottom: 12,
+                    },
+                  ]}
+                >
+                  <Mail size={18} color={subtitleColor} />
+                  <TextInput
+                    value={fpEmail}
+                    onChangeText={setFpEmail}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    placeholder="example@gmail.com"
+                    placeholderTextColor={subtitleColor}
+                    style={[
+                      styles.pillInput,
+                      { color: titleColor, textAlign: rtl ? 'right' : 'left' },
+                    ]}
+                  />
+                </View>
+
+                {!!fpError && (
+                  <Text style={[styles.errorText, { color: theme.danger }]}>{fpError}</Text>
+                )}
+
+                <Pressable
+                  onPress={handleSendRecoveryCode}
+                  style={[styles.submitBtn, { backgroundColor: btnBg, marginTop: 4 }]}
+                >
+                  <Text style={styles.submitText}>
+                    {language === 'ku'
+                      ? 'ناردنی کۆدی دڵنیاکردنەوە'
+                      : language === 'ar'
+                      ? 'إرسال رمز التحقق'
+                      : 'Send Verification Code'}
+                  </Text>
+                </Pressable>
+              </>
+            ) : (
+              <>
+                <Text
+                  style={[
+                    styles.modalSub,
+                    { color: subtitleColor, textAlign: rtl ? 'right' : 'left' },
+                  ]}
+                >
+                  {language === 'ku'
+                    ? `کۆدێکی ٦ ژمارەیی نێردرا بۆ ئیمەیڵ و نۆتیفیکەیشنی هەژماری @${fpTargetUser?.username ?? ''}.`
+                    : language === 'ar'
+                    ? `تم إرسال رمز من 6 أرقام لحساب @${fpTargetUser?.username ?? ''}.`
+                    : `A 6-digit code was sent for @${fpTargetUser?.username ?? ''}.`}
+                </Text>
+
+                <View
+                  style={[
+                    styles.pillInputWrap,
+                    {
+                      flexDirection: rtl ? 'row-reverse' : 'row',
+                      backgroundColor: inputBg,
+                      borderColor: inputBorder,
+                    },
+                  ]}
+                >
+                  <KeyRound size={18} color={subtitleColor} />
+                  <TextInput
+                    value={fpCodeInput}
+                    onChangeText={setFpCodeInput}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    placeholder={
+                      language === 'ku'
+                        ? 'کۆدی ٦ ژمارەیی'
+                        : language === 'ar'
+                        ? 'رمز التحقق (6 أرقام)'
+                        : '6-digit code'
+                    }
+                    placeholderTextColor={subtitleColor}
+                    style={[
+                      styles.pillInput,
+                      { color: titleColor, textAlign: rtl ? 'right' : 'left' },
+                    ]}
+                  />
+                </View>
+
+                <View
+                  style={[
+                    styles.pillInputWrap,
+                    {
+                      flexDirection: rtl ? 'row-reverse' : 'row',
+                      backgroundColor: inputBg,
+                      borderColor: inputBorder,
+                    },
+                  ]}
+                >
+                  <Lock size={18} color={subtitleColor} />
+                  <TextInput
+                    value={fpNewPass}
+                    onChangeText={setFpNewPass}
+                    secureTextEntry
+                    placeholder={
+                      language === 'ku'
+                        ? 'وشەی نهێنی نوێ'
+                        : language === 'ar'
+                        ? 'كلمة المرور الجديدة'
+                        : 'New password'
+                    }
+                    placeholderTextColor={subtitleColor}
+                    style={[
+                      styles.pillInput,
+                      { color: titleColor, textAlign: rtl ? 'right' : 'left' },
+                    ]}
+                  />
+                </View>
+
+                <View
+                  style={[
+                    styles.pillInputWrap,
+                    {
+                      flexDirection: rtl ? 'row-reverse' : 'row',
+                      backgroundColor: inputBg,
+                      borderColor: inputBorder,
+                    },
+                  ]}
+                >
+                  <Lock size={18} color={subtitleColor} />
+                  <TextInput
+                    value={fpConfirmPass}
+                    onChangeText={setFpConfirmPass}
+                    secureTextEntry
+                    placeholder={
+                      language === 'ku'
+                        ? 'دووبارەکردنەوەی وشەی نهێنی'
+                        : language === 'ar'
+                        ? 'تأكيد كلمة المرور'
+                        : 'Confirm password'
+                    }
+                    placeholderTextColor={subtitleColor}
+                    style={[
+                      styles.pillInput,
+                      { color: titleColor, textAlign: rtl ? 'right' : 'left' },
+                    ]}
+                  />
+                </View>
+
+                {!!fpError && (
+                  <Text style={[styles.errorText, { color: theme.danger }]}>{fpError}</Text>
+                )}
+
+                <Pressable
+                  onPress={handleConfirmReset}
+                  style={[styles.submitBtn, { backgroundColor: btnBg, marginTop: 4 }]}
+                >
+                  <Text style={styles.submitText}>
+                    {language === 'ku'
+                      ? 'گۆڕینی وشەی نهێنی'
+                      : language === 'ar'
+                      ? 'تغيير كلمة المرور'
+                      : 'Update Password'}
+                  </Text>
+                </Pressable>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </LiquidBackground>
   );
 };
@@ -446,4 +838,42 @@ const styles = StyleSheet.create({
   },
   savedName: { fontFamily: FONTS.bold, fontSize: 15 },
   savedUser: { fontFamily: FONTS.regular, fontSize: 12 },
+  forgotBtn: {
+    marginTop: -4,
+    marginBottom: 8,
+    paddingHorizontal: 6,
+  },
+  forgotText: {
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.68)',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  modalCard: {
+    maxWidth: 440,
+    width: '100%',
+    alignSelf: 'center',
+    borderRadius: 26,
+    borderWidth: 1,
+    padding: 20,
+  },
+  modalHeader: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  modalTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 18,
+  },
+  modalSub: {
+    fontFamily: FONTS.regular,
+    fontSize: 13.5,
+    lineHeight: 21,
+    marginBottom: 14,
+  },
 });

@@ -98,6 +98,7 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
     'ALTER TABLE users ADD COLUMN paidAmount REAL NOT NULL DEFAULT 0',
     'ALTER TABLE users ADD COLUMN adminNote TEXT NOT NULL DEFAULT ""',
     'ALTER TABLE users ADD COLUMN isCustomOverride INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE users ADD COLUMN recoveryEmail TEXT',
   ];
   for (const sql of alterCols) {
     try {
@@ -191,6 +192,30 @@ export async function deleteUserAccount(userId: string): Promise<void> {
   await db.runAsync('DELETE FROM reminders WHERE userId = ?', [userId]);
   await db.runAsync('DELETE FROM plans WHERE userId = ?', [userId]);
   await db.runAsync('DELETE FROM users WHERE id = ?', [userId]);
+}
+
+export async function setUserRecoveryEmail(userId: string, email: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('UPDATE users SET recoveryEmail = ? WHERE id = ?', [
+    email.trim().toLowerCase(),
+    userId,
+  ]);
+}
+
+export async function findUserByRecoveryEmail(email: string): Promise<User | null> {
+  const db = await getDb();
+  const clean = email.trim().toLowerCase();
+  const row = await db.getFirstAsync<User>(
+    'SELECT * FROM users WHERE LOWER(recoveryEmail) = ? LIMIT 1',
+    [clean]
+  );
+  return row ?? null;
+}
+
+export async function resetUserPasswordById(userId: string, newPassword: string): Promise<void> {
+  const db = await getDb();
+  const newHash = await hashPassword(newPassword);
+  await db.runAsync('UPDATE users SET passwordHash = ? WHERE id = ?', [newHash, userId]);
 }
 
 export async function getUserWallets(userId: string): Promise<WalletBalance[]> {
