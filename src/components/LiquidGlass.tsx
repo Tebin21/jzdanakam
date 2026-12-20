@@ -256,21 +256,21 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   const barFill = themeMode === 'dark' ? '#1D1F24' : '#FFFFFF';
   const inactiveColor = themeMode === 'dark' ? '#BDBDBD' : '#828282';
 
-  // Exact Frame 24 / Frame 33858 smooth curved U-notch path centered at fabSlot
+  // Exact Frame 24 / Frame 33858 deep semicircular cradle with clean breathing gap around the orb
   const notchPath = (() => {
     const W = barWidth;
     const H = barHeight;
     const R = 24;
     const innerSlotW = (W - 16) / (maxSlot + 1);
     const nx = 8 + (fabSlot + 0.5) * innerSlotW;
-    const nh = 46;
-    const nd = 36;
+    const nh = 54;
+    const nd = 40;
 
     if (fabSlot === 0) {
       return [
-        `M 0 ${R + 10}`,
-        `C 4 ${nd}, ${nx - 18} ${nd}, ${nx} ${nd}`,
-        `C ${nx + 24} ${nd}, ${nx + 25} 0, ${nx + nh} 0`,
+        `M 0 ${R + 12}`,
+        `C 4 ${nd}, ${nx - 22} ${nd}, ${nx} ${nd}`,
+        `C ${nx + 28} ${nd}, ${nx + 30} 0, ${nx + nh} 0`,
         `L ${W - R} 0`,
         `Q ${W} 0 ${W} ${R}`,
         `L ${W} ${H}`,
@@ -283,8 +283,8 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
         `M 0 ${R}`,
         `Q 0 0 ${R} 0`,
         `L ${nx - nh} 0`,
-        `C ${nx - 25} 0, ${nx - 24} ${nd}, ${nx} ${nd}`,
-        `C ${nx + 18} ${nd}, ${W - 4} ${nd}, ${W} ${R + 10}`,
+        `C ${nx - 30} 0, ${nx - 28} ${nd}, ${nx} ${nd}`,
+        `C ${nx + 22} ${nd}, ${W - 4} ${nd}, ${W} ${R + 12}`,
         `L ${W} ${H}`,
         `L 0 ${H}`,
         `Z`,
@@ -294,8 +294,8 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       `M 0 ${R}`,
       `Q 0 0 ${R} 0`,
       `L ${nx - nh} 0`,
-      `C ${nx - 25} 0, ${nx - 24} ${nd}, ${nx} ${nd}`,
-      `C ${nx + 24} ${nd}, ${nx + 25} 0, ${nx + nh} 0`,
+      `C ${nx - 30} 0, ${nx - 28} ${nd}, ${nx} ${nd}`,
+      `C ${nx + 28} ${nd}, ${nx + 30} 0, ${nx + nh} 0`,
       `L ${W - R} 0`,
       `Q ${W} 0 ${W} ${R}`,
       `L ${W} ${H}`,
@@ -556,11 +556,11 @@ const styles = StyleSheet.create({
     overflow: 'visible',
   },
   fabOuter: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    borderWidth: 4.5,
-    marginTop: -28,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 4,
+    marginTop: -30,
     overflow: 'hidden',
     zIndex: 40,
     shadowOffset: { width: 0, height: 8 },
