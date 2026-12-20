@@ -29,12 +29,10 @@ export const AuthScreen: React.FC = () => {
     t,
     signIn,
     signUp,
-    savedUsers,
-    quickSelectUser,
   } = useApp();
 
   const isDark = themeMode === 'dark';
-  const [isSignup, setIsSignup] = useState(savedUsers.length === 0);
+  const [isSignup, setIsSignup] = useState(false);
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -288,60 +286,6 @@ export const AuthScreen: React.FC = () => {
                   {isSignup ? t('haveAccount') : t('noAccount')}
                 </Text>
               </Pressable>
-
-              {/* Saved Local Accounts for Quick Tap Entry */}
-              {savedUsers.length > 0 && (
-                <View style={styles.savedSection}>
-                  <Text
-                    style={[
-                      styles.savedTitle,
-                      { color: subtitleColor, textAlign: rtl ? 'right' : 'left' },
-                    ]}
-                  >
-                    {t('savedAccounts')}
-                  </Text>
-                  <View style={styles.savedList}>
-                    {savedUsers.map((u) => (
-                      <Pressable
-                        key={u.id}
-                        onPress={() => quickSelectUser(u)}
-                        style={[
-                          styles.savedCard,
-                          {
-                            backgroundColor: inputBg,
-                            borderColor: inputBorder,
-                            flexDirection: rtl ? 'row-reverse' : 'row',
-                          },
-                        ]}
-                      >
-                        <View style={[styles.avatar, { backgroundColor: u.avatarColor }]}>
-                          <Text style={styles.avatarLetter}>
-                            {u.fullName.charAt(0).toUpperCase()}
-                          </Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text
-                            style={[
-                              styles.savedName,
-                              { color: titleColor, textAlign: rtl ? 'right' : 'left' },
-                            ]}
-                          >
-                            {u.fullName}
-                          </Text>
-                          <Text
-                            style={[
-                              styles.savedUser,
-                              { color: subtitleColor, textAlign: rtl ? 'right' : 'left' },
-                            ]}
-                          >
-                            @{u.username} • {t('tapToSwitch')}
-                          </Text>
-                        </View>
-                      </Pressable>
-                    ))}
-                  </View>
-                </View>
-              )}
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
