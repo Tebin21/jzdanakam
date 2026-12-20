@@ -1,3 +1,5 @@
+import { requireOptionalNativeModule } from 'expo-modules-core';
+
 /**
  * Safe lazy loaders for optional native Expo modules.
  * Prevents Uncaught Error redboxes when running inside an older dev-client
@@ -5,10 +7,11 @@
  */
 
 function hasExpoNativeModule(moduleName: string): boolean {
-  const expoModules = (
-    globalThis as { expo?: { modules?: Record<string, unknown> } }
-  ).expo?.modules;
-  return Boolean(expoModules && expoModules[moduleName]);
+  try {
+    return Boolean(requireOptionalNativeModule(moduleName));
+  } catch {
+    return false;
+  }
 }
 
 export function getNotificationsSafe(): typeof import('expo-notifications') | null {
