@@ -153,39 +153,79 @@ export const FAQ_LIST: Record<Language, FaqItem[]> = {
 };
 
 export const TERMS_TEXT: Record<Language, string> = {
-  ku: `یاسا و مەرجەکانی بەکارهێنان — جزدانەکەم (Jzdanakam)
+  ku: `یاسا، مەرجەکانی بەکارهێنان و سیاسەتی نهێنی — جزدانەکەم (Jzdanakam)
+دواین نوێکردنەوە: 2026
 
-1. پاراستنی نهێنی و داتا:
-هەموو زانیارییە داراییەکان، وێنەی پسوولەکان، قەرزەکان و تێبینییەکانت بە شێوەی سەرەکی لەسەر ئامێرەکەی خۆت (لۆکاڵی) هەڵدەگیرێن. ئێمە هیچ داتایەک بۆ سێرڤەری دەرەکی نانێرین.
+1. پێناسەی ئەپ و ئاگاداری دارایی (Disclaimer):
+ئەپلیکەیشنی جزدانەکەم (Jzdanakam) کە لەلایەن Bexdery پەرەی پێدراوە، تەنها ئامرازێکی تۆمارکردن و ڕێکخستنی حیساباتی کەسی، قەرز، پلان و بیرخەرەوەیە. ئەم ئەپە بانک نییە، دامەزراوەی دارایی نییە، و هیچ گواستنەوەیەکی ڕاستەقینەی پارە ئەنجام نادات. ناوی جزدانەکان (FIB، FastPay، Qi Card، AsiaPay، کاش) تەنها وەک ناونیشان بۆ تۆمارکردنی حیساباتی کەسیی خۆت بەکاردێن.
 
-2. پاشەکەوتی گووگڵ درایڤ:
-ئەگەر خۆت بڕیار بدەیت هەژماری گووگڵ درایڤ ببەستیتەوە، داتاکان تەنها لە فۆڵدەری تایبەتی ئەپەکە (appDataFolder) لە ناو گووگڵ درایڤی خۆتدا پاشەکەوت دەکرێن.
+2. کۆکردنەوە و هەڵگرتنی زانیاری (Privacy & Data):
+• داتا سەرەکییەکانت (وردەکاریی مامەڵەکان، وێنەی پسوولەکان، تێبینی و پلانەکان) بە شێوەی لۆکاڵی لەسەر ئامێرەکەی خۆت (SQLite) هەڵدەگیرێن.
+• بۆ بەڕێوەبردنی هەژمار، پلانەکان (Pro/Free)، سنووری بەکارهێنان و کۆی گشتی باڵانسەکان، زانیارییە پێویستەکانی هەژمار (وەک ناو، ناوی بەکارهێنەر، دۆخی بەشداربوون و کورتەی باڵانس) بە شێوەی پارێزراو لەسەر خزمەتگوزاری Firebase (Google Cloud) هەڵدەگیرێن.
+• ئێمە بە هیچ شێوەیەک زانیارییەکانت نافرۆشین و هاوبەشی ناکەین لەگەڵ لایەنی سێیەم بۆ ڕیکلام.
 
-3. بەرپرسیارێتی بەکارهێنەر:
-تکایە ناوبەناو پاشەکەوتی لۆکاڵی (JSON) یان گووگڵ درایڤ بەکاربهێنە پێش سڕینەوەی ئەپەکە یان گۆڕینی مۆبایل.
+3. مۆڵەتەکانی ئامێر (App Permissions):
+• کامێرا و گەلەری: تەنها کاتێک بەکاردێت کە خۆت بتەوێت وێنەی پسوولە بخەیتە ناو تۆمارێک.
+• نۆتیفیکەیشن: تەنها بۆ بیرخەرەوە و ئاگادارکردنەوەی ئەو کاتانەی خۆت دیاریان دەکەیت.
+• گووگڵ درایڤ (ئارەزوومەندانە): ئەگەر خۆت هەژمارەکەت ببەستیتەوە، پاشەکەوتەکان تەنها لە فۆڵدەری تایبەتی ئەپەکە (appDataFolder) لە ناو درایڤی خۆتدا هەڵدەگیرێن.
 
-4. بەکارهێنانی دروست:
-ئەم ئەپلیکەیشنە بۆ ڕێکخستنی حیساباتی کەسی، پلان دانان و بیرخەرەوە دروستکراوە و لەسەر بنەمای ئاسانکاری بۆ بەکارهێنەر کار دەکات.`,
-  ar: `شروط الاستخدام والخصوصية — جزدانكم (Jzdanakam)
+4. سڕینەوەی هەژمار و مافی بەکارهێنەر (Account Deletion):
+تۆ لە هەر کاتێکدا مافی تەواوت هەیە هەژمارەکەت و هەموو داتاکانت بسڕیتەوە لە ڕێگەی: ڕێکخستن ← سڕینەوەی هەژمار، یان پەیوەندیکردن بە تیمی پشتگیریمانەوە.
 
-1. الخصوصية والبيانات:
-تُحفظ جميع بياناتك المالية وصور الفواتير محلياً على جهازك فقط. لا نقوم بجمع أو إرسال بياناتك إلى أي خوادم خارجية.
+5. بەشداربوون و سنووری بەکارهێنان:
+ئەپەکە بە خۆڕایی بەردەستە بە سنووری دیاریکراو، و بەکارهێنەران دەتوانن بە ئارەزووی خۆیان هەژمارەکەیان بەرز بکەنەوە بۆ پلانی مانگانە/ساڵانە (Pro). هیچ بڕە پارەیەک بە بێ ئاگاداری و ڕەزامەندیی بەکارهێنەر وەرناگیرێت.
 
-2. النسخ الاحتياطي عبر جوجل درايف:
-عند ربط حسابك بجوجل درايف، يتم حفظ النسخة الاحتياطية في مجلد التطبيق الخاص داخل حسابك فقط.
+6. پاراستنی منداڵان:
+ئەم ئەپلیکەیشنە بۆ کەسانی خوار تەمەنی 13 ساڵ ئامادە نەکراوە و بە ئەنقەست هیچ زانیارییەک لە منداڵان کۆناکاتەوە.
 
-3. مسؤولية المستخدم:
-يُنصح بأخذ نسخة احتياطية دورياً عبر جوجل درايف أو تصدير JSON قبل حذف التطبيق أو تغيير الهاتف.`,
+7. بەرپرسیارێتی و پەیوەندی:
+پێش سڕینەوەی ئەپ یان گۆڕینی مۆبایل، تکایە پاشەکەوتی JSON یان گووگڵ درایڤ بەکاربهێنە.
+بۆ هەر پرسیارێک یان داواکارییەک: Bexdery — 07508229696`,
+  ar: `شروط الاستخدام وسياسة الخصوصية — جزدانكم (Jzdanakam)
+آخر تحديث: 2026
+
+1. إخلاء المسؤولية المالية:
+تطبيق جزدانكم (Jzdanakam) المطور من قبل Bexdery هو أداة لتتبع وتنظيم الحسابات الشخصية والديون والتذكيرات فقط. التطبيق ليس بنكاً ولا مؤسسة مالية ولا ينفذ أي تحويلات مالية حقيقية؛ أسماء المحافظ (FIB، FastPay، Qi Card، AsiaPay، نقداً) تُستخدم فقط كتصنيفات لتسجيل حساباتك الشخصية.
+
+2. جمع البيانات والخصوصية:
+• تُحفظ سجلاتك التفصيلية وصور الفواتير والملاحظات محلياً على جهازك (SQLite).
+• لإدارة الحساب، الاشتراكات (Pro/Free)، حدود الاستخدام وملخص الأرصدة، تتم مزامنة بيانات الحساب الأساسية بأمان عبر Firebase (Google Cloud).
+• نحن لا نبيع بياناتك ولا نشاركها مع أي أطراف ثالثة لأغراض إعلانية.
+
+3. أذونات الجهاز:
+• الكاميرا والمعرض: تُستخدم فقط عند اختيارك إرفاق صورة فاتورة.
+• الإشعارات: تُستخدم فقط للتذكيرات التي تقوم بجدولتها بنفسك.
+• جوجل درايف (اختياري): تُحفظ النسخ الاحتياطية حصراً في مجلد التطبيق الخاص (appDataFolder) داخل حسابك.
+
+4. حذف الحساب والتحكم بالبيانات:
+يحق لك حذف حسابك وجميع بياناتك في أي وقت من خلال: الإعدادات ← حذف الحساب، أو التواصل مع الدعم الفني.
+
+5. خصوصية الأطفال والتواصل:
+التطبيق غير موجه لمن هم دون 13 عاماً. يُنصح بعمل نسخة احتياطية قبل حذف التطبيق. للتواصل: Bexdery — 07508229696`,
   en: `Terms of Use & Privacy Policy — Jzdanakam
+Last Updated: 2026
 
-1. Privacy & Local-First Data:
-All your financial records, receipt photos, debts, and notes are stored locally on your device. We never collect or transmit your personal data to external servers.
+1. Financial Disclaimer:
+Jzdanakam, developed by Bexdery, is a personal finance tracking, debt ledger, and reminder application. It is NOT a bank, payment processor, or licensed financial institution, and does not perform real monetary transactions. Wallet labels (FIB, FastPay, Qi Card, AsiaPay, Cash) are provided solely for personal record-keeping.
 
-2. Google Drive Backup:
-If you choose to connect Google Drive, backups are stored exclusively in your personal Google Drive appDataFolder.
+2. Data Collection & Storage:
+• Detailed transactions, receipt photos, notes, and plans are stored locally on your device using SQLite.
+• To manage account status, subscription plans (Pro/Free), usage limits, and balance summaries, essential account metadata (name, username, plan status, and summary totals) is securely synced via Firebase (Google Cloud).
+• We never sell or share your personal data with third-party advertisers.
 
-3. User Responsibility:
-Please export a JSON backup or sync with Google Drive before uninstalling the app or switching devices.`,
+3. Device Permissions:
+• Camera & Photos: Accessed only when you choose to attach a receipt image.
+• Notifications: Used solely for reminders and timers you configure.
+• Google Drive (Optional): When connected by you, backups are stored exclusively in your personal Google Drive appDataFolder.
+
+4. Account & Data Deletion:
+You can permanently delete your account and associated data at any time via Settings → Delete Account, or by contacting support.
+
+5. Subscriptions & Limits:
+Free accounts may have usage limits; Pro upgrades are optional and activated only upon user request without hidden charges.
+
+6. Children's Privacy & Contact:
+This app is not intended for children under 13. Please create a JSON or Google Drive backup before uninstalling. Contact: Bexdery — 07508229696`,
 };
 
 export const ABOUT_BEXDERY: Record<Language, { title: string; subtitle: string; body: string }> = {
