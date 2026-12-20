@@ -46,12 +46,17 @@ import { AdminUserRecord } from '../types';
 interface Props {
   visible: boolean;
   onClose: () => void;
+  initialAuthed?: boolean;
 }
 
-export const AdminPanelScreen: React.FC<Props> = ({ visible, onClose }) => {
+export const AdminPanelScreen: React.FC<Props> = ({ visible, onClose, initialAuthed = false }) => {
   const { theme, rtl, t, formatMoney } = useApp();
 
-  const [authed, setAuthed] = useState(false);
+  const [authed, setAuthed] = useState(initialAuthed);
+
+  useEffect(() => {
+    if (initialAuthed) setAuthed(true);
+  }, [initialAuthed]);
   const [adminEmail, setAdminEmail] = useState(DEFAULT_ADMIN_EMAIL);
   const [adminPass, setAdminPass] = useState('');
   const [authError, setAuthError] = useState('');

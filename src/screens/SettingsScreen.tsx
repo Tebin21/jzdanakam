@@ -30,7 +30,6 @@ import {
   LogOut,
   Moon,
   Palette,
-  Shield,
   Smartphone,
   Sun,
   Trash2,
@@ -38,7 +37,6 @@ import {
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground, ResponsiveContainer } from '../components/LiquidGlass';
-import { AdminPanelScreen } from './AdminPanelScreen';
 import {
   ABOUT_APP,
   ABOUT_BEXDERY,
@@ -95,7 +93,6 @@ export const SettingsScreen: React.FC = () => {
   const [hexInput, setHexInput] = useState(() => accentColor ?? '#007AFF');
   const [spectrumWidth, setSpectrumWidth] = useState(260);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
-  const [adminOpen, setAdminOpen] = useState(false);
 
   const toggleSection = (
     key: 'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'terms' | 'faq' | 'about' | 'aboutApp'
@@ -940,18 +937,6 @@ export const SettingsScreen: React.FC = () => {
           )}
         </GlassCard>
 
-        {/* Admin Panel Entry (Admin Login Only) */}
-        <GlassCard onPress={() => setAdminOpen(true)} style={styles.card}>
-          <View style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
-              <Shield size={18} color={theme.primary} />
-            </View>
-            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-              {t('adminPanelBtn')}
-            </Text>
-          </View>
-        </GlassCard>
-
         {/* Logout (Red) & Delete Account (Neutral) */}
         <Pressable
           onPress={signOut}
@@ -984,7 +969,6 @@ export const SettingsScreen: React.FC = () => {
           </Text>
         </Pressable>
       </ResponsiveContainer>
-      <AdminPanelScreen visible={adminOpen} onClose={() => setAdminOpen(false)} />
     </ScrollView>
   );
 };
