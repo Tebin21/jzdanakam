@@ -428,7 +428,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const formatMoney = useCallback(
     (amount: number, currency: Currency): string => {
-      if (hideAmounts) return '••••••';
+      if (hideAmounts) return '******';
       const abs = Math.abs(amount);
       const formatted =
         currency === 'IQD'
