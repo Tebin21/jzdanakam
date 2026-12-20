@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Banknote, Camera, Image as ImageIcon, Trash2, X } from 'lucide-react-native';
+import { Banknote, Camera, Check, ChevronDown, Image as ImageIcon, Plus, Trash2, X } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground } from './LiquidGlass';
 import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
@@ -27,25 +27,23 @@ interface TransactionModalProps {
   onClose: () => void;
 }
 
-const CATEGORIES = [
-  'catShopping',
-  'catFood',
-  'catBills',
-  'catTransport',
-  'catHealth',
-  'catSalary',
-  'catBusiness',
-  'catGift',
-  'catOther',
-] as const;
-
 export const TransactionModal: React.FC<TransactionModalProps> = ({
   visible,
   initialType = 'expense',
   initialWallet = 'fib',
   onClose,
 }) => {
-  const { theme, themeMode, rtl, t, createRecord } = useApp();
+  const {
+    theme,
+    themeMode,
+    rtl,
+    t,
+    createRecord,
+    categories,
+    addCategory,
+    removeCategory,
+    getCategoryLabel,
+  } = useApp();
 
   const [type, setType] = useState<TransactionType>(initialType);
   const [amountText, setAmountText] = useState('');
@@ -53,6 +51,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [walletId, setWalletId] = useState<WalletId>(initialWallet);
   const [toWalletId, setToWalletId] = useState<WalletId>('fastpay');
   const [category, setCategory] = useState<string>('catShopping');
+  const [catPickerOpen, setCatPickerOpen] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
   const [title, setTitle] = useState('');
   const [personName, setPersonName] = useState('');
   const [note, setNote] = useState('');
@@ -111,7 +111,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       title.trim() ||
       (type === 'debt_given' || type === 'debt_taken'
         ? personName.trim() || t(type === 'debt_given' ? 'typeDebtGiven' : 'typeDebtTaken')
-        : t(category as (typeof CATEGORIES)[number]));
+        : getCategoryLabel(category));
 
     setSaving(true);
     try {
@@ -130,6 +130,28 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       resetAndClose();
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleAddCustomCategory = async () => {
+    const clean = newCatName.trim();
+    if (!clean) return;
+    const created = await addCategory(clean);
+    if (created) {
+      setCategory(created.name);
+      setNewCatName('');
+      setCatPickerOpen(false);
+    }
+  };
+
+  const handleDeleteCategory = async (catId: string, catName: string) => {
+    try {
+      await removeCategory(catId);
+      if (category === catName) {
+        setCategory('catShopping');
+      }
+    } catch {
+      Alert.alert(t('category'), t('categoryInUse'));
     }
   };
 
@@ -379,35 +401,29 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   >
                     {t('category')}
                   </Text>
-                  <View style={[styles.catWrapRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                    {CATEGORIES.map((cat) => {
-                      const active = category === cat;
-                      return (
-                        <Pressable
-                          key={cat}
-                          onPress={() => setCategory(cat)}
-                          style={[
-                            styles.catChip,
-                            {
-                              backgroundColor: active ? theme.primarySoft : theme.inputBg,
-                              borderColor: active ? theme.primary : theme.glassBorder,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={{
-                              color: active ? theme.primary : theme.text,
-                              fontFamily: FONTS.bold,
-                              fontSize: 12,
-                              lineHeight: 18,
-                            }}
-                          >
-                            {t(cat)}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
+                  <Pressable
+                    onPress={() => setCatPickerOpen(true)}
+                    style={[
+                      styles.selectBox,
+                      {
+                        backgroundColor: theme.inputBg,
+                        borderColor: theme.glassBorder,
+                        flexDirection: rtl ? 'row-reverse' : 'row',
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: theme.text,
+                        fontFamily: FONTS.bold,
+                        fontSize: 15,
+                        lineHeight: 22,
+                      }}
+                    >
+                      {getCategoryLabel(category)}
+                    </Text>
+                    <ChevronDown size={18} color={theme.textMuted} />
+                  </Pressable>
                 </>
               )}
 
@@ -494,6 +510,112 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </Pressable>
           </ScrollView>
         </KeyboardAvoidingView>
+
+        {/* Category Select Picker Modal */}
+        <Modal
+          visible={catPickerOpen}
+          animationType="fade"
+          transparent
+          onRequestClose={() => setCatPickerOpen(false)}
+        >
+          <View style={styles.pickerOverlay}>
+            <GlassCard strong style={styles.pickerCard}>
+              <View style={[styles.pickerHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                <Text style={[styles.pickerTitle, { color: theme.text }]}>
+                  {t('selectCategory')}
+                </Text>
+                <Pressable
+                  onPress={() => setCatPickerOpen(false)}
+                  style={[styles.closeBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
+                >
+                  <X size={18} color={theme.text} />
+                </Pressable>
+              </View>
+
+              {/* Inline Add New Custom Category */}
+              <View style={[styles.addCatRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                <TextInput
+                  value={newCatName}
+                  onChangeText={setNewCatName}
+                  placeholder={t('newCategoryPlaceholder')}
+                  placeholderTextColor={theme.textMuted}
+                  style={[
+                    styles.addCatInput,
+                    {
+                      color: theme.text,
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.glassBorder,
+                      textAlign: rtl ? 'right' : 'left',
+                    },
+                  ]}
+                />
+                <Pressable
+                  onPress={handleAddCustomCategory}
+                  style={[styles.addCatBtn, { backgroundColor: theme.primary }]}
+                >
+                  <Plus size={16} color="#FFFFFF" />
+                  <Text style={styles.addCatBtnText}>{t('addCategory')}</Text>
+                </Pressable>
+              </View>
+
+              <ScrollView style={styles.pickerList} showsVerticalScrollIndicator={false}>
+                {categories.map((item) => {
+                  const selected = category === item.name;
+                  const canDelete = item.usageCount === 0;
+                  return (
+                    <View
+                      key={item.id}
+                      style={[
+                        styles.pickerItemRow,
+                        {
+                          flexDirection: rtl ? 'row-reverse' : 'row',
+                          backgroundColor: selected ? theme.primarySoft : theme.inputBg,
+                          borderColor: selected ? theme.primary : theme.glassBorder,
+                        },
+                      ]}
+                    >
+                      <Pressable
+                        onPress={() => {
+                          setCategory(item.name);
+                          setCatPickerOpen(false);
+                        }}
+                        style={[
+                          styles.pickerItemMain,
+                          { flexDirection: rtl ? 'row-reverse' : 'row' },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: selected ? theme.primary : theme.text,
+                            fontFamily: FONTS.bold,
+                            fontSize: 14,
+                            lineHeight: 22,
+                          }}
+                        >
+                          {getCategoryLabel(item.name)}
+                        </Text>
+                        {selected && <Check size={16} color={theme.primary} />}
+                      </Pressable>
+
+                      {canDelete ? (
+                        <Pressable
+                          onPress={() => handleDeleteCategory(item.id, item.name)}
+                          style={[styles.delCatBtn, { backgroundColor: theme.dangerSoft }]}
+                        >
+                          <Trash2 size={15} color={theme.danger} />
+                        </Pressable>
+                      ) : (
+                        <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 11 }}>
+                          ({item.usageCount})
+                        </Text>
+                      )}
+                    </View>
+                  );
+                })}
+              </ScrollView>
+            </GlassCard>
+          </View>
+        </Modal>
       </LiquidBackground>
     </Modal>
   );
@@ -590,16 +712,85 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginBottom: 10,
   },
-  catWrapRow: {
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingVertical: 4,
-  },
-  catChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+  selectBox: {
     borderRadius: 14,
     borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  pickerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'center',
+    padding: 18,
+  },
+  pickerCard: {
+    maxHeight: '78%',
+    borderRadius: 24,
+  },
+  pickerHeader: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  pickerTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 18,
+  },
+  addCatRow: {
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  addCatInput: {
+    flex: 1,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontFamily: FONTS.regular,
+    fontSize: 13,
+  },
+  addCatBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 14,
+  },
+  addCatBtnText: {
+    color: '#FFFFFF',
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+  },
+  pickerList: {
+    maxHeight: 320,
+  },
+  pickerItemRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 8,
+    gap: 8,
+  },
+  pickerItemMain: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  delCatBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   noteField: {
     borderRadius: 14,

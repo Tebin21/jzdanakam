@@ -45,6 +45,14 @@ export interface Transaction {
   createdAt: string;
 }
 
+export interface CategoryItem {
+  id: string;
+  userId: string;
+  name: string;
+  usageCount: number;
+  createdAt: string;
+}
+
 export interface BackupPayload {
   version: number;
   exportedAt: string;

@@ -2,6 +2,7 @@ import * as SQLite from 'expo-sqlite';
 import * as Crypto from 'expo-crypto';
 import {
   BackupPayload,
+  CategoryItem,
   Currency,
   Transaction,
   TransactionType,
@@ -49,6 +50,12 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
       isSettled INTEGER NOT NULL DEFAULT 0,
       settledAmount REAL NOT NULL DEFAULT 0,
       dueDate TEXT,
+      createdAt TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS categories (
+      id TEXT PRIMARY KEY NOT NULL,
+      userId TEXT NOT NULL,
+      name TEXT NOT NULL,
       createdAt TEXT NOT NULL
     );
   `);
@@ -310,6 +317,83 @@ export async function deleteTransaction(userId: string, transactionId: string): 
   }
 
   await db.runAsync('DELETE FROM transactions WHERE id = ? AND userId = ?', [transactionId, userId]);
+}
+
+const DEFAULT_CATEGORY_KEYS = [
+  'catShopping',
+  'catFood',
+  'catBills',
+  'catTransport',
+  'catHealth',
+  'catSalary',
+  'catBusiness',
+  'catGift',
+  'catOther',
+];
+
+export async function getUserCategories(userId: string): Promise<CategoryItem[]> {
+  const db = await getDb();
+  const existing = await db.getAllAsync<{ id: string; userId: string; name: string; createdAt: string }>(
+    'SELECT * FROM categories WHERE userId = ? ORDER BY createdAt ASC',
+    [userId]
+  );
+
+  if (existing.length === 0) {
+    const now = new Date().toISOString();
+    for (const key of DEFAULT_CATEGORY_KEYS) {
+      await db.runAsync(
+        'INSERT INTO categories (id, userId, name, createdAt) VALUES (?, ?, ?, ?)',
+        [generateId('cat'), userId, key, now]
+      );
+    }
+  }
+
+  return db.getAllAsync<CategoryItem>(
+    `SELECT c.id, c.userId, c.name, c.createdAt,
+            (SELECT COUNT(*) FROM transactions t WHERE t.userId = c.userId AND t.category = c.name) AS usageCount
+     FROM categories c
+     WHERE c.userId = ?
+     ORDER BY c.createdAt ASC`,
+    [userId]
+  );
+}
+
+export async function addUserCategory(userId: string, name: string): Promise<CategoryItem> {
+  const db = await getDb();
+  const clean = name.trim();
+  const existing = await db.getFirstAsync<CategoryItem>(
+    `SELECT c.id, c.userId, c.name, c.createdAt, 0 AS usageCount
+     FROM categories c WHERE c.userId = ? AND LOWER(c.name) = LOWER(?)`,
+    [userId, clean]
+  );
+  if (existing) return existing;
+
+  const id = generateId('cat');
+  const createdAt = new Date().toISOString();
+  await db.runAsync(
+    'INSERT INTO categories (id, userId, name, createdAt) VALUES (?, ?, ?, ?)',
+    [id, userId, clean, createdAt]
+  );
+  return { id, userId, name: clean, usageCount: 0, createdAt };
+}
+
+export async function deleteUserCategory(userId: string, categoryId: string): Promise<void> {
+  const db = await getDb();
+  const cat = await db.getFirstAsync<{ id: string; name: string }>(
+    'SELECT id, name FROM categories WHERE id = ? AND userId = ?',
+    [categoryId, userId]
+  );
+  if (!cat) return;
+
+  const countRow = await db.getFirstAsync<{ cnt: number }>(
+    'SELECT COUNT(*) AS cnt FROM transactions WHERE userId = ? AND category = ?',
+    [userId, cat.name]
+  );
+  if (countRow && countRow.cnt > 0) {
+    throw new Error('CATEGORY_IN_USE');
+  }
+
+  await db.runAsync('DELETE FROM categories WHERE id = ? AND userId = ?', [categoryId, userId]);
 }
 
 export async function exportUserBackup(userId: string): Promise<BackupPayload> {

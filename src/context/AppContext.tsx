@@ -2,11 +2,14 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   addTransaction,
+  addUserCategory,
   authenticateUser,
   createUserAccount,
   CreateTransactionInput,
   deleteTransaction,
+  deleteUserCategory,
   getUserById,
+  getUserCategories,
   getUserTransactions,
   getUserWallets,
   listUsers,
@@ -16,6 +19,7 @@ import {
 import { isRTL, TranslationKeys, translations } from '../i18n/translations';
 import { AppTheme, DARK_THEME, LIGHT_THEME } from '../theme/theme';
 import {
+  CategoryItem,
   Currency,
   Language,
   ThemeMode,
@@ -51,6 +55,7 @@ interface AppContextValue {
   savedUsers: User[];
   wallets: WalletBalance[];
   transactions: Transaction[];
+  categories: CategoryItem[];
   signIn: (username: string, password: string) => Promise<void>;
   signUp: (fullName: string, username: string, password: string) => Promise<void>;
   quickSelectUser: (user: User) => Promise<void>;
@@ -60,6 +65,9 @@ interface AppContextValue {
   payDebt: (transactionId: string, amount: number) => Promise<void>;
   removeTransaction: (transactionId: string) => Promise<void>;
   updateWallet: (walletId: WalletId, balanceIQD: number, balanceUSD: number) => Promise<void>;
+  addCategory: (name: string) => Promise<CategoryItem | null>;
+  removeCategory: (categoryId: string) => Promise<void>;
+  getCategoryLabel: (catName: string) => string;
   driveToken: string | null;
   driveEmail: string | null;
   googleClientId: string;
@@ -79,14 +87,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [savedUsers, setSavedUsers] = useState<User[]>([]);
   const [wallets, setWallets] = useState<WalletBalance[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [driveToken, setDriveToken] = useState<string | null>(null);
   const [driveEmail, setDriveEmail] = useState<string | null>(null);
   const [googleClientId, setGoogleClientIdState] = useState('');
 
   const loadUserData = useCallback(async (userId: string) => {
-    const [w, tx] = await Promise.all([getUserWallets(userId), getUserTransactions(userId)]);
+    const [w, tx, cats] = await Promise.all([
+      getUserWallets(userId),
+      getUserTransactions(userId),
+      getUserCategories(userId),
+    ]);
     setWallets(w);
     setTransactions(tx);
+    setCategories(cats);
   }, []);
 
   const refreshSavedUsers = useCallback(async () => {
@@ -185,6 +199,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUser(null);
     setWallets([]);
     setTransactions([]);
+    setCategories([]);
     await AsyncStorage.removeItem(KEYS.activeUser);
   }, []);
 
@@ -229,6 +244,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [user, loadUserData]
   );
 
+  const addCategory = useCallback(
+    async (name: string): Promise<CategoryItem | null> => {
+      if (!user || !name.trim()) return null;
+      const created = await addUserCategory(user.id, name);
+      await loadUserData(user.id);
+      return created;
+    },
+    [user, loadUserData]
+  );
+
+  const removeCategory = useCallback(
+    async (categoryId: string) => {
+      if (!user) return;
+      await deleteUserCategory(user.id, categoryId);
+      await loadUserData(user.id);
+    },
+    [user, loadUserData]
+  );
+
   const setGoogleClientId = useCallback((id: string) => {
     setGoogleClientIdState(id);
     AsyncStorage.setItem(KEYS.googleClientId, id);
@@ -246,6 +280,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const t = useCallback(
     (key: TranslationKeys): string => {
       return translations[language][key] ?? translations.en[key];
+    },
+    [language]
+  );
+
+  const getCategoryLabel = useCallback(
+    (catName: string): string => {
+      const dict = translations[language] as Record<string, string>;
+      return dict[catName] ?? catName;
     },
     [language]
   );
@@ -281,6 +323,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         savedUsers,
         wallets,
         transactions,
+        categories,
         signIn,
         signUp,
         quickSelectUser,
@@ -290,6 +333,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         payDebt,
         removeTransaction,
         updateWallet,
+        addCategory,
+        removeCategory,
+        getCategoryLabel,
         driveToken,
         driveEmail,
         googleClientId,
