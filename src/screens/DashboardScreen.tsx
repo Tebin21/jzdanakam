@@ -151,31 +151,39 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
           </View>
         </GlassCard>
 
-        {/* Payment Wallets: Clean Logo + Amount Grid (RTL-aware, Responsive) */}
-        <View style={[styles.sectionHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('myWallets')}</Text>
-          <Pressable onPress={() => onGoToTab('wallets')}>
-            <Text style={[styles.seeAll, { color: theme.primary }]}>{t('seeAll')}</Text>
-          </Pressable>
-        </View>
+        {/* Payment Wallets: Unified Liquid Glass Container like Top Hero Card */}
+        <GlassCard strong style={styles.paymentsContainer}>
+          <View style={[styles.sectionHeadInCard, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('myWallets')}</Text>
+            <Pressable onPress={() => onGoToTab('wallets')}>
+              <Text style={[styles.seeAll, { color: theme.primary }]}>{t('seeAll')}</Text>
+            </Pressable>
+          </View>
 
-        <View
-          style={[
-            styles.paymentGrid,
-            { flexDirection: rtl ? 'row-reverse' : 'row' },
-          ]}
-        >
-          {wallets.map((w) => {
-            const meta = WALLET_META[w.walletId];
-            const logoSource = WALLET_LOGOS[w.walletId];
-            return (
-              <View
-                key={w.walletId}
-                style={{ width: isTablet ? '31.5%' : '48.2%' }}
-              >
-                <GlassCard
+          <View
+            style={[
+              styles.paymentGrid,
+              { flexDirection: rtl ? 'row-reverse' : 'row' },
+            ]}
+          >
+            {wallets.map((w, idx) => {
+              const meta = WALLET_META[w.walletId];
+              const logoSource = WALLET_LOGOS[w.walletId];
+              const isLastOddMobile = !isTablet && wallets.length % 2 === 1 && idx === wallets.length - 1;
+              return (
+                <Pressable
+                  key={w.walletId}
                   onPress={() => onOpenAdd('expense', w.walletId)}
-                  style={styles.paymentCard}
+                  style={({ pressed }) => [
+                    styles.paymentTile,
+                    {
+                      width: isTablet ? '31.8%' : isLastOddMobile ? '100%' : '48.2%',
+                      backgroundColor: `${meta.accent}1A`,
+                      borderColor: `${meta.accent}38`,
+                      opacity: pressed ? 0.85 : 1,
+                      transform: [{ scale: pressed ? 0.98 : 1 }],
+                    },
+                  ]}
                 >
                   <View
                     style={[
@@ -193,7 +201,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                       <View
                         style={[
                           styles.cashIconBox,
-                          { backgroundColor: `${meta.accent}26`, borderColor: meta.accent },
+                          { backgroundColor: `${meta.accent}28`, borderColor: meta.accent },
                         ]}
                       >
                         <Banknote size={22} color={meta.accent} />
@@ -228,11 +236,11 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                       )}
                     </View>
                   </View>
-                </GlassCard>
-              </View>
-            );
-          })}
-        </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </GlassCard>
 
         {/* Recent Activity */}
         <View style={[styles.sectionHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
@@ -313,13 +321,22 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontFamily: FONTS.bold, fontSize: 17, lineHeight: 25 },
   seeAll: { fontFamily: FONTS.bold, fontSize: 13, lineHeight: 20 },
+  paymentsContainer: {
+    marginBottom: 18,
+  },
+  sectionHeadInCard: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
   paymentGrid: {
     flexWrap: 'wrap',
     gap: 10,
-    marginBottom: 14,
   },
-  paymentCard: {
-    borderRadius: 20,
+  paymentTile: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 11,
   },
   paymentInner: {
     alignItems: 'center',
