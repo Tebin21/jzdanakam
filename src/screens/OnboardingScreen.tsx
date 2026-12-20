@@ -97,7 +97,9 @@ export const OnboardingScreen: React.FC = () => {
     useApp();
   const { width, height } = useWindowDimensions();
   const listRef = useRef<FlatList<SlideData>>(null);
+  const surveyRef = useRef<FlatList<(typeof ONBOARDING_SURVEY)['ku'][number]>>(null);
   const [index, setIndex] = useState(0);
+  const [surveyIdx, setSurveyIdx] = useState(0);
   const [step, setStep] = useState<'slides' | 'survey'>('slides');
   const [answers, setAnswers] = useState<Record<string, number>>({});
 
@@ -286,10 +288,10 @@ export const OnboardingScreen: React.FC = () => {
               </Text>
               <Text style={[styles.surveySub, { color: theme.primary }]}>
                 {language === 'ku'
-                  ? `وەڵامدراوە: ${answeredCount} / ${questions.length}`
+                  ? `پرسیاری ${surveyIdx + 1} لە ${questions.length} • وەڵامدراوە: ${answeredCount}`
                   : language === 'ar'
-                  ? `تمت الإجابة: ${answeredCount} / ${questions.length}`
-                  : `Answered: ${answeredCount} / ${questions.length}`}
+                  ? `السؤال ${surveyIdx + 1} من ${questions.length} • المجاب: ${answeredCount}`
+                  : `Question ${surveyIdx + 1} of ${questions.length} • Answered: ${answeredCount}`}
               </Text>
               <View style={[styles.progressTrack, { backgroundColor: theme.glassBg }]}>
                 <View
@@ -304,71 +306,110 @@ export const OnboardingScreen: React.FC = () => {
               </View>
             </View>
 
-            <ScrollView
-              contentContainerStyle={styles.surveyList}
-              showsVerticalScrollIndicator={false}
-            >
-              {questions.map((q) => {
+            <FlatList
+              ref={surveyRef}
+              data={questions}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(q) => q.id}
+              onMomentumScrollEnd={(e) => {
+                const next = Math.round(e.nativeEvent.contentOffset.x / width);
+                setSurveyIdx(next);
+              }}
+              renderItem={({ item: q, index: qIdx }) => {
                 const selectedIdx = answers[q.id];
                 return (
-                  <View
-                    key={q.id}
-                    style={[
-                      styles.qCard,
-                      {
-                        backgroundColor: theme.glassBg,
-                        borderColor: selectedIdx !== undefined ? theme.primary + '66' : theme.glassBorder,
-                      },
-                    ]}
-                  >
-                    <Text
+                  <View style={[styles.surveySlide, { width }]}>
+                    <View
                       style={[
-                        styles.qText,
-                        { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                        styles.qCard,
+                        {
+                          backgroundColor: theme.glassBg,
+                          borderColor:
+                            selectedIdx !== undefined ? theme.primary + '66' : theme.glassBorder,
+                        },
                       ]}
                     >
-                      {q.question}
-                    </Text>
+                      <Text
+                        style={[
+                          styles.qText,
+                          { color: theme.text, textAlign: 'center' },
+                        ]}
+                      >
+                        {q.question}
+                      </Text>
 
-                    <View style={styles.optionsGrid}>
-                      {q.options.map((opt, oIdx) => {
-                        const isSel = selectedIdx === oIdx;
-                        return (
-                          <Pressable
-                            key={oIdx}
-                            onPress={() => setAnswers((prev) => ({ ...prev, [q.id]: oIdx }))}
-                            style={[
-                              styles.optBtn,
-                              {
-                                flexDirection: rtl ? 'row-reverse' : 'row',
-                                backgroundColor: isSel ? theme.primarySoft : theme.inputBg,
-                                borderColor: isSel ? theme.primary : theme.glassBorder,
-                              },
-                            ]}
-                          >
-                            <Text
+                      <View style={styles.optionsGrid}>
+                        {q.options.map((opt, oIdx) => {
+                          const isSel = selectedIdx === oIdx;
+                          return (
+                            <Pressable
+                              key={oIdx}
+                              onPress={() => {
+                                setAnswers((prev) => ({ ...prev, [q.id]: oIdx }));
+                                if (qIdx < questions.length - 1) {
+                                  setTimeout(() => {
+                                    surveyRef.current?.scrollToIndex({
+                                      index: qIdx + 1,
+                                      animated: true,
+                                    });
+                                    setSurveyIdx(qIdx + 1);
+                                  }, 220);
+                                }
+                              }}
                               style={[
-                                styles.optText,
+                                styles.optBtn,
                                 {
-                                  color: isSel ? theme.primary : theme.textSecondary,
-                                  textAlign: rtl ? 'right' : 'left',
-                                  flex: 1,
+                                  flexDirection: rtl ? 'row-reverse' : 'row',
+                                  backgroundColor: isSel ? theme.primarySoft : theme.inputBg,
+                                  borderColor: isSel ? theme.primary : theme.glassBorder,
                                 },
                               ]}
                             >
-                              {opt}
-                            </Text>
-                            {isSel && <Check size={16} color={theme.primary} />}
-                          </Pressable>
-                        );
-                      })}
+                              <Text
+                                style={[
+                                  styles.optText,
+                                  {
+                                    color: isSel ? theme.primary : theme.textSecondary,
+                                    textAlign: rtl ? 'right' : 'left',
+                                    flex: 1,
+                                  },
+                                ]}
+                              >
+                                {opt}
+                              </Text>
+                              {isSel && <Check size={16} color={theme.primary} />}
+                            </Pressable>
+                          );
+                        })}
+                      </View>
                     </View>
                   </View>
                 );
-              })}
-            </ScrollView>
+              }}
+            />
 
             <View style={styles.footer}>
+              <View style={styles.dots}>
+                {questions.map((q, i) => (
+                  <View
+                    key={q.id}
+                    style={[
+                      styles.dot,
+                      {
+                        width: i === surveyIdx ? 20 : 7,
+                        backgroundColor:
+                          answers[q.id] !== undefined || i === surveyIdx
+                            ? theme.primary
+                            : theme.textMuted,
+                        opacity: i === surveyIdx ? 1 : answers[q.id] !== undefined ? 0.7 : 0.3,
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+
               <Pressable
                 onPress={handleFinishSurvey}
                 disabled={!allAnswered}
@@ -575,19 +616,19 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 99,
   },
-  surveyList: {
-    paddingHorizontal: 18,
-    paddingBottom: 18,
-    gap: 12,
-    maxWidth: 560,
-    alignSelf: 'center',
-    width: '100%',
+  surveySlide: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
   },
   qCard: {
-    borderRadius: 20,
+    borderRadius: 24,
     borderWidth: 1.2,
-    padding: 14,
-    gap: 10,
+    padding: 18,
+    gap: 14,
+    maxWidth: 520,
+    width: '100%',
+    alignSelf: 'center',
   },
   qText: {
     fontFamily: FONTS.bold,
