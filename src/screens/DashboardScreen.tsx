@@ -15,6 +15,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Eye,
+  EyeOff,
   HandCoins,
   Moon,
   Sun,
@@ -32,8 +34,20 @@ interface Props {
 }
 
 export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoToTab }) => {
-  const { user, theme, themeMode, toggleTheme, rtl, language, t, wallets, transactions, formatMoney } =
-    useApp();
+  const {
+    user,
+    theme,
+    themeMode,
+    toggleTheme,
+    rtl,
+    language,
+    t,
+    wallets,
+    transactions,
+    hideAmounts,
+    toggleHideAmounts,
+    formatMoney,
+  } = useApp();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
 
@@ -255,9 +269,22 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
 
         {/* Total Balance Liquid Glass Hero Card */}
         <GlassCard strong style={styles.heroCard}>
-          <Text style={[styles.heroLabel, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
-            {t('totalBalance')}
-          </Text>
+          <View style={[styles.heroTopRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <Text style={[styles.heroLabel, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
+              {t('totalBalance')}
+            </Text>
+            <Pressable
+              onPress={toggleHideAmounts}
+              hitSlop={10}
+              style={styles.eyeBtn}
+            >
+              {hideAmounts ? (
+                <EyeOff size={18} color={theme.textMuted} />
+              ) : (
+                <Eye size={18} color={theme.textMuted} />
+              )}
+            </Pressable>
+          </View>
           <Text style={[styles.heroIQD, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
             {formatMoney(stats.totalIQD, 'IQD')}
           </Text>
@@ -515,6 +542,13 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   heroCard: { marginBottom: 18 },
+  heroTopRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  eyeBtn: {
+    padding: 4,
+  },
   heroLabel: { fontFamily: FONTS.bold, fontSize: 13, lineHeight: 20 },
   heroIQD: { fontFamily: FONTS.bold, fontSize: 30, marginTop: 2, lineHeight: 38 },
   heroUSD: { fontFamily: FONTS.bold, fontSize: 15, marginTop: 2, lineHeight: 22 },

@@ -37,6 +37,7 @@ const KEYS = {
   driveToken: '@jzdanakam_drive_token',
   driveEmail: '@jzdanakam_drive_email',
   googleClientId: '@jzdanakam_google_client_id',
+  hideAmounts: '@jzdanakam_hide_amounts',
 };
 
 interface AppContextValue {
@@ -73,6 +74,8 @@ interface AppContextValue {
   googleClientId: string;
   setGoogleClientId: (id: string) => void;
   setDriveAuth: (token: string | null, email: string | null) => void;
+  hideAmounts: boolean;
+  toggleHideAmounts: () => void;
   formatMoney: (amount: number, currency: Currency) => string;
 }
 
@@ -91,6 +94,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [driveToken, setDriveToken] = useState<string | null>(null);
   const [driveEmail, setDriveEmail] = useState<string | null>(null);
   const [googleClientId, setGoogleClientIdState] = useState('');
+  const [hideAmounts, setHideAmounts] = useState(false);
 
   const loadUserData = useCallback(async (userId: string) => {
     const [w, tx, cats] = await Promise.all([
@@ -111,7 +115,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     (async () => {
       try {
-        const [savedTheme, savedLang, savedOnboard, savedUserId, dToken, dEmail, clientId] =
+        const [savedTheme, savedLang, savedOnboard, savedUserId, dToken, dEmail, clientId, hidden] =
           await Promise.all([
             AsyncStorage.getItem(KEYS.theme),
             AsyncStorage.getItem(KEYS.lang),
@@ -120,6 +124,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             AsyncStorage.getItem(KEYS.driveToken),
             AsyncStorage.getItem(KEYS.driveEmail),
             AsyncStorage.getItem(KEYS.googleClientId),
+            AsyncStorage.getItem(KEYS.hideAmounts),
           ]);
 
         if (savedTheme === 'light' || savedTheme === 'dark') setThemeModeState(savedTheme);
@@ -130,6 +135,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (dToken) setDriveToken(dToken);
         if (dEmail) setDriveEmail(dEmail);
         if (clientId) setGoogleClientIdState(clientId);
+        if (hidden === 'true') setHideAmounts(true);
 
         await refreshSavedUsers();
 
@@ -292,15 +298,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [language]
   );
 
-  const formatMoney = useCallback((amount: number, currency: Currency): string => {
-    const abs = Math.abs(amount);
-    const formatted =
-      currency === 'IQD'
-        ? Math.round(abs).toLocaleString('en-US')
-        : abs.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-    const sign = amount < 0 ? '-' : '';
-    return currency === 'IQD' ? `${sign}${formatted} IQD` : `${sign}$${formatted}`;
+  const toggleHideAmounts = useCallback(() => {
+    setHideAmounts((prev) => {
+      const next = !prev;
+      AsyncStorage.setItem(KEYS.hideAmounts, next ? 'true' : 'false');
+      return next;
+    });
   }, []);
+
+  const formatMoney = useCallback(
+    (amount: number, currency: Currency): string => {
+      if (hideAmounts) return '••••••';
+      const abs = Math.abs(amount);
+      const formatted =
+        currency === 'IQD'
+          ? Math.round(abs).toLocaleString('en-US')
+          : abs.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      const sign = amount < 0 ? '-' : '';
+      return currency === 'IQD' ? `${sign}${formatted} IQD` : `${sign}$${formatted}`;
+    },
+    [hideAmounts]
+  );
 
   const theme = themeMode === 'dark' ? DARK_THEME : LIGHT_THEME;
   const rtl = isRTL(language);
@@ -341,6 +359,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         googleClientId,
         setGoogleClientId,
         setDriveAuth,
+        hideAmounts,
+        toggleHideAmounts,
         formatMoney,
       }}
     >
