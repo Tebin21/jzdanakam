@@ -252,22 +252,53 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   const slotWidth = barWidth / (maxSlot + 1);
   const barHeight = 68;
 
-  // Build smooth SVG U-notch path hugging the raised + orb at fabSlot
+  // Build smooth SVG U-notch path centered exactly under the + orb at fabSlot
   const notchPath = (() => {
     const W = barWidth;
     const H = barHeight;
     const R = 24;
     const B = 22;
-    const cx = (fabSlot + 0.5) * slotWidth;
-    const nx = Math.max(R + 36, Math.min(W - R - 36, cx));
-    const nh = 44;
-    const nd = 30;
+    const innerSlotW = (W - 8) / (maxSlot + 1);
+    const nx = 4 + (fabSlot + 0.5) * innerSlotW;
+    const nh = 38;
+    const nd = 35;
+
+    if (fabSlot === 0) {
+      // Smooth left-end cradle
+      return [
+        `M 0 ${R + 10}`,
+        `C 0 ${nd}, ${nx - 18} ${nd}, ${nx} ${nd}`,
+        `C ${nx + 24} ${nd}, ${nx + 22} 0, ${nx + nh} 0`,
+        `L ${W - R} 0`,
+        `Q ${W} 0 ${W} ${R}`,
+        `L ${W} ${H - B}`,
+        `Q ${W} ${H} ${W - B} ${H}`,
+        `L ${B} ${H}`,
+        `Q 0 ${H} 0 ${H - B}`,
+        `Z`,
+      ].join(' ');
+    }
+    if (fabSlot === maxSlot) {
+      // Smooth right-end cradle
+      return [
+        `M 0 ${R}`,
+        `Q 0 0 ${R} 0`,
+        `L ${nx - nh} 0`,
+        `C ${nx - 22} 0, ${nx - 24} ${nd}, ${nx} ${nd}`,
+        `C ${nx + 18} ${nd}, ${W} ${nd}, ${W} ${R + 10}`,
+        `L ${W} ${H - B}`,
+        `Q ${W} ${H} ${W - B} ${H}`,
+        `L ${B} ${H}`,
+        `Q 0 ${H} 0 ${H - B}`,
+        `Z`,
+      ].join(' ');
+    }
     return [
       `M 0 ${R}`,
       `Q 0 0 ${R} 0`,
       `L ${nx - nh} 0`,
-      `C ${nx - 24} 0, ${nx - 26} ${nd}, ${nx} ${nd}`,
-      `C ${nx + 26} ${nd}, ${nx + 24} 0, ${nx + nh} 0`,
+      `C ${nx - 22} 0, ${nx - 24} ${nd}, ${nx} ${nd}`,
+      `C ${nx + 24} ${nd}, ${nx + 22} 0, ${nx + nh} 0`,
       `L ${W - R} 0`,
       `Q ${W} 0 ${W} ${R}`,
       `L ${W} ${H - B}`,
@@ -515,7 +546,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
     height: 68,
     overflow: 'visible',
   },
@@ -523,27 +554,29 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 7,
-    paddingHorizontal: 4,
-    borderRadius: 22,
+    paddingVertical: 6,
+    paddingHorizontal: 2,
+    marginHorizontal: 2,
+    borderRadius: 20,
     gap: 2,
   },
   tabLabel: {
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 10.5,
+    lineHeight: 15,
   },
   fabSlotWrap: {
     flex: 1,
+    height: 68,
     alignItems: 'center',
     justifyContent: 'flex-start',
     overflow: 'visible',
   },
   fabOuter: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    borderWidth: 3.5,
-    marginTop: -34,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 3,
+    marginTop: -26,
     overflow: 'hidden',
     zIndex: 40,
     shadowOffset: { width: 0, height: 8 },
