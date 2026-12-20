@@ -35,6 +35,15 @@ function toFirestoreFields(obj) {
   return fields;
 }
 
+async function parseFirebaseError(res) {
+  try {
+    const errJson = await res.json();
+    return errJson?.error?.message || `HTTP ${res.status}`;
+  } catch {
+    return `HTTP ${res.status}`;
+  }
+}
+
 async function patchFirestore(docPath, data) {
   const url = `https://firestore.googleapis.com/v1/projects/${fbCfg.projectId}/databases/(default)/documents/${docPath}?key=${fbCfg.apiKey}`;
   const res = await fetch(url, {
@@ -42,13 +51,21 @@ async function patchFirestore(docPath, data) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ fields: toFirestoreFields(data) }),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) {
+    const msg = await parseFirebaseError(res);
+    showToast(`هەڵەی Firebase (${res.status}): ${msg}`, true);
+    throw new Error(`${res.status}: ${msg}`);
+  }
 }
 
 async function deleteFirestore(docPath) {
   const url = `https://firestore.googleapis.com/v1/projects/${fbCfg.projectId}/databases/(default)/documents/${docPath}?key=${fbCfg.apiKey}`;
   const res = await fetch(url, { method: 'DELETE' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) {
+    const msg = await parseFirebaseError(res);
+    showToast(`هەڵەی Firebase (${res.status}): ${msg}`, true);
+    throw new Error(`${res.status}: ${msg}`);
+  }
 }
 
 async function fetchGlobalPolicy() {
@@ -85,8 +102,9 @@ async function fetchUsers() {
     const url = `https://firestore.googleapis.com/v1/projects/${fbCfg.projectId}/databases/(default)/documents/users?pageSize=200&key=${fbCfg.apiKey}`;
     const res = await fetch(url);
     if (!res.ok) {
+      const errMsg = await parseFirebaseError(res);
       statusEl.innerHTML = `<span class="dot error"></span><span>Firestore Error (${res.status})</span>`;
-      showToast(`هەڵەی پەیوەندی بە Firebase (${res.status})`, true);
+      showToast(`هەڵەی Firebase (${res.status}): ${errMsg}`, true);
       renderAll();
       return;
     }
