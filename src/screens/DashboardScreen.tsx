@@ -402,96 +402,98 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
           </View>
         </GlassCard>
 
-        {/* Payment Wallets: Unified Liquid Glass Container like Top Hero Card */}
-        <GlassCard strong style={styles.paymentsContainer}>
-          <View style={[styles.sectionHeadInCard, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('myWallets')}</Text>
-            <Pressable onPress={() => onGoToTab('wallets')}>
-              <Text style={[styles.seeAll, { color: theme.primary }]}>{t('seeAll')}</Text>
-            </Pressable>
-          </View>
+        {/* Payment Wallets: Unified Liquid Glass Container (hidden when only Cash is active) */}
+        {activeWallets.some((w) => w.walletId !== 'cash') && (
+          <GlassCard strong style={styles.paymentsContainer}>
+            <View style={[styles.sectionHeadInCard, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('myWallets')}</Text>
+              <Pressable onPress={() => onGoToTab('wallets')}>
+                <Text style={[styles.seeAll, { color: theme.primary }]}>{t('seeAll')}</Text>
+              </Pressable>
+            </View>
 
-          <View
-            style={[
-              styles.paymentGrid,
-              { flexDirection: rtl ? 'row-reverse' : 'row' },
-            ]}
-          >
-            {activeWallets.map((w, idx) => {
-              const meta = WALLET_META[w.walletId];
-              const logoSource = WALLET_LOGOS[w.walletId];
-              const isLastOddMobile = !isTablet && activeWallets.length % 2 === 1 && idx === activeWallets.length - 1;
-              return (
-                <Pressable
-                  key={w.walletId}
-                  onPress={() => onOpenAdd('expense', w.walletId)}
-                  style={({ pressed }) => [
-                    styles.paymentTile,
-                    {
-                      width: isTablet ? '31.8%' : isLastOddMobile ? '100%' : '48.2%',
-                      backgroundColor: `${meta.accent}1A`,
-                      borderColor: `${meta.accent}38`,
-                      opacity: pressed ? 0.85 : 1,
-                      transform: [{ scale: pressed ? 0.98 : 1 }],
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.paymentInner,
-                      { flexDirection: rtl ? 'row-reverse' : 'row' },
+            <View
+              style={[
+                styles.paymentGrid,
+                { flexDirection: rtl ? 'row-reverse' : 'row' },
+              ]}
+            >
+              {activeWallets.map((w, idx) => {
+                const meta = WALLET_META[w.walletId];
+                const logoSource = WALLET_LOGOS[w.walletId];
+                const isLastOddMobile = !isTablet && activeWallets.length % 2 === 1 && idx === activeWallets.length - 1;
+                return (
+                  <Pressable
+                    key={w.walletId}
+                    onPress={() => onOpenAdd('expense', w.walletId)}
+                    style={({ pressed }) => [
+                      styles.paymentTile,
+                      {
+                        width: isTablet ? '31.8%' : isLastOddMobile ? '100%' : '48.2%',
+                        backgroundColor: `${meta.accent}1A`,
+                        borderColor: `${meta.accent}38`,
+                        opacity: pressed ? 0.85 : 1,
+                        transform: [{ scale: pressed ? 0.98 : 1 }],
+                      },
                     ]}
                   >
-                    {logoSource ? (
-                      <Image
-                        source={logoSource}
-                        style={[styles.paymentLogo, { borderColor: theme.glassBorder }]}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <View
-                        style={[
-                          styles.cashIconBox,
-                          { backgroundColor: `${meta.accent}28`, borderColor: meta.accent },
-                        ]}
-                      >
-                        <Banknote size={22} color={meta.accent} />
-                      </View>
-                    )}
-
                     <View
-                      style={{
-                        flex: 1,
-                        alignItems: rtl ? 'flex-end' : 'flex-start',
-                      }}
+                      style={[
+                        styles.paymentInner,
+                        { flexDirection: rtl ? 'row-reverse' : 'row' },
+                      ]}
                     >
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.paymentAmount,
-                          { color: theme.text, textAlign: rtl ? 'right' : 'left' },
-                        ]}
+                      {logoSource ? (
+                        <Image
+                          source={logoSource}
+                          style={[styles.paymentLogo, { borderColor: theme.glassBorder }]}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <View
+                          style={[
+                            styles.cashIconBox,
+                            { backgroundColor: `${meta.accent}28`, borderColor: meta.accent },
+                          ]}
+                        >
+                          <Banknote size={22} color={meta.accent} />
+                        </View>
+                      )}
+
+                      <View
+                        style={{
+                          flex: 1,
+                          alignItems: rtl ? 'flex-end' : 'flex-start',
+                        }}
                       >
-                        {formatMoney(w.balanceIQD, 'IQD')}
-                      </Text>
-                      {w.balanceUSD !== 0 && (
                         <Text
                           numberOfLines={1}
                           style={[
-                            styles.paymentUSD,
-                            { color: meta.accent, textAlign: rtl ? 'right' : 'left' },
+                            styles.paymentAmount,
+                            { color: theme.text, textAlign: rtl ? 'right' : 'left' },
                           ]}
                         >
-                          {formatMoney(w.balanceUSD, 'USD')}
+                          {formatMoney(w.balanceIQD, 'IQD')}
                         </Text>
-                      )}
+                        {w.balanceUSD !== 0 && (
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.paymentUSD,
+                              { color: meta.accent, textAlign: rtl ? 'right' : 'left' },
+                            ]}
+                          >
+                            {formatMoney(w.balanceUSD, 'USD')}
+                          </Text>
+                        )}
+                      </View>
                     </View>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        </GlassCard>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </GlassCard>
+        )}
 
         {/* Recent Activity */}
         <View style={[styles.sectionHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
