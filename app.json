@@ -8,6 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "icon": "./assets/icon-ios.png",
       "supportsTablet": true,
       "bundleIdentifier": "com.jzdanakam.app",
       "infoPlist": {
@@ -16,12 +17,11 @@
       }
     },
     "android": {
+      "icon": "./assets/icon-android.png",
       "package": "com.jzdanakam.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0A192F",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/icon-android.png"
       },
       "predictiveBackGestureEnabled": false
     },
