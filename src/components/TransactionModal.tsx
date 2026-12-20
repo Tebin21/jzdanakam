@@ -45,14 +45,21 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     removeCategory,
     getCategoryLabel,
     enabledWallets,
+    wallets,
+    formatMoney,
   } = useApp();
 
-  const [type, setType] = useState<TransactionType>(initialType);
+  const hasMultipleWallets = enabledWallets.length > 1;
+  const [type, setType] = useState<TransactionType>(
+    !hasMultipleWallets && initialType === 'transfer' ? 'expense' : initialType
+  );
   const [amountText, setAmountText] = useState('');
   const currency: Currency = 'IQD';
   const [walletId, setWalletId] = useState<WalletId>(
     enabledWallets.includes(initialWallet) ? initialWallet : enabledWallets[0] ?? 'cash'
   );
+  const cashWallet = wallets.find((w) => w.walletId === (enabledWallets[0] ?? 'cash'));
+  const availableCashIQD = cashWallet?.balanceIQD ?? 0;
   const [toWalletId, setToWalletId] = useState<WalletId>('fastpay');
   const [category, setCategory] = useState<string>('catShopping');
   const [catPickerOpen, setCatPickerOpen] = useState(false);
@@ -167,7 +174,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     { id: 'income', label: t('typeIncome'), color: theme.success },
     { id: 'debt_given', label: t('typeDebtGiven'), color: theme.warning },
     { id: 'debt_taken', label: t('typeDebtTaken'), color: theme.info },
-    { id: 'transfer', label: t('typeTransfer'), color: theme.primary },
+    ...(hasMultipleWallets
+      ? [{ id: 'transfer' as TransactionType, label: t('typeTransfer'), color: theme.primary }]
+      : []),
   ];
 
   const walletList: WalletId[] = enabledWallets;
@@ -369,89 +378,105 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               )}
             </GlassCard>
 
-            {/* Wallet Selector (FIB, FastPay, Qi, AsiaPay, Cash) - Single Row Logos Only */}
-            <GlassCard style={styles.sectionCard}>
-              <Text style={[styles.label, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
-                {type === 'transfer' ? t('fromWallet') : t('wallet')}
-              </Text>
-              <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                {walletList.map((wid) => {
-                  const meta = WALLET_META[wid];
-                  const logoSource = WALLET_LOGOS[wid];
-                  const active = walletId === wid;
-                  return (
-                    <Pressable
-                      key={wid}
-                      onPress={() => setWalletId(wid)}
+            {/* Wallet Selector (Shown only when multiple wallets enabled; otherwise show Available Cash Now) */}
+            {hasMultipleWallets ? (
+              <GlassCard style={styles.sectionCard}>
+                <Text style={[styles.label, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
+                  {type === 'transfer' ? t('fromWallet') : t('wallet')}
+                </Text>
+                <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  {walletList.map((wid) => {
+                    const meta = WALLET_META[wid];
+                    const logoSource = WALLET_LOGOS[wid];
+                    const active = walletId === wid;
+                    return (
+                      <Pressable
+                        key={wid}
+                        onPress={() => setWalletId(wid)}
+                        style={[
+                          styles.walletLogoBtn,
+                          {
+                            borderColor: active ? meta.accent : theme.glassBorder,
+                            borderWidth: active ? 2.5 : 1,
+                            backgroundColor: active ? `${meta.accent}24` : theme.inputBg,
+                            transform: [{ scale: active ? 1.04 : 1 }],
+                          },
+                        ]}
+                      >
+                        {logoSource ? (
+                          <Image
+                            source={logoSource}
+                            style={styles.walletLogoImg}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <Banknote size={24} color={active ? meta.accent : theme.textSecondary} />
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {type === 'transfer' && (
+                  <>
+                    <Text
                       style={[
-                        styles.walletLogoBtn,
-                        {
-                          borderColor: active ? meta.accent : theme.glassBorder,
-                          borderWidth: active ? 2.5 : 1,
-                          backgroundColor: active ? `${meta.accent}24` : theme.inputBg,
-                          transform: [{ scale: active ? 1.04 : 1 }],
-                        },
+                        styles.label,
+                        { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left', marginTop: 14 },
                       ]}
                     >
-                      {logoSource ? (
-                        <Image
-                          source={logoSource}
-                          style={styles.walletLogoImg}
-                          resizeMode="cover"
-                        />
-                      ) : (
-                        <Banknote size={24} color={active ? meta.accent : theme.textSecondary} />
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {type === 'transfer' && (
-                <>
-                  <Text
-                    style={[
-                      styles.label,
-                      { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left', marginTop: 14 },
-                    ]}
-                  >
-                    {t('toWallet')}
-                  </Text>
-                  <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                    {walletList.map((wid) => {
-                      const meta = WALLET_META[wid];
-                      const logoSource = WALLET_LOGOS[wid];
-                      const active = toWalletId === wid;
-                      return (
-                        <Pressable
-                          key={wid}
-                          onPress={() => setToWalletId(wid)}
-                          style={[
-                            styles.walletLogoBtn,
-                            {
-                              borderColor: active ? meta.accent : theme.glassBorder,
-                              borderWidth: active ? 2.5 : 1,
-                              backgroundColor: active ? `${meta.accent}24` : theme.inputBg,
-                              transform: [{ scale: active ? 1.04 : 1 }],
-                            },
-                          ]}
-                        >
-                          {logoSource ? (
-                            <Image
-                              source={logoSource}
-                              style={styles.walletLogoImg}
-                              resizeMode="cover"
-                            />
-                          ) : (
-                            <Banknote size={24} color={active ? meta.accent : theme.textSecondary} />
-                          )}
-                        </Pressable>
-                      );
-                    })}
+                      {t('toWallet')}
+                    </Text>
+                    <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                      {walletList.map((wid) => {
+                        const meta = WALLET_META[wid];
+                        const logoSource = WALLET_LOGOS[wid];
+                        const active = toWalletId === wid;
+                        return (
+                          <Pressable
+                            key={wid}
+                            onPress={() => setToWalletId(wid)}
+                            style={[
+                              styles.walletLogoBtn,
+                              {
+                                borderColor: active ? meta.accent : theme.glassBorder,
+                                borderWidth: active ? 2.5 : 1,
+                                backgroundColor: active ? `${meta.accent}24` : theme.inputBg,
+                                transform: [{ scale: active ? 1.04 : 1 }],
+                              },
+                            ]}
+                          >
+                            {logoSource ? (
+                              <Image
+                                source={logoSource}
+                                style={styles.walletLogoImg}
+                                resizeMode="cover"
+                              />
+                            ) : (
+                              <Banknote size={24} color={active ? meta.accent : theme.textSecondary} />
+                            )}
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </>
+                )}
+              </GlassCard>
+            ) : (
+              <GlassCard style={styles.sectionCard}>
+                <View style={[styles.availableCashRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  <View style={[styles.availableCashLeft, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                    <Banknote size={20} color={theme.primary} />
+                    <Text style={{ color: theme.textSecondary, fontFamily: FONTS.bold, fontSize: 13 }}>
+                      {t('availableCashNow')}
+                    </Text>
                   </View>
-                </>
-              )}
-            </GlassCard>
+                  <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>
+                    {formatMoney(availableCashIQD, 'IQD')}
+                  </Text>
+                </View>
+              </GlassCard>
+            )}
 
             {/* Title, Person, Category, & Long Notes */}
             <GlassCard style={styles.sectionCard}>
@@ -895,6 +920,14 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 11,
+  },
+  availableCashRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  availableCashLeft: {
+    alignItems: 'center',
+    gap: 8,
   },
   textField: {
     borderRadius: 14,
