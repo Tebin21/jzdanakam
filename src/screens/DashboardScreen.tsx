@@ -142,7 +142,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
   const timeString = `${String(h12).padStart(2, '0')}:${String(nowTime.getMinutes()).padStart(
     2,
     '0'
-  )}:${String(nowTime.getSeconds()).padStart(2, '0')} ${ampm}`;
+  )} ${ampm}`;
   const headerDateLabel = selectedDateKey ?? new Date().toISOString().slice(0, 10);
 
   return (
