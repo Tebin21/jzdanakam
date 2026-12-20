@@ -12,7 +12,6 @@ import {
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Notifications from 'expo-notifications';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import {
@@ -125,23 +124,46 @@ export const AuthScreen: React.FC = () => {
     setFpExpiresAt(Date.now() + 10 * 60 * 1000);
     setFpStep('verify');
 
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title:
-          language === 'ku'
-            ? 'کۆدی گەڕاندنەوەی وشەی نهێنی'
-            : language === 'ar'
-            ? 'رمز استعادة كلمة المرور'
-            : 'Password Reset Code',
-        body:
-          language === 'ku'
-            ? `کۆدەکەت بۆ هەژماری @${matched.username}: ${code}`
-            : language === 'ar'
-            ? `رمزك لحساب @${matched.username}: ${code}`
-            : `Your code for @${matched.username}: ${code}`,
-      },
-      trigger: null,
-    }).catch(() => {});
+    let notified = false;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const Notifications = require('expo-notifications');
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title:
+            language === 'ku'
+              ? 'کۆدی گەڕاندنەوەی وشەی نهێنی'
+              : language === 'ar'
+              ? 'رمز استعادة كلمة المرور'
+              : 'Password Reset Code',
+          body:
+            language === 'ku'
+              ? `کۆدەکەت بۆ هەژماری @${matched.username}: ${code}`
+              : language === 'ar'
+              ? `رمزك لحساب @${matched.username}: ${code}`
+              : `Your code for @${matched.username}: ${code}`,
+        },
+        trigger: null,
+      });
+      notified = true;
+    } catch {
+      notified = false;
+    }
+
+    if (!notified) {
+      Alert.alert(
+        language === 'ku'
+          ? 'کۆدی دڵنیاکردنەوە'
+          : language === 'ar'
+          ? 'رمز التحقق'
+          : 'Verification Code',
+        language === 'ku'
+          ? `کۆدەکەت بۆ هەژماری @${matched.username}: ${code}`
+          : language === 'ar'
+          ? `رمزك لحساب @${matched.username}: ${code}`
+          : `Your code for @${matched.username}: ${code}`
+      );
+    }
   };
 
   const handleConfirmReset = async () => {
