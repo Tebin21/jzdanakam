@@ -66,8 +66,6 @@ async function fetchGlobalPolicy() {
     el('globalTotal').value = num('defaultTotalLimit', -1);
     el('supportPhone').value = str('supportPhone', '07508229696');
     el('globalNotice').value = str('globalNotice', '');
-    el('priceMonthly').value = num('priceMonthly', 10000);
-    el('priceYearly').value = num('priceYearly', 80000);
     el('maintenanceMode').checked = bool('maintenanceMode');
   } catch {}
 }
@@ -554,8 +552,6 @@ el('saveSystemCfgBtn').onclick = async () => {
   await patchFirestore('admin_config/global_policy', {
     supportPhone: el('supportPhone').value.trim(),
     globalNotice: el('globalNotice').value.trim(),
-    priceMonthly: parseInt(el('priceMonthly').value, 10) || 10000,
-    priceYearly: parseInt(el('priceYearly').value, 10) || 80000,
     maintenanceMode: el('maintenanceMode').checked,
     updatedAt: new Date().toISOString(),
   });

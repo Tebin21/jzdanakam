@@ -172,8 +172,8 @@ export const TERMS_TEXT: Record<Language, string> = {
 4. سڕینەوەی هەژمار و مافی بەکارهێنەر (Account Deletion):
 تۆ لە هەر کاتێکدا مافی تەواوت هەیە هەژمارەکەت و هەموو داتاکانت بسڕیتەوە لە ڕێگەی: ڕێکخستن ← سڕینەوەی هەژمار، یان پەیوەندیکردن بە تیمی پشتگیریمانەوە.
 
-5. بەشداربوون و سنووری بەکارهێنان:
-ئەپەکە بە خۆڕایی بەردەستە بە سنووری دیاریکراو، و بەکارهێنەران دەتوانن بە ئارەزووی خۆیان هەژمارەکەیان بەرز بکەنەوە بۆ پلانی مانگانە/ساڵانە (Pro). هیچ بڕە پارەیەک بە بێ ئاگاداری و ڕەزامەندیی بەکارهێنەر وەرناگیرێت.
+5. سنووری بەکارهێنان و پشتگیری:
+ئەپەکە بە خۆڕایی بەردەستە بە سنووری دیاریکراو. کاتێک سنووری بەکارهێنان تەواو دەبێت، دەتوانیت پەیوەندی بەم ژمارەیەوە بکەیت بۆ هاوکاری و بەرزکردنەوەی سنوور: 07508229696.
 
 6. پاراستنی منداڵان:
 ئەم ئەپلیکەیشنە بۆ کەسانی خوار تەمەنی 13 ساڵ ئامادە نەکراوە و بە ئەنقەست هیچ زانیارییەک لە منداڵان کۆناکاتەوە.
@@ -221,8 +221,8 @@ Jzdanakam, developed by Bexdery, is a personal finance tracking, debt ledger, an
 4. Account & Data Deletion:
 You can permanently delete your account and associated data at any time via Settings → Delete Account, or by contacting support.
 
-5. Subscriptions & Limits:
-Free accounts may have usage limits; Pro upgrades are optional and activated only upon user request without hidden charges.
+5. Usage Limits & Support:
+The app is free to use within standard limits. When your usage limit is reached, you may contact support at 07508229696 for assistance.
 
 6. Children's Privacy & Contact:
 This app is not intended for children under 13. Please create a JSON or Google Drive backup before uninstalling. Contact: Bexdery — 07508229696`,
