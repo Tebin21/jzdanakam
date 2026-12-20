@@ -14,10 +14,10 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Camera, Image as ImageIcon, Trash2, X } from 'lucide-react-native';
+import { Banknote, Camera, Image as ImageIcon, Trash2, X } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground } from './LiquidGlass';
-import { FONTS, WALLET_META } from '../theme/theme';
+import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
 import { Currency, TransactionType, WalletId } from '../types';
 
 interface TransactionModalProps {
@@ -244,31 +244,39 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               </View>
             </GlassCard>
 
-            {/* Wallet Selector (FIB, FastPay, Qi, Cash) */}
+            {/* Wallet Selector (FIB, FastPay, Qi, AsiaPay, Cash) - Single Row Logos Only */}
             <GlassCard style={styles.sectionCard}>
               <Text style={[styles.label, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
                 {type === 'transfer' ? t('fromWallet') : t('wallet')}
               </Text>
-              <View style={styles.walletGrid}>
+              <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                 {walletList.map((wid) => {
                   const meta = WALLET_META[wid];
+                  const logoSource = WALLET_LOGOS[wid];
                   const active = walletId === wid;
                   return (
                     <Pressable
                       key={wid}
                       onPress={() => setWalletId(wid)}
                       style={[
-                        styles.walletPill,
+                        styles.walletLogoBtn,
                         {
                           borderColor: active ? meta.accent : theme.glassBorder,
-                          backgroundColor: active ? `${meta.accent}26` : theme.inputBg,
+                          borderWidth: active ? 2.5 : 1,
+                          backgroundColor: active ? `${meta.accent}24` : theme.inputBg,
+                          transform: [{ scale: active ? 1.04 : 1 }],
                         },
                       ]}
                     >
-                      <View style={[styles.walletDot, { backgroundColor: meta.accent }]} />
-                      <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 13 }}>
-                        {t(wid)}
-                      </Text>
+                      {logoSource ? (
+                        <Image
+                          source={logoSource}
+                          style={styles.walletLogoImg}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Banknote size={24} color={active ? meta.accent : theme.textSecondary} />
+                      )}
                     </Pressable>
                   );
                 })}
@@ -284,26 +292,34 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   >
                     {t('toWallet')}
                   </Text>
-                  <View style={styles.walletGrid}>
+                  <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                     {walletList.map((wid) => {
                       const meta = WALLET_META[wid];
+                      const logoSource = WALLET_LOGOS[wid];
                       const active = toWalletId === wid;
                       return (
                         <Pressable
                           key={wid}
                           onPress={() => setToWalletId(wid)}
                           style={[
-                            styles.walletPill,
+                            styles.walletLogoBtn,
                             {
                               borderColor: active ? meta.accent : theme.glassBorder,
-                              backgroundColor: active ? `${meta.accent}26` : theme.inputBg,
+                              borderWidth: active ? 2.5 : 1,
+                              backgroundColor: active ? `${meta.accent}24` : theme.inputBg,
+                              transform: [{ scale: active ? 1.04 : 1 }],
                             },
                           ]}
                         >
-                          <View style={[styles.walletDot, { backgroundColor: meta.accent }]} />
-                          <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 13 }}>
-                            {t(wid)}
-                          </Text>
+                          {logoSource ? (
+                            <Image
+                              source={logoSource}
+                              style={styles.walletLogoImg}
+                              resizeMode="cover"
+                            />
+                          ) : (
+                            <Banknote size={24} color={active ? meta.accent : theme.textSecondary} />
+                          )}
                         </Pressable>
                       );
                     })}
@@ -551,24 +567,24 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
   },
-  walletGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  walletRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
   },
-  walletPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+  walletLogoBtn: {
+    flex: 1,
+    height: 54,
     borderRadius: 16,
-    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    padding: 4,
   },
-  walletDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  walletLogoImg: {
+    width: 40,
+    height: 40,
+    borderRadius: 11,
   },
   textField: {
     borderRadius: 14,
