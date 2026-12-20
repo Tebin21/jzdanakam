@@ -1,23 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import {
-  Animated,
-  LayoutAnimation,
-  PanResponder,
   Platform,
   Pressable,
   StyleProp,
   StyleSheet,
   Text,
-  UIManager,
   View,
   ViewStyle,
   useWindowDimensions,
 } from 'react-native';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -239,24 +230,18 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   const compact = width < 380;
 
   const orderedTabs = rtl ? [...tabs].reverse() : tabs;
-  const maxSlot = orderedTabs.length; // 5 tabs -> 6 slots (0..5)
-  const defaultSlot = 2; // Center notch by default (like the reference)
+  const maxSlot = orderedTabs.length;
+  // Always keep the + button in the exact center of the navigation bar
+  const fabSlot = Math.floor(orderedTabs.length / 2);
 
-  // 6-slot dockable + button inside the SVG notched navigation bar
-  const [fabSlot, setFabSlot] = useState<number>(defaultSlot);
-  const fabSlotRef = useRef<number>(defaultSlot);
-  const dragX = useState(() => new Animated.Value(0))[0];
-  const didDragRef = useRef(false);
-  const [dragging, setDragging] = useState(false);
   const barWidth = Math.min(width, 680);
-  const slotWidth = barWidth / (maxSlot + 1);
   const bottomSafe = Math.max(insets.bottom, 10);
   const topBarH = 66;
   const barHeight = topBarH + bottomSafe;
   const barFill = themeMode === 'dark' ? '#1D1F24' : '#FFFFFF';
   const inactiveColor = themeMode === 'dark' ? '#BDBDBD' : '#828282';
 
-  // Exact Frame 24 / Frame 33858 deep semicircular cradle with clean breathing gap around the orb
+  // Exact Frame 24 / Frame 33858 deep semicircular cradle centered at fabSlot
   const notchPath = (() => {
     const W = barWidth;
     const H = barHeight;
@@ -266,30 +251,6 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
     const nh = 54;
     const nd = 40;
 
-    if (fabSlot === 0) {
-      return [
-        `M 0 ${R + 12}`,
-        `C 4 ${nd}, ${nx - 22} ${nd}, ${nx} ${nd}`,
-        `C ${nx + 28} ${nd}, ${nx + 30} 0, ${nx + nh} 0`,
-        `L ${W - R} 0`,
-        `Q ${W} 0 ${W} ${R}`,
-        `L ${W} ${H}`,
-        `L 0 ${H}`,
-        `Z`,
-      ].join(' ');
-    }
-    if (fabSlot === maxSlot) {
-      return [
-        `M 0 ${R}`,
-        `Q 0 0 ${R} 0`,
-        `L ${nx - nh} 0`,
-        `C ${nx - 30} 0, ${nx - 28} ${nd}, ${nx} ${nd}`,
-        `C ${nx + 22} ${nd}, ${W - 4} ${nd}, ${W} ${R + 12}`,
-        `L ${W} ${H}`,
-        `L 0 ${H}`,
-        `Z`,
-      ].join(' ');
-    }
     return [
       `M 0 ${R}`,
       `Q 0 0 ${R} 0`,
@@ -304,86 +265,19 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
     ].join(' ');
   })();
 
-  useEffect(() => {
-    AsyncStorage.getItem('@jzdanakam_fab_slot')
-      .then((raw) => {
-        if (raw === null) return;
-        const parsed = parseInt(raw, 10);
-        if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= maxSlot) {
-          fabSlotRef.current = parsed;
-          setFabSlot(parsed);
-        }
-      })
-      .catch(() => {});
-  }, [maxSlot]);
-
-  const slotWidthRef = useRef(slotWidth);
-  const maxSlotRef = useRef(maxSlot);
-  const onPressAddRef = useRef(onPressAdd);
-  useEffect(() => {
-    slotWidthRef.current = slotWidth;
-    maxSlotRef.current = maxSlot;
-    onPressAddRef.current = onPressAdd;
-  }, [slotWidth, maxSlot, onPressAdd]);
-
-  const [panHandlers, setPanHandlers] = useState<
-    Partial<ReturnType<typeof PanResponder.create>['panHandlers']>
-  >({});
-
-  useEffect(() => {
-    const pr = PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: () => {
-        didDragRef.current = false;
-        dragX.setValue(0);
-      },
-      onPanResponderMove: (_, g) => {
-        if (!didDragRef.current && Math.abs(g.dx) > 6) {
-          didDragRef.current = true;
-          setDragging(true);
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-        }
-        if (didDragRef.current) {
-          dragX.setValue(g.dx);
-        }
-      },
-      onPanResponderRelease: (_, g) => {
-        setDragging(false);
-        if (!didDragRef.current) {
-          dragX.setValue(0);
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-          onPressAddRef.current();
-          return;
-        }
-        const slotDelta = Math.round(g.dx / Math.max(40, slotWidthRef.current));
-        const nextSlot = Math.max(0, Math.min(maxSlotRef.current, fabSlotRef.current + slotDelta));
-        dragX.setValue(0);
-        if (nextSlot !== fabSlotRef.current) {
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          fabSlotRef.current = nextSlot;
-          setFabSlot(nextSlot);
-          Haptics.selectionAsync().catch(() => {});
-          AsyncStorage.setItem('@jzdanakam_fab_slot', String(nextSlot)).catch(() => {});
-        }
-      },
-    });
-    setPanHandlers(pr.panHandlers);
-  }, [dragX]);
-
   const fabNode = (
     <View key="__fab_orb__" style={styles.fabSlotWrap}>
-      <Animated.View
-        {...panHandlers}
-        style={[
+      <Pressable
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+          onPressAdd();
+        }}
+        style={({ pressed }) => [
           styles.fabOuter,
           {
             borderColor: barFill,
             shadowColor: theme.primary,
-            transform: [
-              { translateX: dragX },
-              { scale: dragging ? 1.08 : 1 },
-            ],
+            transform: [{ scale: pressed ? 0.94 : 1 }],
           },
         ]}
       >
@@ -395,7 +289,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
         >
           {addIcon}
         </LinearGradient>
-      </Animated.View>
+      </Pressable>
     </View>
   );
 
