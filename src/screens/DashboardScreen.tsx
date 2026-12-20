@@ -1,5 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -32,6 +40,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
   const [dayOffset, setDayOffset] = useState(0); // shifts the 5-day window left/right
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [nowTime, setNowTime] = useState(() => new Date());
+  const dateScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNowTime(new Date()), 30000);
@@ -40,7 +49,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
 
   const dayNames = useMemo(() => {
     if (language === 'ku') {
-      return ['١ شەممە', '٢ شەممە', '٣ شەممە', '٤ شەممە', '٥ شەممە', 'هەینی', 'شەممە'];
+      return ['1 شەممە', '2 شەممە', '3 شەممە', '4 شەممە', '5 شەممە', 'هەینی', 'شەممە'];
     }
     if (language === 'ar') {
       return ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -48,13 +57,18 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
     return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   }, [language]);
 
-  const fiveDays = useMemo(() => {
+  // 31-day swipeable strip centered around today + dayOffset; 5 squares visible at once
+  const dayItemWidth = useMemo(() => {
+    const usable = Math.min(width, 720) - 64 - 24; // card padding + 4 gaps
+    return Math.max(52, Math.floor(usable / 5));
+  }, [width]);
+
+  const calendarDays = useMemo(() => {
     const base = new Date();
     base.setDate(base.getDate() + dayOffset);
-    // Center the 5-day window around base (-2 .. +2)
     const list: { key: string; dayNum: number; dayName: string; isToday: boolean }[] = [];
     const todayKey = new Date().toISOString().slice(0, 10);
-    for (let i = -2; i <= 2; i++) {
+    for (let i = -15; i <= 15; i++) {
       const d = new Date(base);
       d.setDate(base.getDate() + i);
       const key = d.toISOString().slice(0, 10);
@@ -67,6 +81,14 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
     }
     return rtl ? [...list].reverse() : list;
   }, [dayOffset, dayNames, rtl]);
+
+  useEffect(() => {
+    const centerIndex = 13; // centers the 5-day window around today
+    const x = centerIndex * (dayItemWidth + 6);
+    setTimeout(() => {
+      dateScrollRef.current?.scrollTo({ x, animated: false });
+    }, 50);
+  }, [dayItemWidth, dayOffset, rtl]);
 
   const filteredTransactions = useMemo(() => {
     if (!selectedDateKey) return transactions;
@@ -100,9 +122,13 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
     return { totalIQD, totalUSD, incomeIQD, expenseIQD, owedToMeIQD, iOweIQD };
   }, [wallets, filteredTransactions]);
 
-  const timeString = `${String(nowTime.getHours()).padStart(2, '0')}:${String(
-    nowTime.getMinutes()
-  ).padStart(2, '0')}`;
+  const rawH = nowTime.getHours();
+  const ampm = rawH >= 12 ? 'PM' : 'AM';
+  const h12 = rawH % 12 === 0 ? 12 : rawH % 12;
+  const timeString = `${String(h12).padStart(2, '0')}:${String(nowTime.getMinutes()).padStart(
+    2,
+    '0'
+  )} ${ampm}`;
   const headerDateLabel = selectedDateKey ?? new Date().toISOString().slice(0, 10);
 
   return (
@@ -177,8 +203,15 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
             </View>
           </View>
 
-          <View style={styles.fiveDayRow}>
-            {fiveDays.map((day) => {
+          <ScrollView
+            ref={dateScrollRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={dayItemWidth + 6}
+            decelerationRate="fast"
+            contentContainerStyle={styles.fiveDayRow}
+          >
+            {calendarDays.map((day) => {
               const active = selectedDateKey === day.key;
               return (
                 <Pressable
@@ -187,6 +220,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                   style={[
                     styles.daySquare,
                     {
+                      width: dayItemWidth,
                       backgroundColor: active
                         ? theme.primary
                         : day.isToday
@@ -216,7 +250,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
         </GlassCard>
 
         {/* Total Balance Liquid Glass Hero Card */}
@@ -462,7 +496,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   daySquare: {
-    flex: 1,
     borderRadius: 15,
     borderWidth: 1,
     paddingVertical: 9,
