@@ -188,10 +188,7 @@ export const OnboardingScreen: React.FC = () => {
           renderItem={({ item }) => (
             <ScrollView
               style={{ width }}
-              contentContainerStyle={[
-                styles.slide,
-                { paddingTop: isCompact ? 10 : 22 },
-              ]}
+              contentContainerStyle={styles.slide}
               showsVerticalScrollIndicator={false}
             >
               <View style={styles.innerCol}>
@@ -209,23 +206,25 @@ export const OnboardingScreen: React.FC = () => {
                   <SvgXml xml={recolorSvg(item.svg, theme.primary)} width="88%" height="88%" />
                 </View>
 
-                <Text
-                  style={[
-                    styles.title,
-                    { color: theme.text, fontSize: titleSize, lineHeight: titleSize + 10 },
-                  ]}
-                >
-                  {item.title}
-                </Text>
+                <View style={[styles.textBlock, { minHeight: isCompact ? 125 : 155 }]}>
+                  <Text
+                    style={[
+                      styles.title,
+                      { color: theme.text, fontSize: titleSize, lineHeight: titleSize + 10 },
+                    ]}
+                  >
+                    {item.title}
+                  </Text>
 
-                <Text
-                  style={[
-                    styles.desc,
-                    { color: theme.textSecondary, fontSize: descSize, lineHeight: descSize + 9 },
-                  ]}
-                >
-                  {item.desc}
-                </Text>
+                  <Text
+                    style={[
+                      styles.desc,
+                      { color: theme.textSecondary, fontSize: descSize, lineHeight: descSize + 9 },
+                    ]}
+                  >
+                    {item.desc}
+                  </Text>
+                </View>
               </View>
             </ScrollView>
           )}
@@ -298,15 +297,22 @@ const styles = StyleSheet.create({
   },
   slide: {
     flexGrow: 1,
-    justifyContent: 'flex-start',
+    justifyContent: 'center',
     paddingHorizontal: 20,
-    paddingBottom: 14,
+    paddingVertical: 10,
   },
   innerCol: {
     maxWidth: 520,
     alignSelf: 'center',
     width: '100%',
-    gap: 12,
+    alignItems: 'center',
+    gap: 18,
+  },
+  textBlock: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: 10,
   },
   heroBox: {
     width: '100%',
