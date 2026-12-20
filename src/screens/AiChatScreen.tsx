@@ -4,6 +4,7 @@ import {
   Alert,
   FlatList,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -353,6 +354,13 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
     }
   }, [visible, loadState]);
 
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', () => {
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    });
+    return () => sub.remove();
+  }, []);
+
   const financialContext = useMemo(() => {
     const walletStr = wallets
       .map((w) => `${w.walletId}: ${w.balanceIQD} IQD / ${w.balanceUSD} USD`)
@@ -407,9 +415,20 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
           const currency: Currency = cmd.currency === 'USD' ? 'USD' : 'IQD';
           const walletId: WalletId = VALID_WALLETS.includes(cmd.walletId) ? cmd.walletId : 'cash';
           const category = String(cmd.category || (txType === 'income' ? 'salary' : 'other'));
-          const personName = String(cmd.personName || '');
-          const note = String(cmd.note || '');
-          const title = String(cmd.title || note || personName || category);
+          const personName = String(cmd.personName || '').trim();
+          const note = String(cmd.note || '').trim();
+          const defaultTitles: Record<TransactionType, string> = {
+            expense: 'خەرجی',
+            income: 'داهات',
+            debt_given: personName ? `قەرز بە ${personName}` : 'قەرزدان',
+            debt_taken: personName ? `قەرز لە ${personName}` : 'قەرزوەرگرتن',
+            transfer: 'گواستنەوە',
+          };
+          const rawTitle = String(cmd.title || '').trim();
+          const isSlug = ['other', 'salary', 'food', 'transfer', 'expense', 'income'].includes(
+            rawTitle.toLowerCase()
+          );
+          const title = (!isSlug && rawTitle) || note || defaultTitles[txType];
 
           await createRecord({
             title,
@@ -421,15 +440,24 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
             personName,
             note,
           });
-          doneLabels.push(`✅ ${txType}: ${formatMoney(amount, currency)} (${walletId})`);
+          const typeLabel =
+            txType === 'income'
+              ? 'داهات'
+              : txType === 'debt_given'
+              ? 'قەرزدان'
+              : txType === 'debt_taken'
+              ? 'قەرزوەرگرتن'
+              : 'خەرجی';
+          doneLabels.push(`✅ ${typeLabel}: ${title} — ${formatMoney(amount, currency)}`);
         } else if (type === 'transfer_wallet') {
           const fromWallet: WalletId = VALID_WALLETS.includes(cmd.fromWallet) ? cmd.fromWallet : 'fib';
           const toWallet: WalletId = VALID_WALLETS.includes(cmd.toWallet) ? cmd.toWallet : 'cash';
           const amount = Math.abs(Number(cmd.amount) || 0);
           if (amount <= 0 || fromWallet === toWallet) continue;
           const currency: Currency = cmd.currency === 'USD' ? 'USD' : 'IQD';
+          const cleanNote = String(cmd.note || '').trim();
           await createRecord({
-            title: String(cmd.note || `${fromWallet} → ${toWallet}`),
+            title: cleanNote || `گواستنەوە (${fromWallet} ← ${toWallet})`,
             type: 'transfer',
             amount,
             currency,
@@ -437,7 +465,7 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
             toWalletId: toWallet,
             category: 'transfer',
             personName: '',
-            note: String(cmd.note || 'AI Transfer'),
+            note: cleanNote,
           });
           doneLabels.push(`🔄 ${fromWallet} → ${toWallet}: ${formatMoney(amount, currency)}`);
         } else if (type === 'pay_debt') {
@@ -507,16 +535,19 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
     audioBase64?: string | null
   ): Promise<string> => {
     const actionSpec = `
-You can control the Jzdanakam app directly! When the user asks (via text, image/receipt, or voice) to record an expense/income/debt, transfer between wallets, settle a debt, add a reminder/plan, or change theme/language, include one or more action tags at the end of your reply:
-[[ACTION:{"type":"add_transaction","txType":"expense"|"income"|"debt_given"|"debt_taken","amount":25000,"currency":"IQD"|"USD","walletId":"cash"|"fib"|"fastpay"|"qi"|"asiapay","category":"food","personName":"","note":"...","date":"YYYY-MM-DD"}]]
-[[ACTION:{"type":"transfer_wallet","fromWallet":"fib","toWallet":"cash","amount":100000,"currency":"IQD","note":"..."}]]
+You can control the Jzdanakam app directly! When the user asks (via text, image/receipt, or voice) to record an expense, income, debt, wallet transfer, debt repayment, reminder, plan, or setting change, include one or more action tags at the end of your reply:
+[[ACTION:{"type":"add_transaction","txType":"expense"|"income"|"debt_given"|"debt_taken","title":"کڕینی خواردن","amount":25000,"currency":"IQD"|"USD","walletId":"cash"|"fib"|"fastpay"|"qi"|"asiapay","category":"food","personName":"","note":"..."}]]
+[[ACTION:{"type":"transfer_wallet","fromWallet":"fib","toWallet":"cash","amount":100000,"currency":"IQD","note":"گواستنەوەی پارە"}]]
 [[ACTION:{"type":"pay_debt","personName":"...","amount":50000}]]
 [[ACTION:{"type":"add_reminder","title":"...","amount":0,"note":"...","triggerAt":"ISO"}]]
 [[ACTION:{"type":"add_plan","title":"...","targetAmount":100000,"period":"monthly","description":"..."}]]
 [[ACTION:{"type":"set_theme","mode":"dark"|"light"}]]
 [[ACTION:{"type":"set_language","lang":"ku"|"ar"|"en"}]]
-Wallet IDs: cash (کاش), fib (FIB), fastpay (FastPay), qi (Qi Card), asiapay (AsiaPay / MasterCard).
-If an image of a receipt or item with a price is sent, extract the price, item/category, and date automatically and emit [[ACTION:...]].`;
+Rules for clean & accurate records:
+- Always write "title" and "note" in natural, clean Sorani Kurdish (or match user language), e.g., "کڕینی قاوە", "مووچە", "قەرز بە ئەحمەد", "قەرز لە عەلی". Never use generic English slugs as "title".
+- For debts: "debt_given" = قەرزدان بە کەسێک (user gave money), "debt_taken" = قەرزوەرگرتن لە کەسێک (user owes someone). Always set "personName" cleanly.
+- Wallet IDs: cash (کاش), fib (FIB), fastpay (FastPay), qi (Qi Card), asiapay (AsiaPay / MasterCard). Default walletId is "cash" unless mentioned; default currency is "IQD" unless dollar/$ is mentioned.
+- For images (receipts or products) and voice messages: carefully extract the item/store name, total amount, currency, and emit the [[ACTION:...]] tag automatically.`;
 
     const systemPrompt =
       (language === 'ku'
@@ -891,7 +922,7 @@ If an image of a receipt or item with a price is sent, extract the price, item/c
   );
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <LiquidBackground>
         <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
           {/* Header: X + Menu on Left, Title Centered */}
@@ -971,8 +1002,8 @@ If an image of a receipt or item with a price is sent, extract the price, item/c
 
           <KeyboardAvoidingView
             style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            keyboardVerticalOffset={10}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={0}
           >
             {loadingInit ? (
               <View style={styles.centerBox}>
@@ -990,6 +1021,8 @@ If an image of a receipt or item with a price is sent, extract the price, item/c
                   keyExtractor={(item) => item.id}
                   contentContainerStyle={styles.listContent}
                   showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
                   ListEmptyComponent={
                     <View style={styles.emptyWrap}>
                       <View style={[styles.botAvatarLg, { backgroundColor: theme.primarySoft }]}>
