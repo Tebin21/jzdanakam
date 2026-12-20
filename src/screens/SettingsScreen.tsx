@@ -29,8 +29,8 @@ import {
   Moon,
   Palette,
   Sun,
+  Trash2,
   Upload,
-  X,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground, ResponsiveContainer } from '../components/LiquidGlass';
@@ -67,6 +67,7 @@ export const SettingsScreen: React.FC = () => {
     rtl,
     t,
     signOut,
+    deleteAccount,
     refreshData,
     driveToken,
     driveEmail,
@@ -796,14 +797,35 @@ export const SettingsScreen: React.FC = () => {
           )}
         </GlassCard>
 
-        {/* Logout */}
+        {/* Logout & Delete Account */}
         <Pressable
           onPress={signOut}
-          style={[styles.logoutBtn, { backgroundColor: theme.dangerSoft, borderColor: theme.danger }]}
+          style={[styles.logoutBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
         >
-          <LogOut size={18} color={theme.danger} />
-          <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 15 }}>
+          <LogOut size={18} color={theme.text} />
+          <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 15 }}>
             {t('logout')}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            Alert.alert(t('deleteAccount'), t('confirmDeleteAccount'), [
+              { text: t('cancel'), style: 'cancel' },
+              {
+                text: t('deleteAccount'),
+                style: 'destructive',
+                onPress: () => {
+                  deleteAccount();
+                },
+              },
+            ]);
+          }}
+          style={[styles.logoutBtn, { backgroundColor: theme.dangerSoft, borderColor: theme.danger, marginTop: 10 }]}
+        >
+          <Trash2 size={18} color={theme.danger} />
+          <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 15 }}>
+            {t('deleteAccount')}
           </Text>
         </Pressable>
       </ResponsiveContainer>

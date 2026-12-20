@@ -9,6 +9,7 @@ import {
   createUserAccount,
   CreateTransactionInput,
   deleteTransaction,
+  deleteUserAccount,
   deleteUserCategory,
   deleteUserPlan,
   deleteUserReminder,
@@ -76,6 +77,7 @@ interface AppContextValue {
   signUp: (fullName: string, username: string, password: string) => Promise<void>;
   quickSelectUser: (user: User) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   refreshData: () => Promise<void>;
   createRecord: (input: Omit<CreateTransactionInput, 'userId'>) => Promise<void>;
   payDebt: (transactionId: string, amount: number) => Promise<void>;
@@ -255,6 +257,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPlans([]);
     await AsyncStorage.removeItem(KEYS.activeUser);
   }, []);
+
+  const deleteAccount = useCallback(async () => {
+    if (!user) return;
+    await deleteUserAccount(user.id);
+    setUser(null);
+    setWallets([]);
+    setTransactions([]);
+    setCategories([]);
+    setReminders([]);
+    setPlans([]);
+    await AsyncStorage.removeItem(KEYS.activeUser);
+    await refreshSavedUsers();
+  }, [user, refreshSavedUsers]);
 
   const refreshData = useCallback(async () => {
     if (!user) return;
@@ -475,6 +490,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         signUp,
         quickSelectUser,
         signOut,
+        deleteAccount,
         refreshData,
         createRecord,
         payDebt,

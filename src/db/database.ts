@@ -159,6 +159,16 @@ export async function getUserById(userId: string): Promise<User | null> {
   return db.getFirstAsync<User>('SELECT * FROM users WHERE id = ?', [userId]);
 }
 
+export async function deleteUserAccount(userId: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM transactions WHERE userId = ?', [userId]);
+  await db.runAsync('DELETE FROM wallets WHERE userId = ?', [userId]);
+  await db.runAsync('DELETE FROM categories WHERE userId = ?', [userId]);
+  await db.runAsync('DELETE FROM reminders WHERE userId = ?', [userId]);
+  await db.runAsync('DELETE FROM plans WHERE userId = ?', [userId]);
+  await db.runAsync('DELETE FROM users WHERE id = ?', [userId]);
+}
+
 export async function getUserWallets(userId: string): Promise<WalletBalance[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<WalletBalance>(
