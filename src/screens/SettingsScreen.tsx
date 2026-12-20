@@ -84,8 +84,6 @@ export const SettingsScreen: React.FC = () => {
     refreshData,
     driveToken,
     driveEmail,
-    googleClientId,
-    setGoogleClientId,
     setDriveAuth,
     accentColor,
     setAccentColor,
@@ -169,10 +167,8 @@ export const SettingsScreen: React.FC = () => {
     }
   };
 
-  const cleanClientId = googleClientId.trim() || getDefaultGoogleClientId(Platform.OS);
-  const reversedScheme = cleanClientId.endsWith('.apps.googleusercontent.com')
-    ? `com.googleusercontent.apps.${cleanClientId.replace('.apps.googleusercontent.com', '')}`
-    : 'jzdanakam';
+  const cleanClientId = getDefaultGoogleClientId(Platform.OS);
+  const reversedScheme = `com.googleusercontent.apps.${cleanClientId.replace('.apps.googleusercontent.com', '')}`;
   const redirectUri = `${reversedScheme}:/oauthredirect`;
 
   const [request, response, promptAsync] = AuthSession.useAuthRequest(

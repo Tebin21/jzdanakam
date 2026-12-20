@@ -17,9 +17,9 @@ export const GOOGLE_DRIVE_SCOPES = [
 ];
 
 export const DEFAULT_GOOGLE_CLIENT_IDS = {
-  ios: '1097351210121-bsk5mp82g896k6pjhb01ekbvralbarur.apps.googleusercontent.com',
-  android: '1097351210121-7fr0s1jjl3qu1ueujhes8lje7nve1ab2.apps.googleusercontent.com',
-  web: '1097351210121-glmjp9ul4vfa45hhsvemnmmpajff8eh6.apps.googleusercontent.com',
+  ios: '740155457358-vil4ht7atvfo9997pecp807dg6n51924.apps.googleusercontent.com',
+  android: '740155457358-rfbpidisevrogtkhamlnkjq321pg0jo7.apps.googleusercontent.com',
+  web: '740155457358-vil4ht7atvfo9997pecp807dg6n51924.apps.googleusercontent.com',
 };
 
 export function getDefaultGoogleClientId(platformOS: string): string {
