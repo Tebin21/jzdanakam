@@ -159,25 +159,47 @@ export const SettingsScreen: React.FC = () => {
     }
   };
 
-  const redirectUri = AuthSession.makeRedirectUri({ scheme: 'jzdanakam' });
+  const cleanClientId = googleClientId.trim();
+  const reversedScheme = cleanClientId.endsWith('.apps.googleusercontent.com')
+    ? `com.googleusercontent.apps.${cleanClientId.replace('.apps.googleusercontent.com', '')}`
+    : 'jzdanakam';
+  const redirectUri = `${reversedScheme}:/oauthredirect`;
+
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
-      clientId: googleClientId || 'YOUR_GOOGLE_OAUTH_CLIENT_ID',
+      clientId: cleanClientId || 'YOUR_GOOGLE_OAUTH_CLIENT_ID',
       scopes: GOOGLE_DRIVE_SCOPES,
       redirectUri,
-      responseType: AuthSession.ResponseType.Token,
+      responseType: AuthSession.ResponseType.Code,
+      usePKCE: true,
     },
     GOOGLE_DISCOVERY
   );
 
   useEffect(() => {
-    if (response?.type === 'success' && response.authentication?.accessToken) {
-      const token = response.authentication.accessToken;
-      fetchGoogleUserEmail(token)
-        .then((email) => setDriveAuth(token, email))
-        .catch(() => setDriveAuth(token, 'Google Drive'));
+    if (response?.type === 'success' && response.params?.code && cleanClientId) {
+      AuthSession.exchangeCodeAsync(
+        {
+          clientId: cleanClientId,
+          code: response.params.code,
+          redirectUri,
+          extraParams: request?.codeVerifier ? { code_verifier: request.codeVerifier } : undefined,
+        },
+        GOOGLE_DISCOVERY
+      )
+        .then(async (tokenRes) => {
+          const token = tokenRes.accessToken;
+          if (!token) throw new Error('No access token');
+          const email = await fetchGoogleUserEmail(token).catch(() => 'Google Drive');
+          setDriveAuth(token, email);
+        })
+        .catch(() => {
+          Alert.alert(t('googleDriveSync'), t('syncError'));
+        });
+    } else if (response?.type === 'error') {
+      Alert.alert(t('googleDriveSync'), response.error?.message || t('syncError'));
     }
-  }, [response, setDriveAuth]);
+  }, [response, cleanClientId, redirectUri, request?.codeVerifier, setDriveAuth, t]);
 
   const handleConnectDrive = async () => {
     if (!googleClientId.trim()) {
