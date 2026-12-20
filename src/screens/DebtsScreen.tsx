@@ -135,12 +135,36 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
       <ResponsiveContainer>
         <View style={[styles.header, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
           <Text style={[styles.pageTitle, { color: theme.text }]}>{t('tabDebts')}</Text>
-          <Pressable
-            onPress={() => onOpenAdd(tab)}
-            style={[styles.addBtn, { backgroundColor: theme.primary }]}
-          >
-            <Text style={styles.addBtnText}>+ {t('quickAdd')}</Text>
-          </Pressable>
+          <View style={[styles.headerActions, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <Pressable
+              onPress={() => handleExport('excel')}
+              style={[
+                styles.exportTopBtn,
+                { backgroundColor: theme.successSoft, borderColor: theme.success + '55' },
+              ]}
+            >
+              <FileSpreadsheet size={14} color={theme.success} />
+              <Text style={[styles.toolText, { color: theme.success }]}>Excel</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => handleExport('pdf')}
+              style={[
+                styles.exportTopBtn,
+                { backgroundColor: theme.primarySoft, borderColor: theme.primary + '55' },
+              ]}
+            >
+              <FileText size={14} color={theme.primary} />
+              <Text style={[styles.toolText, { color: theme.primary }]}>PDF</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => onOpenAdd(tab)}
+              style={[styles.addBtn, { backgroundColor: theme.primary }]}
+            >
+              <Text style={styles.addBtnText}>+ {t('quickAdd')}</Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* Segmented Control */}
@@ -169,138 +193,117 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
           </View>
         </GlassCard>
 
-        {/* Tools Bar: Search + Table/Card + Sort + Archive + Excel/PDF */}
+        {/* Tools Bar: Search (expands in place) + Table/Card + Sort + Archive */}
         <View style={[styles.toolsRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <Pressable
-            onPress={() => {
-              setSearchOpen((v) => {
-                if (v) setSearchQuery('');
-                return !v;
-              });
-            }}
-            style={[
-              styles.toolChip,
-              {
-                backgroundColor: searchOpen ? theme.primarySoft : theme.glassBg,
-                borderColor: searchOpen ? theme.primary : theme.glassBorder,
-              },
-            ]}
-          >
-            <Search size={14} color={searchOpen ? theme.primary : theme.text} />
-          </Pressable>
-
-          <Pressable
-            onPress={() => setViewMode((m) => (m === 'cards' ? 'table' : 'cards'))}
-            style={[
-              styles.toolChip,
-              {
-                backgroundColor: viewMode === 'table' ? theme.primarySoft : theme.glassBg,
-                borderColor: viewMode === 'table' ? theme.primary : theme.glassBorder,
-              },
-            ]}
-          >
-            {viewMode === 'table' ? (
-              <LayoutGrid size={14} color={theme.primary} />
-            ) : (
-              <Table2 size={14} color={theme.text} />
-            )}
-            <Text style={[styles.toolText, { color: viewMode === 'table' ? theme.primary : theme.text }]}>
-              {viewMode === 'table'
-                ? language === 'ku'
-                  ? 'کارت'
-                  : 'Cards'
-                : language === 'ku'
-                ? 'تەیبڵ'
-                : 'Table'}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={cycleSort}
-            style={[
-              styles.toolChip,
-              { backgroundColor: theme.glassBg, borderColor: theme.glassBorder },
-            ]}
-          >
-            <ArrowUpDown size={14} color={theme.primary} />
-            <Text style={[styles.toolText, { color: theme.text }]}>{sortLabel}</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setShowArchived((v) => !v)}
-            style={[
-              styles.toolChip,
-              {
-                backgroundColor: showArchived ? theme.warningSoft : theme.glassBg,
-                borderColor: showArchived ? theme.warning : theme.glassBorder,
-              },
-            ]}
-          >
-            <Archive size={14} color={showArchived ? theme.warning : theme.textMuted} />
-            <Text style={[styles.toolText, { color: showArchived ? theme.warning : theme.text }]}>
-              {language === 'ku' ? 'ئەرشیف' : language === 'ar' ? 'الأرشيف' : 'Archive'}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => handleExport('excel')}
-            style={[
-              styles.toolChip,
-              { backgroundColor: theme.successSoft, borderColor: theme.success + '55' },
-            ]}
-          >
-            <FileSpreadsheet size={14} color={theme.success} />
-            <Text style={[styles.toolText, { color: theme.success }]}>Excel</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => handleExport('pdf')}
-            style={[
-              styles.toolChip,
-              { backgroundColor: theme.primarySoft, borderColor: theme.primary + '55' },
-            ]}
-          >
-            <FileText size={14} color={theme.primary} />
-            <Text style={[styles.toolText, { color: theme.primary }]}>PDF</Text>
-          </Pressable>
-        </View>
-
-        {searchOpen && (
-          <View
-            style={[
-              styles.searchBox,
-              {
-                flexDirection: rtl ? 'row-reverse' : 'row',
-                backgroundColor: theme.glassBg,
-                borderColor: theme.primary,
-              },
-            ]}
-          >
-            <Search size={16} color={theme.primary} />
-            <TextInput
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              autoFocus
-              placeholder={
-                language === 'ku'
-                  ? 'گەڕان بە ناوی کەس...'
-                  : language === 'ar'
-                  ? 'ابحث باسم الشخص...'
-                  : 'Search by person name...'
-              }
-              placeholderTextColor={theme.textMuted}
+          {searchOpen ? (
+            <View
               style={[
-                styles.searchInput,
-                { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                styles.inlineSearchBox,
+                {
+                  flexDirection: rtl ? 'row-reverse' : 'row',
+                  backgroundColor: theme.glassBg,
+                  borderColor: theme.primary,
+                },
               ]}
-            />
-            {!!searchQuery && (
-              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+            >
+              <Search size={16} color={theme.primary} />
+              <TextInput
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                autoFocus
+                placeholder={
+                  language === 'ku'
+                    ? 'گەڕان بە ناوی کەس...'
+                    : language === 'ar'
+                    ? 'ابحث باسم الشخص...'
+                    : 'Search by person name...'
+                }
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.searchInput,
+                  { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                ]}
+              />
+              <Pressable
+                onPress={() => {
+                  setSearchQuery('');
+                  setSearchOpen(false);
+                }}
+                hitSlop={8}
+              >
                 <X size={16} color={theme.textMuted} />
               </Pressable>
-            )}
-          </View>
-        )}
+            </View>
+          ) : (
+            <>
+              <Pressable
+                onPress={() => setSearchOpen(true)}
+                style={[
+                  styles.toolChip,
+                  {
+                    backgroundColor: theme.glassBg,
+                    borderColor: theme.glassBorder,
+                  },
+                ]}
+              >
+                <Search size={14} color={theme.text} />
+              </Pressable>
+
+              <Pressable
+                onPress={() => setViewMode((m) => (m === 'cards' ? 'table' : 'cards'))}
+                style={[
+                  styles.toolChip,
+                  {
+                    backgroundColor: viewMode === 'table' ? theme.primarySoft : theme.glassBg,
+                    borderColor: viewMode === 'table' ? theme.primary : theme.glassBorder,
+                  },
+                ]}
+              >
+                {viewMode === 'table' ? (
+                  <LayoutGrid size={14} color={theme.primary} />
+                ) : (
+                  <Table2 size={14} color={theme.text} />
+                )}
+                <Text style={[styles.toolText, { color: viewMode === 'table' ? theme.primary : theme.text }]}>
+                  {viewMode === 'table'
+                    ? language === 'ku'
+                      ? 'کارت'
+                      : 'Cards'
+                    : language === 'ku'
+                    ? 'تەیبڵ'
+                    : 'Table'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={cycleSort}
+                style={[
+                  styles.toolChip,
+                  { backgroundColor: theme.glassBg, borderColor: theme.glassBorder },
+                ]}
+              >
+                <ArrowUpDown size={14} color={theme.primary} />
+                <Text style={[styles.toolText, { color: theme.text }]}>{sortLabel}</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setShowArchived((v) => !v)}
+                style={[
+                  styles.toolChip,
+                  {
+                    backgroundColor: showArchived ? theme.warningSoft : theme.glassBg,
+                    borderColor: showArchived ? theme.warning : theme.glassBorder,
+                  },
+                ]}
+              >
+                <Archive size={14} color={showArchived ? theme.warning : theme.textMuted} />
+                <Text style={[styles.toolText, { color: showArchived ? theme.warning : theme.text }]}>
+                  {language === 'ku' ? 'ئەرشیف' : language === 'ar' ? 'الأرشيف' : 'Archive'}
+                </Text>
+              </Pressable>
+            </>
+          )}
+        </View>
 
         {/* Summary Card */}
         <GlassCard strong style={styles.summaryCard}>
@@ -475,10 +478,20 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
 
 const styles = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 120 },
-  header: { alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  pageTitle: { fontFamily: FONTS.bold, fontSize: 24 },
-  addBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16 },
-  addBtnText: { color: '#FFFFFF', fontFamily: FONTS.bold, fontSize: 13 },
+  header: { alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, gap: 8 },
+  headerActions: { alignItems: 'center', gap: 6, flexShrink: 1 },
+  exportTopBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  pageTitle: { fontFamily: FONTS.bold, fontSize: 22 },
+  addBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14 },
+  addBtnText: { color: '#FFFFFF', fontFamily: FONTS.bold, fontSize: 12.5 },
   segmentCard: { marginBottom: 10, padding: 0 },
   segmentRow: { gap: 6 },
   segmentBtn: {
@@ -503,14 +516,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   toolText: { fontFamily: FONTS.bold, fontSize: 12 },
-  searchBox: {
+  inlineSearchBox: {
+    flex: 1,
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 14,
+    paddingVertical: 7,
+    borderRadius: 12,
     borderWidth: 1,
-    marginBottom: 12,
   },
   searchInput: {
     flex: 1,
