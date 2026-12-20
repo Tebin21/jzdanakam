@@ -23,14 +23,18 @@ import {
   Briefcase,
   Bus,
   CalendarCheck,
+  Car,
   Check,
   CheckCircle2,
   Clock,
   Film,
   Flame,
   Fuel,
+  Gem,
   Gift,
+  GraduationCap,
   HeartPulse,
+  Home,
   KeyRound,
   LayoutGrid,
   Megaphone,
@@ -42,9 +46,12 @@ import {
   Receipt,
   ShoppingBag,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
+  Target,
   Trash2,
   Utensils,
+  Wallet,
   Wifi,
   X,
   Zap,
@@ -207,6 +214,88 @@ export const RemindersPlansScreen: React.FC = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
+
+  // Savings Goals state
+  interface SavingsGoal {
+    id: string;
+    name: string;
+    targetAmount: number;
+    savedAmount: number;
+    color: string;
+    icon: string;
+    note: string;
+  }
+  const GOAL_COLORS = ['#EC4899', '#007AFF', '#10B981', '#F59E0B', '#8B5CF6', '#EF4444', '#06B6D4'];
+  const GOAL_ICONS = ['car', 'home', 'plane', 'phone', 'grad', 'heart', 'bag', 'briefcase', 'gift', 'target', 'wallet', 'gem'];
+
+  const [goals, setGoals] = useState<SavingsGoal[]>([]);
+  const [goalModalOpen, setGoalModalOpen] = useState(false);
+  const [goalName, setGoalName] = useState('');
+  const [goalTarget, setGoalTarget] = useState('');
+  const [goalSaved, setGoalSaved] = useState('');
+  const [goalColor, setGoalColor] = useState('#EC4899');
+  const [goalIcon, setGoalIcon] = useState('car');
+  const [goalNote, setGoalNote] = useState('');
+  const [topUpGoal, setTopUpGoal] = useState<SavingsGoal | null>(null);
+  const [topUpAmount, setTopUpAmount] = useState('');
+
+  const goalsKey = user ? `@jzdanakam_goals_${user.id}` : '@jzdanakam_goals';
+
+  useEffect(() => {
+    AsyncStorage.getItem(goalsKey)
+      .then((raw) => {
+        if (raw) setGoals(JSON.parse(raw) as SavingsGoal[]);
+        else setGoals([]);
+      })
+      .catch(() => {});
+  }, [goalsKey]);
+
+  const persistGoals = async (next: SavingsGoal[]) => {
+    setGoals(next);
+    await AsyncStorage.setItem(goalsKey, JSON.stringify(next)).catch(() => {});
+  };
+
+  const handleSaveGoal = async () => {
+    const tgt = parseFloat(goalTarget || '0') || 0;
+    const svd = parseFloat(goalSaved || '0') || 0;
+    if (!goalName.trim() || tgt <= 0) {
+      Alert.alert(t('fillAllFields'));
+      return;
+    }
+    const item: SavingsGoal = {
+      id: `goal_${Date.now()}`,
+      name: goalName.trim(),
+      targetAmount: tgt,
+      savedAmount: svd,
+      color: goalColor,
+      icon: goalIcon,
+      note: goalNote.trim(),
+    };
+    await persistGoals([item, ...goals]);
+    setGoalName('');
+    setGoalTarget('');
+    setGoalSaved('');
+    setGoalNote('');
+    setGoalModalOpen(false);
+  };
+
+  const renderGoalIcon = (icon: string, size = 18, color = '#FFFFFF') => {
+    const props = { size, color };
+    switch (icon) {
+      case 'car': return <Car {...props} />;
+      case 'home': return <Home {...props} />;
+      case 'plane': return <Plane {...props} />;
+      case 'phone': return <Smartphone {...props} />;
+      case 'grad': return <GraduationCap {...props} />;
+      case 'heart': return <HeartPulse {...props} />;
+      case 'bag': return <ShoppingBag {...props} />;
+      case 'briefcase': return <Briefcase {...props} />;
+      case 'gift': return <Gift {...props} />;
+      case 'wallet': return <Wallet {...props} />;
+      case 'gem': return <Gem {...props} />;
+      default: return <Target {...props} />;
+    }
+  };
 
   // Monthly category limits state
   const [limitsModalOpen, setLimitsModalOpen] = useState(false);
@@ -538,6 +627,105 @@ export const RemindersPlansScreen: React.FC = () => {
                 );
               })}
             </View>
+
+            {/* Savings Goals Entry Card + Active Goals */}
+            <GlassCard style={styles.itemCard}>
+              <View style={[styles.itemTop, { flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center' }]}>
+                <View style={[styles.catIconCircle, { backgroundColor: '#EC4899' }]}>
+                  <Target size={18} color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[styles.itemTitle, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                    {language === 'ku'
+                      ? 'ئامانجە داراییەکان (Goals)'
+                      : language === 'ar'
+                      ? 'الأهداف المالية'
+                      : 'Financial Goals'}
+                  </Text>
+                  <Text style={[styles.itemDesc, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
+                    {language === 'ku'
+                      ? `${goals.length} ئامانج تۆمار کراوە`
+                      : language === 'ar'
+                      ? `${goals.length} أهداف مسجلة`
+                      : `${goals.length} goals tracked`}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => setGoalModalOpen(true)}
+                  style={[styles.addBtn, { backgroundColor: '#EC4899' }]}
+                >
+                  <Plus size={14} color="#FFFFFF" />
+                  <Text style={styles.addBtnText}>
+                    {language === 'ku' ? 'ئامانجی نوێ' : language === 'ar' ? 'هدف جديد' : 'New Goal'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {goals.length > 0 && (
+                <View style={{ marginTop: 12, gap: 10 }}>
+                  {goals.map((g) => {
+                    const pct = Math.min(100, Math.round((g.savedAmount / Math.max(1, g.targetAmount)) * 100));
+                    const rem = Math.max(0, g.targetAmount - g.savedAmount);
+                    return (
+                      <View
+                        key={g.id}
+                        style={[
+                          styles.goalBox,
+                          { backgroundColor: theme.inputBg, borderColor: g.color + '44' },
+                        ]}
+                      >
+                        <View style={[styles.itemTop, { flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center' }]}>
+                          <View style={[styles.catIconCircle, { backgroundColor: g.color, width: 34, height: 34, borderRadius: 17 }]}>
+                            {renderGoalIcon(g.icon, 16, '#FFFFFF')}
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.itemTitle, { color: theme.text, fontSize: 15, textAlign: rtl ? 'right' : 'left' }]}>
+                              {g.name}
+                            </Text>
+                            <Text style={{ color: theme.textSecondary, fontFamily: FONTS.regular, fontSize: 12, textAlign: rtl ? 'right' : 'left' }}>
+                              {formatMoney(g.savedAmount, 'IQD')} / {formatMoney(g.targetAmount, 'IQD')} ({pct}%)
+                            </Text>
+                          </View>
+                          <Pressable
+                            onPress={() => {
+                              setTopUpGoal(g);
+                              setTopUpAmount('');
+                            }}
+                            style={[styles.miniTag, { backgroundColor: g.color + '22', borderColor: g.color + '55', borderWidth: 1 }]}
+                          >
+                            <Text style={{ color: g.color, fontFamily: FONTS.bold, fontSize: 11 }}>+ پاشەکەوت</Text>
+                          </Pressable>
+                          <Pressable
+                            onPress={() => persistGoals(goals.filter((x) => x.id !== g.id))}
+                            style={{ padding: 4 }}
+                          >
+                            <Trash2 size={15} color={theme.danger} />
+                          </Pressable>
+                        </View>
+                        <View style={[styles.progTrack, { backgroundColor: theme.glassBg, marginTop: 8 }]}>
+                          <View
+                            style={[
+                              styles.progFill,
+                              {
+                                width: `${pct}%`,
+                                backgroundColor: g.color,
+                                alignSelf: rtl ? 'flex-end' : 'flex-start',
+                              },
+                            ]}
+                          />
+                        </View>
+                        {rem > 0 && (
+                          <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 11, marginTop: 4, textAlign: rtl ? 'right' : 'left' }}>
+                            {language === 'ku' ? `ماوە: ${formatMoney(rem, 'IQD')}` : `Left: ${formatMoney(rem, 'IQD')}`}
+                            {g.note ? ` • ${g.note}` : ''}
+                          </Text>
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </GlassCard>
 
             {/* Monthly Category Limits Entry Card */}
             <GlassCard onPress={() => setLimitsModalOpen(true)} style={styles.itemCard}>
@@ -1145,6 +1333,182 @@ export const RemindersPlansScreen: React.FC = () => {
           </ScrollView>
         </LiquidBackground>
       </Modal>
+
+      {/* Add New Financial Goal Modal */}
+      <Modal
+        visible={goalModalOpen}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setGoalModalOpen(false)}
+      >
+        <LiquidBackground>
+          <View style={[styles.modalHeader, { flexDirection: rtl ? 'row-reverse' : 'row', borderBottomColor: theme.glassBorder }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              {language === 'ku'
+                ? 'زیادکردنی ئامانجێکی نوێ'
+                : language === 'ar'
+                ? 'إضافة هدف جديد'
+                : 'Add New Goal'}
+            </Text>
+            <Pressable
+              onPress={() => setGoalModalOpen(false)}
+              style={[styles.closeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
+            >
+              <X size={18} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <GlassCard strong style={styles.formCard}>
+              <Text style={[styles.subLabel, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
+                {language === 'ku' ? 'ناوی ئامانج' : language === 'ar' ? 'اسم الهدف' : 'Goal Name'}
+              </Text>
+              <TextInput
+                value={goalName}
+                onChangeText={setGoalName}
+                placeholder={language === 'ku' ? 'نموونە: کڕینی ئۆتۆمبێل' : 'Goal name'}
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.field,
+                  { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' },
+                ]}
+              />
+
+              <Text style={[styles.subLabel, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
+                {language === 'ku' ? 'بڕی ئامانج' : language === 'ar' ? 'مبلغ الهدف' : 'Target Amount'}
+              </Text>
+              <InlineAmountKeypad
+                value={goalTarget}
+                onChange={setGoalTarget}
+                placeholder={language === 'ku' ? 'بڕی ئامانج' : 'Target'}
+              />
+
+              <Text style={[styles.subLabel, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left', marginTop: 4 }]}>
+                {language === 'ku' ? 'بڕی پاشەکەوتکراو تا ئێستا' : language === 'ar' ? 'المبلغ المدخر حتى الآن' : 'Saved So Far'}
+              </Text>
+              <InlineAmountKeypad
+                value={goalSaved}
+                onChange={setGoalSaved}
+                placeholder="0"
+              />
+
+              {/* Color Picker */}
+              <Text style={[styles.subLabel, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left', marginTop: 6 }]}>
+                {language === 'ku' ? 'ڕەنگ' : language === 'ar' ? 'اللون' : 'Color'}
+              </Text>
+              <View style={[styles.goalChipsRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                {GOAL_COLORS.map((c) => (
+                  <Pressable
+                    key={c}
+                    onPress={() => setGoalColor(c)}
+                    style={[
+                      styles.goalColorDot,
+                      {
+                        backgroundColor: c,
+                        borderWidth: goalColor === c ? 3 : 0,
+                        borderColor: '#FFFFFF',
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+
+              {/* Icon Picker */}
+              <Text style={[styles.subLabel, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left', marginTop: 6 }]}>
+                {language === 'ku' ? 'ئایکۆن' : language === 'ar' ? 'الأيقونة' : 'Icon'}
+              </Text>
+              <View style={[styles.goalChipsRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                {GOAL_ICONS.map((ic) => {
+                  const active = goalIcon === ic;
+                  return (
+                    <Pressable
+                      key={ic}
+                      onPress={() => setGoalIcon(ic)}
+                      style={[
+                        styles.goalIconPick,
+                        {
+                          backgroundColor: active ? goalColor : theme.inputBg,
+                          borderColor: active ? goalColor : theme.glassBorder,
+                        },
+                      ]}
+                    >
+                      {renderGoalIcon(ic, 18, active ? '#FFFFFF' : theme.text)}
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text style={[styles.subLabel, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left', marginTop: 6 }]}>
+                {language === 'ku' ? 'تێبینی' : language === 'ar' ? 'ملاحظة' : 'Note'}
+              </Text>
+              <TextInput
+                value={goalNote}
+                onChangeText={setGoalNote}
+                multiline
+                placeholder={language === 'ku' ? 'تێبینی بنووسە...' : 'Write a note...'}
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.noteArea,
+                  { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' },
+                ]}
+              />
+            </GlassCard>
+
+            <Pressable onPress={handleSaveGoal} style={styles.saveWrap}>
+              <LinearGradient
+                colors={[goalColor, theme.primary]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.saveBtn}
+              >
+                <Text style={styles.saveText}>
+                  {language === 'ku' ? 'زیادکردن' : language === 'ar' ? 'إضافة' : 'Add Goal'}
+                </Text>
+              </LinearGradient>
+            </Pressable>
+          </ScrollView>
+        </LiquidBackground>
+      </Modal>
+
+      {/* Quick Add Savings Modal */}
+      <Modal
+        visible={Boolean(topUpGoal)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTopUpGoal(null)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.68)', justifyContent: 'center', padding: 20 }}>
+          <GlassCard strong style={{ maxWidth: 440, width: '100%', alignSelf: 'center' }}>
+            <View style={[styles.modalHeader, { flexDirection: rtl ? 'row-reverse' : 'row', borderBottomWidth: 0, paddingHorizontal: 0, paddingTop: 0 }]}>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>{topUpGoal?.name}</Text>
+              <Pressable onPress={() => setTopUpGoal(null)}>
+                <X size={20} color={theme.textMuted} />
+              </Pressable>
+            </View>
+            <InlineAmountKeypad
+              value={topUpAmount}
+              onChange={setTopUpAmount}
+              placeholder={t('amount')}
+            />
+            <Pressable
+              onPress={async () => {
+                if (!topUpGoal) return;
+                const add = parseFloat(topUpAmount || '0') || 0;
+                if (add <= 0) return;
+                await persistGoals(
+                  goals.map((g) =>
+                    g.id === topUpGoal.id ? { ...g, savedAmount: g.savedAmount + add } : g
+                  )
+                );
+                setTopUpGoal(null);
+              }}
+              style={[styles.saveBtn, { backgroundColor: topUpGoal?.color || theme.primary, marginTop: 14, borderRadius: 16 }]}
+            >
+              <Text style={styles.saveText}>+ {language === 'ku' ? 'زیادکردنی پاشەکەوت' : 'Add Savings'}</Text>
+            </Pressable>
+          </GlassCard>
+        </View>
+      </Modal>
     </ScrollView>
   );
 };
@@ -1172,6 +1536,34 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: FONTS.bold,
     fontSize: 15,
+  },
+  goalBox: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 12,
+  },
+  subLabel: {
+    fontFamily: FONTS.bold,
+    fontSize: 12.5,
+    marginBottom: 4,
+  },
+  goalChipsRow: {
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 4,
+  },
+  goalColorDot: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  goalIconPick: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   addBtn: {
     flexDirection: 'row',
