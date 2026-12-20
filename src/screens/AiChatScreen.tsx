@@ -88,6 +88,15 @@ function defaultTriggerIso(): string {
   return new Date(Date.now() + 3600_000).toISOString();
 }
 
+function computeNext24hWindow(prevStart: string | null, prevUsed: number) {
+  const nowMs = Date.now();
+  const startMs = prevStart ? new Date(prevStart).getTime() : 0;
+  const expired24h = !startMs || Number.isNaN(startMs) || nowMs - startMs >= 24 * 60 * 60 * 1000;
+  const windowStart = expired24h ? new Date(nowMs).toISOString() : (prevStart as string);
+  const nextUsed = expired24h ? 1 : prevUsed + 1;
+  return { nowMs, windowStart, nextUsed };
+}
+
 function toWhatsAppUrl(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (digits.startsWith('0')) return `https://wa.me/964${digits.slice(1)}`;
@@ -149,7 +158,9 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
     aiEnabled: true,
     aiLimit: 0,
     aiUsedCount: 0,
+    aiWindowStartAt: null,
   });
+  const [nowTick, setNowTick] = useState(() => Date.now());
   const [errorText, setErrorText] = useState('');
 
   const storageKey = `@jzdanakam_ai_sessions_${user?.id || 'guest'}`;
@@ -304,9 +315,10 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
         fetchAiConfig(),
         user?.id
           ? fetchUserAiQuota(user.id)
-          : Promise.resolve({ aiEnabled: true, aiLimit: 0, aiUsedCount: 0 }),
+          : Promise.resolve({ aiEnabled: true, aiLimit: 0, aiUsedCount: 0, aiWindowStartAt: null }),
         AsyncStorage.getItem(storageKey).catch(() => null),
       ]);
+      setNowTick(Date.now());
       setAiConfig(cfg);
       setUserQuota(quota);
       setAiHealthOk(Boolean(cfg.aiEnabled && cfg.apiKey));
@@ -760,11 +772,15 @@ Rules for clean & accurate records:
       };
       updateSessionMessages([...nextHistory, botMsg]);
 
-      const nextUsed = userQuota.aiUsedCount + 1;
-      setUserQuota((prev) => ({ ...prev, aiUsedCount: nextUsed }));
+      const { nowMs, windowStart, nextUsed } = computeNext24hWindow(
+        userQuota.aiWindowStartAt,
+        userQuota.aiUsedCount
+      );
+      setUserQuota((prev) => ({ ...prev, aiUsedCount: nextUsed, aiWindowStartAt: windowStart }));
+      setNowTick(nowMs);
       setAiHealthOk(true);
       if (user?.id) {
-        incrementUserAiUsage(user.id, nextUsed);
+        incrementUserAiUsage(user.id, nextUsed, windowStart);
       }
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
     } catch {
@@ -1177,7 +1193,26 @@ Rules for clean & accurate records:
 
                 {isLimitReached ? (
                   <View style={styles.limitBottomWrap}>
-                    {renderContactBox(labels.limitTitle, labels.limitBody)}
+                    {(() => {
+                      let cooldownLine = '';
+                      if (userQuota.aiWindowStartAt) {
+                        const remMs = Math.max(
+                          0,
+                          new Date(userQuota.aiWindowStartAt).getTime() + 24 * 60 * 60 * 1000 - nowTick
+                        );
+                        const hrs = Math.floor(remMs / 3600000);
+                        const mins = Math.floor((remMs % 3600000) / 60000);
+                        if (remMs > 0) {
+                          cooldownLine =
+                            language === 'ar'
+                              ? `\n⏳ التجدد التلقائي بعد: ${hrs} ساعة و ${mins} دقيقة`
+                              : language === 'en'
+                              ? `\n⏳ Resets in: ${hrs}h ${mins}m`
+                              : `\n⏳ تازەبوونەوەی خۆکار دوای: ${hrs} کاتژمێر و ${mins} خولەک`;
+                        }
+                      }
+                      return renderContactBox(labels.limitTitle, `${labels.limitBody}${cooldownLine}`);
+                    })()}
                   </View>
                 ) : (
                   <View style={styles.composerWrap}>

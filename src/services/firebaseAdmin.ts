@@ -404,8 +404,21 @@ export interface AiConfig {
 
 export interface UserAiQuota {
   aiEnabled: boolean;
-  aiLimit: number; // -1 = unlimited, 0 = inherit defaultAiLimit, >0 = custom limit
+  aiLimit: number; // -1 = unlimited, 0 = inherit defaultAiLimit, >0 = custom 24h limit
   aiUsedCount: number;
+  aiWindowStartAt: string | null;
+}
+
+const AI_QUOTA_KEY_PREFIX = '@jzdanakam_ai_quota_';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function normalize24hQuota(q: UserAiQuota): UserAiQuota {
+  if (!q.aiWindowStartAt) return q;
+  const startMs = new Date(q.aiWindowStartAt).getTime();
+  if (Number.isNaN(startMs) || Date.now() - startMs >= DAY_MS) {
+    return { ...q, aiUsedCount: 0, aiWindowStartAt: null };
+  }
+  return q;
 }
 
 export async function fetchAiConfig(): Promise<AiConfig> {
@@ -454,33 +467,72 @@ export async function fetchAiConfig(): Promise<AiConfig> {
 }
 
 export async function fetchUserAiQuota(userId: string): Promise<UserAiQuota> {
-  const fallback: UserAiQuota = { aiEnabled: true, aiLimit: 0, aiUsedCount: 0 };
+  const fallback: UserAiQuota = {
+    aiEnabled: true,
+    aiLimit: 0,
+    aiUsedCount: 0,
+    aiWindowStartAt: null,
+  };
   if (!userId) return fallback;
+
+  let localQuota: UserAiQuota | null = null;
+  try {
+    const rawLocal = await AsyncStorage.getItem(`${AI_QUOTA_KEY_PREFIX}${userId}`);
+    if (rawLocal) localQuota = normalize24hQuota(JSON.parse(rawLocal) as UserAiQuota);
+  } catch {}
+
   const cfg = await getFirebaseConfig();
-  if (!cfg.projectId || !cfg.apiKey) return fallback;
+  if (!cfg.projectId || !cfg.apiKey) return localQuota ?? fallback;
   try {
     const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/users/${userId}?key=${cfg.apiKey}`;
     const res = await fetch(url);
-    if (!res.ok) return fallback;
+    if (!res.ok) return localQuota ?? fallback;
     const doc = (await res.json()) as { fields?: Record<string, Record<string, unknown>> };
     const f = doc.fields;
-    if (!f) return fallback;
-    return {
+    if (!f) return localQuota ?? fallback;
+
+    const remoteQuota = normalize24hQuota({
       aiEnabled: f.aiEnabled?.booleanValue !== undefined ? Boolean(f.aiEnabled.booleanValue) : true,
       aiLimit: Number(f.aiLimit?.integerValue ?? f.aiLimit?.doubleValue ?? 0),
       aiUsedCount: Number(f.aiUsedCount?.integerValue ?? f.aiUsedCount?.doubleValue ?? 0),
-    };
+      aiWindowStartAt: (f.aiWindowStartAt?.stringValue as string) || null,
+    });
+
+    // If admin explicitly reset remote aiUsedCount to 0 and cleared aiWindowStartAt, honor remote reset
+    const merged: UserAiQuota =
+      remoteQuota.aiUsedCount === 0 && !remoteQuota.aiWindowStartAt
+        ? remoteQuota
+        : localQuota && localQuota.aiUsedCount > remoteQuota.aiUsedCount
+        ? { ...remoteQuota, aiUsedCount: localQuota.aiUsedCount, aiWindowStartAt: localQuota.aiWindowStartAt }
+        : remoteQuota;
+
+    await AsyncStorage.setItem(`${AI_QUOTA_KEY_PREFIX}${userId}`, JSON.stringify(merged)).catch(() => {});
+    return merged;
   } catch {
-    return fallback;
+    return localQuota ?? fallback;
   }
 }
 
-export async function incrementUserAiUsage(userId: string, nextCount: number): Promise<void> {
+export async function incrementUserAiUsage(
+  userId: string,
+  nextCount: number,
+  windowStartAt: string
+): Promise<void> {
   if (!userId) return;
+  try {
+    const rawLocal = await AsyncStorage.getItem(`${AI_QUOTA_KEY_PREFIX}${userId}`);
+    const prev = rawLocal ? (JSON.parse(rawLocal) as UserAiQuota) : { aiEnabled: true, aiLimit: 0, aiUsedCount: 0, aiWindowStartAt: null };
+    await AsyncStorage.setItem(
+      `${AI_QUOTA_KEY_PREFIX}${userId}`,
+      JSON.stringify({ ...prev, aiUsedCount: nextCount, aiWindowStartAt: windowStartAt })
+    );
+  } catch {}
+
   const cfg = await getFirebaseConfig();
   if (!cfg.projectId || !cfg.apiKey) return;
   await firestoreUpsertDoc(cfg, `users/${userId}`, {
     aiUsedCount: nextCount,
+    aiWindowStartAt: windowStartAt,
   }).catch(() => {});
 }
 

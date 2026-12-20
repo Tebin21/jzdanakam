@@ -736,6 +736,7 @@ el('saveUpgradeBtn').onclick = async () => {
     aiEnabled: editingUser.aiEnabled,
     aiLimit: editingUser.aiLimit,
     aiUsedCount: editingUser.aiUsedCount,
+    ...(editingUser.aiUsedCount === 0 ? { aiWindowStartAt: '' } : {}),
     isCustomOverride: true,
     isSuspended: false,
   });
