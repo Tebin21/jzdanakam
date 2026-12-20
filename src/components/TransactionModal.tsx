@@ -203,17 +203,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Transaction Type Chips - Single Horizontal Row (RTL-aware) */}
-            <ScrollView
-              ref={typeScrollRef}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              onContentSizeChange={() => {
-                if (rtl) {
-                  typeScrollRef.current?.scrollToEnd({ animated: false });
-                }
-              }}
-              contentContainerStyle={[
+            {/* Transaction Type Chips - All 4 Fit Cleanly in Single Row (RTL-aware) */}
+            <View
+              style={[
                 styles.chipRow,
                 { flexDirection: rtl ? 'row-reverse' : 'row' },
               ]}
@@ -233,11 +225,15 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     ]}
                   >
                     <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}
                       style={{
                         color: active ? '#FFFFFF' : theme.text,
                         fontFamily: FONTS.bold,
-                        fontSize: 13,
-                        lineHeight: 20,
+                        fontSize: 12,
+                        lineHeight: 18,
+                        textAlign: 'center',
                       }}
                     >
                       {item.label}
@@ -245,7 +241,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </View>
 
             {/* Amount (IQD only) + Inline Custom Touch Numpad */}
             <GlassCard strong style={styles.sectionCard}>
@@ -767,15 +763,19 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   chipRow: {
-    gap: 8,
+    gap: 6,
     paddingVertical: 4,
-    minWidth: '100%',
+    width: '100%',
+    alignItems: 'center',
   },
   typeChip: {
-    paddingHorizontal: 14,
+    flex: 1,
+    paddingHorizontal: 6,
     paddingVertical: 9,
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sectionCard: {},
   label: {
