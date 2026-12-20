@@ -156,13 +156,13 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
       showsVerticalScrollIndicator={false}
     >
       <ResponsiveContainer>
-        {/* Top Greeting Header (Clean Text, No Avatar Circle) */}
+        {/* Top Greeting Header (Single Line, Clean Text) */}
         <View style={[styles.headerRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <View style={{ alignItems: rtl ? 'flex-end' : 'flex-start' }}>
-            <Text style={[styles.helloText, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
+          <View style={[styles.greetingSingleRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <Text style={[styles.helloText, { color: theme.textSecondary }]}>
               {t('hello')}
             </Text>
-            <Text style={[styles.userName, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+            <Text style={[styles.userName, { color: theme.text }]}>
               {user?.fullName}
             </Text>
           </View>
@@ -531,7 +531,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarLetter: { color: '#FFFFFF', fontFamily: FONTS.bold, fontSize: 18 },
-  helloText: { fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
+  greetingSingleRow: {
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+  },
+  helloText: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 24 },
   userName: { fontFamily: FONTS.bold, fontSize: 17, lineHeight: 24 },
   themeBtn: {
     width: 40,
