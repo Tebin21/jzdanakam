@@ -188,7 +188,10 @@ export const OnboardingScreen: React.FC = () => {
           renderItem={({ item }) => (
             <ScrollView
               style={{ width }}
-              contentContainerStyle={styles.slide}
+              contentContainerStyle={[
+                styles.slide,
+                { paddingTop: isCompact ? 10 : 22 },
+              ]}
               showsVerticalScrollIndicator={false}
             >
               <View style={styles.innerCol}>
@@ -295,9 +298,9 @@ const styles = StyleSheet.create({
   },
   slide: {
     flexGrow: 1,
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingBottom: 14,
   },
   innerCol: {
     maxWidth: 520,
