@@ -10,6 +10,7 @@ import {
   Home,
   Plus,
   Settings,
+  Sparkles,
 } from 'lucide-react-native';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { GlassTabBar, LiquidBackground, TabItem } from './src/components/LiquidGlass';
@@ -27,7 +28,7 @@ import { AiChatScreen } from './src/screens/AiChatScreen';
 import { Transaction, TransactionType, WalletId } from './src/types';
 
 const MainAppShell: React.FC = () => {
-  const { ready, theme, themeMode, hasSeenOnboarding, user, t, checkCanAddRecord } = useApp();
+  const { ready, theme, themeMode, hasSeenOnboarding, user, language, t, checkCanAddRecord } = useApp();
   const [activeTab, setActiveTab] = useState('home');
   const [reportsSubTab, setReportsSubTab] = useState<'charts' | 'history'>('charts');
   const [addOpen, setAddOpen] = useState(false);
@@ -94,6 +95,11 @@ const MainAppShell: React.FC = () => {
       icon: (color) => <BarChart3 size={20} color={color} />,
     },
     {
+      key: 'ai',
+      label: language === 'ar' ? 'الذكاء' : language === 'en' ? 'AI' : 'زیرەکی',
+      icon: (color) => <Sparkles size={20} color={color} />,
+    },
+    {
       key: 'settings',
       label: t('tabSettings'),
       icon: (color) => <Settings size={20} color={color} />,
@@ -108,7 +114,6 @@ const MainAppShell: React.FC = () => {
           <DashboardScreen
             onOpenAdd={openAddModal}
             onSelectTx={setSelectedTx}
-            onOpenAi={() => setAiOpen(true)}
             onGoToTab={(tab) => {
               if (tab === 'history') {
                 setReportsSubTab('history');
@@ -132,8 +137,14 @@ const MainAppShell: React.FC = () => {
 
       <GlassTabBar
         tabs={tabs}
-        activeTab={activeTab}
-        onSelect={setActiveTab}
+        activeTab={aiOpen ? 'ai' : activeTab}
+        onSelect={(key) => {
+          if (key === 'ai') {
+            setAiOpen(true);
+          } else {
+            setActiveTab(key);
+          }
+        }}
         onPressAdd={() => openAddModal('expense', 'fib')}
         addIcon={<Plus size={26} color="#FFFFFF" strokeWidth={2.4} />}
       />
