@@ -1,16 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  LayoutAnimation,
   PanResponder,
   Platform,
   Pressable,
   StyleProp,
   StyleSheet,
   Text,
+  UIManager,
   View,
   ViewStyle,
   useWindowDimensions,
 } from 'react-native';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -228,29 +234,33 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
 }) => {
   const { theme, themeMode, rtl } = useApp();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const compact = width < 380;
 
   const orderedTabs = rtl ? [...tabs].reverse() : tabs;
+  const maxSlot = orderedTabs.length; // 5 tabs -> 6 slots (0..5)
 
-  // Freely draggable + button (persisted position, never moves the tab pill)
-  const pan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-  const offsetRef = useRef({ x: 0, y: 0 });
+  // 6-slot dockable + button inside the navigation bar
+  const [fabSlot, setFabSlot] = useState<number>(maxSlot);
+  const fabSlotRef = useRef<number>(maxSlot);
+  const dragX = useRef(new Animated.Value(0)).current;
   const didDragRef = useRef(false);
   const [dragging, setDragging] = useState(false);
+  const barWidth = Math.min(width - 28, 660);
+  const slotWidth = barWidth / (maxSlot + 1);
 
   useEffect(() => {
-    AsyncStorage.getItem('@jzdanakam_fab_offset')
+    AsyncStorage.getItem('@jzdanakam_fab_slot')
       .then((raw) => {
-        if (!raw) return;
-        const parsed = JSON.parse(raw) as { x: number; y: number };
-        if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
-          offsetRef.current = parsed;
-          pan.setValue(parsed);
+        if (raw === null) return;
+        const parsed = parseInt(raw, 10);
+        if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= maxSlot) {
+          fabSlotRef.current = parsed;
+          setFabSlot(parsed);
         }
       })
       .catch(() => {});
-  }, [pan]);
+  }, [maxSlot]);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -258,43 +268,114 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: () => {
         didDragRef.current = false;
-        pan.setOffset(offsetRef.current);
-        pan.setValue({ x: 0, y: 0 });
+        dragX.setValue(0);
       },
       onPanResponderMove: (_, g) => {
-        if (!didDragRef.current && (Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6)) {
+        if (!didDragRef.current && Math.abs(g.dx) > 6) {
           didDragRef.current = true;
           setDragging(true);
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         }
         if (didDragRef.current) {
-          pan.setValue({ x: g.dx, y: g.dy });
+          dragX.setValue(g.dx);
         }
       },
       onPanResponderRelease: (_, g) => {
-        pan.flattenOffset();
         setDragging(false);
         if (!didDragRef.current) {
+          dragX.setValue(0);
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
           onPressAdd();
           return;
         }
-        const minX = -(width - 96);
-        const maxX = 12;
-        const minY = -(height - 160);
-        const maxY = 12;
-        const clampedX = Math.max(minX, Math.min(maxX, offsetRef.current.x + g.dx));
-        const clampedY = Math.max(minY, Math.min(maxY, offsetRef.current.y + g.dy));
-        offsetRef.current = { x: clampedX, y: clampedY };
-        Animated.spring(pan, {
-          toValue: offsetRef.current,
-          useNativeDriver: false,
-          friction: 7,
-        }).start();
-        AsyncStorage.setItem('@jzdanakam_fab_offset', JSON.stringify(offsetRef.current)).catch(() => {});
+        const slotDelta = Math.round(g.dx / Math.max(40, slotWidth));
+        const nextSlot = Math.max(0, Math.min(maxSlot, fabSlotRef.current + slotDelta));
+        dragX.setValue(0);
+        if (nextSlot !== fabSlotRef.current) {
+          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+          fabSlotRef.current = nextSlot;
+          setFabSlot(nextSlot);
+          Haptics.selectionAsync().catch(() => {});
+          AsyncStorage.setItem('@jzdanakam_fab_slot', String(nextSlot)).catch(() => {});
+        }
       },
     })
   ).current;
+
+  const fabNode = (
+    <Animated.View
+      key="__fab_orb__"
+      {...panResponder.panHandlers}
+      style={[
+        styles.fabOuter,
+        {
+          borderColor: theme.bg,
+          shadowColor: theme.primary,
+          transform: [
+            { translateX: dragX },
+            { scale: dragging ? 1.1 : 1 },
+          ],
+        },
+      ]}
+    >
+      <LinearGradient
+        colors={[theme.primary, theme.primary]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.fabGradient}
+      >
+        {addIcon}
+      </LinearGradient>
+    </Animated.View>
+  );
+
+  // Build the 6-slot row: 5 tabs + 1 notched FAB orb at fabSlot
+  const slotItems: React.ReactNode[] = [];
+  for (let i = 0; i <= orderedTabs.length; i++) {
+    if (i === fabSlot) {
+      slotItems.push(fabNode);
+    }
+    const tab = orderedTabs[i];
+    if (tab) {
+      const active = tab.key === activeTab;
+      const color = active ? theme.primary : theme.textMuted;
+      slotItems.push(
+        <Pressable
+          key={tab.key}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            onSelect(tab.key);
+          }}
+          style={[
+            styles.tabButton,
+            active && {
+              backgroundColor: theme.primarySoft,
+              borderColor: theme.glassBorder,
+              borderWidth: 1,
+            },
+          ]}
+        >
+          {tab.icon(color, active)}
+          {!compact && (
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
+              style={[
+                styles.tabLabel,
+                {
+                  color,
+                  fontFamily: active ? FONTS.bold : FONTS.regular,
+                },
+              ]}
+            >
+              {tab.label}
+            </Text>
+          )}
+        </Pressable>
+      );
+    }
+  }
 
   return (
     <View
@@ -339,43 +420,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
                   pointerEvents="none"
                   style={[styles.specularTop, { backgroundColor: theme.glassHighlight }]}
                 />
-                {orderedTabs.map((tab) => {
-                  const active = tab.key === activeTab;
-                  const color = active ? theme.primary : theme.textMuted;
-                  return (
-                    <Pressable
-                      key={tab.key}
-                      onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                        onSelect(tab.key);
-                      }}
-                      style={[
-                        styles.tabButton,
-                        active && {
-                          backgroundColor: theme.primarySoft,
-                          borderColor: theme.glassBorder,
-                          borderWidth: 1,
-                        },
-                      ]}
-                    >
-                      {tab.icon(color, active)}
-                      {!compact && (
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.tabLabel,
-                            {
-                              color,
-                              fontFamily: active ? FONTS.bold : FONTS.regular,
-                            },
-                          ]}
-                        >
-                          {tab.label}
-                        </Text>
-                      )}
-                    </Pressable>
-                  );
-                })}
+                {slotItems}
               </>
             );
 
@@ -394,30 +439,6 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
             );
           })()}
         </View>
-
-        {/* Liquid Glass Draggable Floating Action Orb */}
-        <Animated.View
-          {...panResponder.panHandlers}
-          style={[
-            styles.fabOuter,
-            {
-              shadowColor: theme.primary,
-              transform: [
-                ...pan.getTranslateTransform(),
-                { scale: dragging ? 1.08 : 1 },
-              ],
-            },
-          ]}
-        >
-          <LinearGradient
-            colors={[theme.primary, theme.primary]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.fabGradient}
-          >
-            {addIcon}
-          </LinearGradient>
-        </Animated.View>
       </View>
     </View>
   );
@@ -474,7 +495,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 32,
     borderWidth: 1,
-    overflow: 'hidden',
+    overflow: 'visible',
     ...Platform.select({
       ios: {
         shadowOffset: { width: 0, height: 10 },
@@ -492,6 +513,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 6,
     paddingVertical: 6,
+    borderRadius: 32,
+    overflow: 'visible',
   },
   tabButton: {
     flex: 1,
@@ -507,9 +530,11 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   fabOuter: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    borderWidth: 4,
+    marginTop: -24,
     overflow: 'hidden',
     zIndex: 40,
     shadowOffset: { width: 0, height: 8 },
