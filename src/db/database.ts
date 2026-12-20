@@ -1,9 +1,13 @@
 import * as SQLite from 'expo-sqlite';
 import * as Crypto from 'expo-crypto';
 import {
+  AlertStyle,
   BackupPayload,
   CategoryItem,
   Currency,
+  PlanItem,
+  PlanPeriod,
+  ReminderItem,
   Transaction,
   TransactionType,
   User,
@@ -56,6 +60,29 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
       id TEXT PRIMARY KEY NOT NULL,
       userId TEXT NOT NULL,
       name TEXT NOT NULL,
+      createdAt TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS reminders (
+      id TEXT PRIMARY KEY NOT NULL,
+      userId TEXT NOT NULL,
+      title TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      amount REAL NOT NULL DEFAULT 0,
+      triggerAt TEXT NOT NULL,
+      repeatCount INTEGER NOT NULL DEFAULT 1,
+      alertStyle TEXT NOT NULL DEFAULT 'notification',
+      isDone INTEGER NOT NULL DEFAULT 0,
+      createdAt TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS plans (
+      id TEXT PRIMARY KEY NOT NULL,
+      userId TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      targetAmount REAL NOT NULL DEFAULT 0,
+      period TEXT NOT NULL DEFAULT 'monthly',
+      periodLabel TEXT NOT NULL DEFAULT '',
+      isCompleted INTEGER NOT NULL DEFAULT 0,
       createdAt TEXT NOT NULL
     );
   `);
@@ -394,6 +421,108 @@ export async function deleteUserCategory(userId: string, categoryId: string): Pr
   }
 
   await db.runAsync('DELETE FROM categories WHERE id = ? AND userId = ?', [categoryId, userId]);
+}
+
+export async function getUserReminders(userId: string): Promise<ReminderItem[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<Omit<ReminderItem, 'isDone'> & { isDone: number }>(
+    'SELECT * FROM reminders WHERE userId = ? ORDER BY triggerAt ASC',
+    [userId]
+  );
+  return rows.map((r) => ({ ...r, isDone: r.isDone === 1 }));
+}
+
+export async function addUserReminder(input: {
+  userId: string;
+  title: string;
+  note: string;
+  amount: number;
+  triggerAt: string;
+  repeatCount: number;
+  alertStyle: AlertStyle;
+}): Promise<ReminderItem> {
+  const db = await getDb();
+  const id = generateId('rem');
+  const createdAt = new Date().toISOString();
+  await db.runAsync(
+    `INSERT INTO reminders (id, userId, title, note, amount, triggerAt, repeatCount, alertStyle, isDone, createdAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+    [
+      id,
+      input.userId,
+      input.title.trim(),
+      input.note.trim(),
+      input.amount,
+      input.triggerAt,
+      input.repeatCount,
+      input.alertStyle,
+      createdAt,
+    ]
+  );
+  return { ...input, id, isDone: false, createdAt };
+}
+
+export async function toggleUserReminderDone(userId: string, reminderId: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    'UPDATE reminders SET isDone = CASE WHEN isDone = 1 THEN 0 ELSE 1 END WHERE id = ? AND userId = ?',
+    [reminderId, userId]
+  );
+}
+
+export async function deleteUserReminder(userId: string, reminderId: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM reminders WHERE id = ? AND userId = ?', [reminderId, userId]);
+}
+
+export async function getUserPlans(userId: string): Promise<PlanItem[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<Omit<PlanItem, 'isCompleted'> & { isCompleted: number }>(
+    'SELECT * FROM plans WHERE userId = ? ORDER BY createdAt DESC',
+    [userId]
+  );
+  return rows.map((r) => ({ ...r, isCompleted: r.isCompleted === 1 }));
+}
+
+export async function addUserPlan(input: {
+  userId: string;
+  title: string;
+  description: string;
+  targetAmount: number;
+  period: PlanPeriod;
+  periodLabel: string;
+}): Promise<PlanItem> {
+  const db = await getDb();
+  const id = generateId('pln');
+  const createdAt = new Date().toISOString();
+  await db.runAsync(
+    `INSERT INTO plans (id, userId, title, description, targetAmount, period, periodLabel, isCompleted, createdAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+    [
+      id,
+      input.userId,
+      input.title.trim(),
+      input.description.trim(),
+      input.targetAmount,
+      input.period,
+      input.periodLabel.trim(),
+      createdAt,
+    ]
+  );
+  return { ...input, id, isCompleted: false, createdAt };
+}
+
+export async function toggleUserPlanCompleted(userId: string, planId: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    'UPDATE plans SET isCompleted = CASE WHEN isCompleted = 1 THEN 0 ELSE 1 END WHERE id = ? AND userId = ?',
+    [planId, userId]
+  );
+}
+
+export async function deleteUserPlan(userId: string, planId: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM plans WHERE id = ? AND userId = ?', [planId, userId]);
 }
 
 export async function exportUserBackup(userId: string): Promise<BackupPayload> {

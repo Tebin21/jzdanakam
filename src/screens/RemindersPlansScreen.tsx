@@ -1,0 +1,984 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Alert,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import * as Notifications from 'expo-notifications';
+import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+  AlarmClock,
+  Bell,
+  BellRing,
+  CalendarCheck,
+  CheckCircle2,
+  Clock,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react-native';
+import { useApp } from '../context/AppContext';
+import { GlassCard, LiquidBackground, ResponsiveContainer } from '../components/LiquidGlass';
+import { FONTS } from '../theme/theme';
+import { AlertStyle, PlanPeriod } from '../types';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+async function scheduleReminderNotifications(
+  title: string,
+  note: string,
+  amount: number,
+  triggerDate: Date,
+  repeatCount: number,
+  alertStyle: AlertStyle
+) {
+  try {
+    const perms = await Notifications.requestPermissionsAsync();
+    if (!perms.granted) return;
+
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('jzdanakam-reminders', {
+        name: 'Reminders & Alarms',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: alertStyle === 'alarm' ? [0, 400, 200, 400, 200, 400] : [0, 250],
+        sound: 'default',
+      });
+    }
+
+    const baseSeconds = Math.max(5, Math.round((triggerDate.getTime() - Date.now()) / 1000));
+    const bodyText = [note, amount > 0 ? `${amount.toLocaleString('en-US')} IQD` : '']
+      .filter(Boolean)
+      .join(' • ');
+
+    for (let i = 0; i < Math.min(repeatCount, 10); i++) {
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: alertStyle === 'alarm' ? `🔔 ${title}` : title,
+          body: bodyText || title,
+          sound: 'default',
+          priority:
+            alertStyle === 'alarm'
+              ? Notifications.AndroidNotificationPriority.MAX
+              : Notifications.AndroidNotificationPriority.HIGH,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+          seconds: baseSeconds + i * 60,
+          channelId: Platform.OS === 'android' ? 'jzdanakam-reminders' : undefined,
+        },
+      });
+    }
+  } catch {
+    // Graceful fallback if notifications are unavailable
+  }
+}
+
+export const RemindersPlansScreen: React.FC = () => {
+  const {
+    theme,
+    themeMode,
+    rtl,
+    t,
+    reminders,
+    plans,
+    createReminder,
+    toggleReminder,
+    removeReminder,
+    createPlan,
+    togglePlan,
+    removePlan,
+    formatMoney,
+  } = useApp();
+
+  const [section, setSection] = useState<'reminders' | 'plans'>('reminders');
+
+  // Reminder modal state
+  const [remModalOpen, setRemModalOpen] = useState(false);
+  const [remTitle, setRemTitle] = useState('');
+  const [remNote, setRemNote] = useState('');
+  const [remAmount, setRemAmount] = useState('');
+  const [delayMinutes, setDelayMinutes] = useState(15);
+  const [customHour, setCustomHour] = useState(() => {
+    const h = new Date().getHours();
+    return h % 12 === 0 ? 12 : h % 12;
+  });
+  const [customMin, setCustomMin] = useState(() => new Date().getMinutes());
+  const [customAmPm, setCustomAmPm] = useState<'AM' | 'PM'>(() =>
+    new Date().getHours() >= 12 ? 'PM' : 'AM'
+  );
+  const [useExactClock, setUseExactClock] = useState(false);
+  const [repeatCount, setRepeatCount] = useState(1);
+  const [alertStyle, setAlertStyle] = useState<AlertStyle>('alarm');
+
+  // Plan modal state
+  const [planModalOpen, setPlanModalOpen] = useState(false);
+  const [planPeriodFilter, setPlanPeriodFilter] = useState<'all' | PlanPeriod>('all');
+  const [planTitle, setPlanTitle] = useState('');
+  const [planDesc, setPlanDesc] = useState('');
+  const [planAmount, setPlanAmount] = useState('');
+  const [planPeriod, setPlanPeriod] = useState<PlanPeriod>('monthly');
+  const [planLabel, setPlanLabel] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+
+  const filteredPlans = useMemo(() => {
+    if (planPeriodFilter === 'all') return plans;
+    return plans.filter((p) => p.period === planPeriodFilter);
+  }, [plans, planPeriodFilter]);
+
+  const completedPlansCount = useMemo(
+    () => filteredPlans.filter((p) => p.isCompleted).length,
+    [filteredPlans]
+  );
+
+  const handleSaveReminder = async () => {
+    if (!remTitle.trim()) {
+      Alert.alert(t('fillAllFields'));
+      return;
+    }
+
+    const triggerDate = new Date();
+    if (useExactClock) {
+      let h24 = customHour % 12;
+      if (customAmPm === 'PM') h24 += 12;
+      triggerDate.setHours(h24, customMin, 0, 0);
+      if (triggerDate.getTime() <= Date.now()) {
+        triggerDate.setDate(triggerDate.getDate() + 1);
+      }
+    } else {
+      triggerDate.setMinutes(triggerDate.getMinutes() + delayMinutes);
+    }
+
+    const amt = parseFloat(remAmount.replace(/,/g, '')) || 0;
+    await createReminder({
+      title: remTitle,
+      note: remNote,
+      amount: amt,
+      triggerAt: triggerDate.toISOString(),
+      repeatCount,
+      alertStyle,
+    });
+    await scheduleReminderNotifications(remTitle, remNote, amt, triggerDate, repeatCount, alertStyle);
+
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setRemTitle('');
+    setRemNote('');
+    setRemAmount('');
+    setRemModalOpen(false);
+  };
+
+  const handleSavePlan = async () => {
+    if (!planTitle.trim()) {
+      Alert.alert(t('fillAllFields'));
+      return;
+    }
+    const amt = parseFloat(planAmount.replace(/,/g, '')) || 0;
+    await createPlan({
+      title: planTitle,
+      description: planDesc,
+      targetAmount: amt,
+      period: planPeriod,
+      periodLabel: planLabel || (planPeriod === 'yearly' ? String(new Date().getFullYear()) : ''),
+    });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setPlanTitle('');
+    setPlanDesc('');
+    setPlanAmount('');
+    setPlanModalOpen(false);
+  };
+
+  const formatTrigger12h = (iso: string) => {
+    const d = new Date(iso);
+    const h = d.getHours();
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${d.toISOString().slice(0, 10)} • ${String(h12).padStart(2, '0')}:${String(
+      d.getMinutes()
+    ).padStart(2, '0')} ${ampm}`;
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ResponsiveContainer>
+        {/* Header */}
+        <View style={[styles.header, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <Text style={[styles.pageTitle, { color: theme.text }]}>{t('remindersTitle')}</Text>
+          <Pressable
+            onPress={() =>
+              section === 'reminders' ? setRemModalOpen(true) : setPlanModalOpen(true)
+            }
+            style={[styles.addBtn, { backgroundColor: theme.primary }]}
+          >
+            <Plus size={15} color="#FFFFFF" />
+            <Text style={styles.addBtnText}>
+              {section === 'reminders' ? t('addReminder') : t('addPlan')}
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Two Distinct Sections Switcher */}
+        <GlassCard style={styles.segmentCard}>
+          <View style={[styles.segmentRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            {(
+              [
+                {
+                  id: 'reminders',
+                  label: t('remindersTab'),
+                  icon: (c: string) => <BellRing size={15} color={c} />,
+                },
+                {
+                  id: 'plans',
+                  label: t('plansTab'),
+                  icon: (c: string) => <CalendarCheck size={15} color={c} />,
+                },
+              ] as const
+            ).map((item) => {
+              const active = section === item.id;
+              return (
+                <Pressable
+                  key={item.id}
+                  onPress={() => setSection(item.id)}
+                  style={[
+                    styles.segmentBtn,
+                    { flexDirection: rtl ? 'row-reverse' : 'row' },
+                    active && { backgroundColor: theme.primary },
+                  ]}
+                >
+                  {item.icon(active ? '#FFFFFF' : theme.text)}
+                  <Text
+                    style={{
+                      color: active ? '#FFFFFF' : theme.text,
+                      fontFamily: FONTS.bold,
+                      fontSize: 13,
+                      lineHeight: 20,
+                    }}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </GlassCard>
+
+        {section === 'reminders' ? (
+          reminders.length === 0 ? (
+            <GlassCard style={styles.emptyCard}>
+              <BellRing size={32} color={theme.textMuted} style={{ marginBottom: 8 }} />
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+                {t('noReminders')}
+              </Text>
+            </GlassCard>
+          ) : (
+            reminders.map((rem) => (
+              <GlassCard key={rem.id} style={styles.itemCard}>
+                <View style={[styles.itemTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  <Pressable onPress={() => toggleReminder(rem.id)} style={{ padding: 2 }}>
+                    <CheckCircle2
+                      size={22}
+                      color={rem.isDone ? theme.success : theme.textMuted}
+                    />
+                  </Pressable>
+
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text
+                      style={[
+                        styles.itemTitle,
+                        {
+                          color: rem.isDone ? theme.textMuted : theme.text,
+                          textDecorationLine: rem.isDone ? 'line-through' : 'none',
+                          textAlign: rtl ? 'right' : 'left',
+                        },
+                      ]}
+                    >
+                      {rem.title}
+                    </Text>
+
+                    {!!rem.note && (
+                      <Text
+                        style={[
+                          styles.itemDesc,
+                          { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
+                        ]}
+                      >
+                        {rem.note}
+                      </Text>
+                    )}
+
+                    <View style={[styles.badgeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                      <View style={[styles.miniTag, { backgroundColor: theme.primarySoft }]}>
+                        <Clock size={11} color={theme.primary} />
+                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 11 }}>
+                          {formatTrigger12h(rem.triggerAt)}
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.miniTag,
+                          {
+                            backgroundColor:
+                              rem.alertStyle === 'alarm' ? theme.warningSoft : theme.infoSoft,
+                          },
+                        ]}
+                      >
+                        {rem.alertStyle === 'alarm' ? (
+                          <AlarmClock size={11} color={theme.warning} />
+                        ) : (
+                          <Bell size={11} color={theme.info} />
+                        )}
+                        <Text
+                          style={{
+                            color: rem.alertStyle === 'alarm' ? theme.warning : theme.info,
+                            fontFamily: FONTS.bold,
+                            fontSize: 11,
+                          }}
+                        >
+                          {rem.repeatCount}x
+                        </Text>
+                      </View>
+                      {rem.amount > 0 && (
+                        <View style={[styles.miniTag, { backgroundColor: theme.successSoft }]}>
+                          <Text style={{ color: theme.success, fontFamily: FONTS.bold, fontSize: 11 }}>
+                            {formatMoney(rem.amount, 'IQD')}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+
+                  <Pressable onPress={() => removeReminder(rem.id)} style={{ padding: 4 }}>
+                    <Trash2 size={17} color={theme.danger} />
+                  </Pressable>
+                </View>
+              </GlassCard>
+            ))
+          )
+        ) : (
+          <>
+            {/* Monthly / Yearly Filter & Progress */}
+            <View style={[styles.planFilterRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              {(
+                [
+                  { id: 'all', label: t('filterAll') },
+                  { id: 'monthly', label: t('planMonthly') },
+                  { id: 'yearly', label: t('planYearly') },
+                ] as { id: 'all' | PlanPeriod; label: string }[]
+              ).map((f) => {
+                const active = planPeriodFilter === f.id;
+                return (
+                  <Pressable
+                    key={f.id}
+                    onPress={() => setPlanPeriodFilter(f.id)}
+                    style={[
+                      styles.filterChip,
+                      {
+                        backgroundColor: active ? theme.primary : theme.glassBg,
+                        borderColor: active ? theme.primary : theme.glassBorder,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: active ? '#FFFFFF' : theme.text,
+                        fontFamily: FONTS.bold,
+                        fontSize: 12,
+                      }}
+                    >
+                      {f.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {filteredPlans.length > 0 && (
+              <GlassCard strong style={styles.progressCard}>
+                <View style={[styles.progHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 14 }}>
+                    {t('completedBadge')}
+                  </Text>
+                  <Text style={{ color: theme.success, fontFamily: FONTS.bold, fontSize: 14 }}>
+                    {completedPlansCount} / {filteredPlans.length}
+                  </Text>
+                </View>
+                <View style={[styles.progTrack, { backgroundColor: theme.inputBg }]}>
+                  <View
+                    style={[
+                      styles.progFill,
+                      {
+                        width: `${Math.round((completedPlansCount / filteredPlans.length) * 100)}%`,
+                        backgroundColor: theme.success,
+                        alignSelf: rtl ? 'flex-end' : 'flex-start',
+                      },
+                    ]}
+                  />
+                </View>
+              </GlassCard>
+            )}
+
+            {filteredPlans.length === 0 ? (
+              <GlassCard style={styles.emptyCard}>
+                <CalendarCheck size={32} color={theme.textMuted} style={{ marginBottom: 8 }} />
+                <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+                  {t('noPlans')}
+                </Text>
+              </GlassCard>
+            ) : (
+              filteredPlans.map((pln) => (
+                <GlassCard key={pln.id} style={styles.itemCard}>
+                  <View style={[styles.itemTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <View style={[styles.badgeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                        <View style={[styles.miniTag, { backgroundColor: theme.primarySoft }]}>
+                          <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 11 }}>
+                            {pln.period === 'monthly' ? t('planMonthly') : t('planYearly')} • {pln.periodLabel}
+                          </Text>
+                        </View>
+                        {pln.targetAmount > 0 && (
+                          <View style={[styles.miniTag, { backgroundColor: theme.warningSoft }]}>
+                            <Text style={{ color: theme.warning, fontFamily: FONTS.bold, fontSize: 11 }}>
+                              {formatMoney(pln.targetAmount, 'IQD')}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+
+                      <Text
+                        style={[
+                          styles.itemTitle,
+                          {
+                            color: pln.isCompleted ? theme.success : theme.text,
+                            textAlign: rtl ? 'right' : 'left',
+                          },
+                        ]}
+                      >
+                        {pln.title}
+                      </Text>
+
+                      {!!pln.description && (
+                        <Text
+                          style={[
+                            styles.itemDesc,
+                            { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
+                          ]}
+                        >
+                          {pln.description}
+                        </Text>
+                      )}
+                    </View>
+
+                    <Pressable onPress={() => removePlan(pln.id)} style={{ padding: 4 }}>
+                      <Trash2 size={17} color={theme.danger} />
+                    </Pressable>
+                  </View>
+
+                  <Pressable
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      togglePlan(pln.id);
+                    }}
+                    style={[
+                      styles.completeBtn,
+                      {
+                        backgroundColor: pln.isCompleted ? theme.success : theme.inputBg,
+                        borderColor: pln.isCompleted ? theme.success : theme.glassBorder,
+                        flexDirection: rtl ? 'row-reverse' : 'row',
+                      },
+                    ]}
+                  >
+                    <CheckCircle2 size={16} color={pln.isCompleted ? '#FFFFFF' : theme.success} />
+                    <Text
+                      style={{
+                        color: pln.isCompleted ? '#FFFFFF' : theme.text,
+                        fontFamily: FONTS.bold,
+                        fontSize: 13,
+                      }}
+                    >
+                      {pln.isCompleted ? t('completedBadge') : t('markCompleted')}
+                    </Text>
+                  </Pressable>
+                </GlassCard>
+              ))
+            )}
+          </>
+        )}
+      </ResponsiveContainer>
+
+      {/* Add Reminder Modal */}
+      <Modal
+        visible={remModalOpen}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setRemModalOpen(false)}
+      >
+        <LiquidBackground>
+          <View style={[styles.modalHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>{t('addReminder')}</Text>
+            <Pressable
+              onPress={() => setRemModalOpen(false)}
+              style={[styles.closeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
+            >
+              <X size={18} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <GlassCard strong style={styles.formCard}>
+              <TextInput
+                value={remTitle}
+                onChangeText={setRemTitle}
+                placeholder={t('reminderTitle')}
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.field,
+                  { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' },
+                ]}
+              />
+              <TextInput
+                value={remAmount}
+                onChangeText={setRemAmount}
+                keyboardType="numeric"
+                placeholder={`${t('amount')} (IQD)`}
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.field,
+                  { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' },
+                ]}
+              />
+              <TextInput
+                value={remNote}
+                onChangeText={setRemNote}
+                multiline
+                placeholder={t('notePlaceholder')}
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.noteArea,
+                  { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' },
+                ]}
+              />
+            </GlassCard>
+
+            {/* Timer / Exact Time Selector */}
+            <GlassCard style={styles.formCard}>
+              <Text style={[styles.secLabel, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                {t('reminderTime')}
+              </Text>
+
+              <View style={[styles.modeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                <Pressable
+                  onPress={() => setUseExactClock(false)}
+                  style={[
+                    styles.modeChip,
+                    { backgroundColor: !useExactClock ? theme.primary : theme.inputBg, borderColor: theme.glassBorder },
+                  ]}
+                >
+                  <Text style={{ color: !useExactClock ? '#FFFFFF' : theme.text, fontFamily: FONTS.bold, fontSize: 12 }}>
+                    {t('minutesFromNow')}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setUseExactClock(true)}
+                  style={[
+                    styles.modeChip,
+                    { backgroundColor: useExactClock ? theme.primary : theme.inputBg, borderColor: theme.glassBorder },
+                  ]}
+                >
+                  <Text style={{ color: useExactClock ? '#FFFFFF' : theme.text, fontFamily: FONTS.bold, fontSize: 12 }}>
+                    {t('customTimeLabel')}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {!useExactClock ? (
+                <View style={[styles.presetRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  {[1, 5, 15, 30, 60, 180].map((m) => {
+                    const active = delayMinutes === m;
+                    return (
+                      <Pressable
+                        key={m}
+                        onPress={() => setDelayMinutes(m)}
+                        style={[
+                          styles.presetPill,
+                          {
+                            backgroundColor: active ? theme.primary : theme.inputBg,
+                            borderColor: active ? theme.primary : theme.glassBorder,
+                          },
+                        ]}
+                      >
+                        <Text style={{ color: active ? '#FFFFFF' : theme.text, fontFamily: FONTS.bold, fontSize: 12 }}>
+                          +{m >= 60 ? `${m / 60}h` : `${m}m`}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : (
+                <View style={styles.clockPickerRow}>
+                  <View style={styles.stepperBox}>
+                    <Pressable onPress={() => setCustomHour((h) => (h >= 12 ? 1 : h + 1))} style={styles.stepBtn}>
+                      <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
+                    </Pressable>
+                    <Text style={[styles.clockNum, { color: theme.text }]}>
+                      {String(customHour).padStart(2, '0')}
+                    </Text>
+                    <Pressable onPress={() => setCustomHour((h) => (h <= 1 ? 12 : h - 1))} style={styles.stepBtn}>
+                      <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
+                    </Pressable>
+                  </View>
+                  <Text style={[styles.clockNum, { color: theme.text }]}>:</Text>
+                  <View style={styles.stepperBox}>
+                    <Pressable onPress={() => setCustomMin((m) => (m >= 55 ? 0 : m + 5))} style={styles.stepBtn}>
+                      <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
+                    </Pressable>
+                    <Text style={[styles.clockNum, { color: theme.text }]}>
+                      {String(customMin).padStart(2, '0')}
+                    </Text>
+                    <Pressable onPress={() => setCustomMin((m) => (m <= 0 ? 55 : m - 5))} style={styles.stepBtn}>
+                      <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
+                    </Pressable>
+                  </View>
+                  <Pressable
+                    onPress={() => setCustomAmPm((p) => (p === 'AM' ? 'PM' : 'AM'))}
+                    style={[styles.ampmBtn, { backgroundColor: theme.primarySoft }]}
+                  >
+                    <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 14 }}>
+                      {customAmPm}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
+              {/* Repeat Count */}
+              <Text style={[styles.secLabel, { color: theme.text, marginTop: 14, textAlign: rtl ? 'right' : 'left' }]}>
+                {t('repeatCount')}
+              </Text>
+              <View style={[styles.presetRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                {[1, 2, 3, 5, 10].map((cnt) => {
+                  const active = repeatCount === cnt;
+                  return (
+                    <Pressable
+                      key={cnt}
+                      onPress={() => setRepeatCount(cnt)}
+                      style={[
+                        styles.presetPill,
+                        {
+                          backgroundColor: active ? theme.primary : theme.inputBg,
+                          borderColor: active ? theme.primary : theme.glassBorder,
+                        },
+                      ]}
+                    >
+                      <Text style={{ color: active ? '#FFFFFF' : theme.text, fontFamily: FONTS.bold, fontSize: 12 }}>
+                        {cnt} {t('timesLabel')}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* Alert Style: Notification vs Alarm/Ring */}
+              <Text style={[styles.secLabel, { color: theme.text, marginTop: 14, textAlign: rtl ? 'right' : 'left' }]}>
+                {t('alertType')}
+              </Text>
+              <View style={[styles.modeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                {(
+                  [
+                    { id: 'notification', label: t('alertNotification'), icon: <Bell size={15} color={alertStyle === 'notification' ? '#FFFFFF' : theme.text} /> },
+                    { id: 'alarm', label: t('alertAlarm'), icon: <AlarmClock size={15} color={alertStyle === 'alarm' ? '#FFFFFF' : theme.text} /> },
+                  ] as const
+                ).map((st) => {
+                  const active = alertStyle === st.id;
+                  return (
+                    <Pressable
+                      key={st.id}
+                      onPress={() => setAlertStyle(st.id)}
+                      style={[
+                        styles.modeChip,
+                        {
+                          flexDirection: rtl ? 'row-reverse' : 'row',
+                          gap: 6,
+                          backgroundColor: active ? theme.warning : theme.inputBg,
+                          borderColor: theme.glassBorder,
+                        },
+                      ]}
+                    >
+                      {st.icon}
+                      <Text style={{ color: active ? '#FFFFFF' : theme.text, fontFamily: FONTS.bold, fontSize: 12 }}>
+                        {st.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </GlassCard>
+
+            <Pressable onPress={handleSaveReminder} style={styles.saveWrap}>
+              <LinearGradient
+                colors={themeMode === 'dark' ? ['#38BDF8', '#2563EB'] : ['#007AFF', '#2563EB']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.saveBtn}
+              >
+                <Text style={styles.saveText}>{t('saveRecord')}</Text>
+              </LinearGradient>
+            </Pressable>
+          </ScrollView>
+        </LiquidBackground>
+      </Modal>
+
+      {/* Add Plan Modal */}
+      <Modal
+        visible={planModalOpen}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setPlanModalOpen(false)}
+      >
+        <LiquidBackground>
+          <View style={[styles.modalHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>{t('addPlan')}</Text>
+            <Pressable
+              onPress={() => setPlanModalOpen(false)}
+              style={[styles.closeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
+            >
+              <X size={18} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <GlassCard strong style={styles.formCard}>
+              <View style={[styles.modeRow, { flexDirection: rtl ? 'row-reverse' : 'row', marginBottom: 12 }]}>
+                {(
+                  [
+                    { id: 'monthly', label: t('planMonthly') },
+                    { id: 'yearly', label: t('planYearly') },
+                  ] as const
+                ).map((p) => {
+                  const active = planPeriod === p.id;
+                  return (
+                    <Pressable
+                      key={p.id}
+                      onPress={() => {
+                        setPlanPeriod(p.id);
+                        const d = new Date();
+                        setPlanLabel(
+                          p.id === 'yearly'
+                            ? String(d.getFullYear())
+                            : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+                        );
+                      }}
+                      style={[
+                        styles.modeChip,
+                        { backgroundColor: active ? theme.primary : theme.inputBg, borderColor: theme.glassBorder },
+                      ]}
+                    >
+                      <Text style={{ color: active ? '#FFFFFF' : theme.text, fontFamily: FONTS.bold, fontSize: 13 }}>
+                        {p.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <TextInput
+                value={planLabel}
+                onChangeText={setPlanLabel}
+                placeholder="2026-12 / 2026"
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.field,
+                  { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' },
+                ]}
+              />
+              <TextInput
+                value={planTitle}
+                onChangeText={setPlanTitle}
+                placeholder={t('planTitle')}
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.field,
+                  { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' },
+                ]}
+              />
+              <TextInput
+                value={planAmount}
+                onChangeText={setPlanAmount}
+                keyboardType="numeric"
+                placeholder={t('planBudget')}
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.field,
+                  { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' },
+                ]}
+              />
+              <TextInput
+                value={planDesc}
+                onChangeText={setPlanDesc}
+                multiline
+                placeholder={t('planDesc')}
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.noteArea,
+                  { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' },
+                ]}
+              />
+            </GlassCard>
+
+            <Pressable onPress={handleSavePlan} style={styles.saveWrap}>
+              <LinearGradient
+                colors={themeMode === 'dark' ? ['#38BDF8', '#2563EB'] : ['#007AFF', '#2563EB']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.saveBtn}
+              >
+                <Text style={styles.saveText}>{t('saveRecord')}</Text>
+              </LinearGradient>
+            </Pressable>
+          </ScrollView>
+        </LiquidBackground>
+      </Modal>
+    </ScrollView>
+  );
+};
+
+const styles = StyleSheet.create({
+  scroll: { padding: 16, paddingBottom: 120 },
+  header: { alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  pageTitle: { fontFamily: FONTS.bold, fontSize: 22, lineHeight: 32 },
+  addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 15,
+  },
+  addBtnText: { color: '#FFFFFF', fontFamily: FONTS.bold, fontSize: 12 },
+  segmentCard: { marginBottom: 14, padding: 0 },
+  segmentRow: { gap: 6 },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  emptyCard: { alignItems: 'center', paddingVertical: 30 },
+  emptyText: { fontFamily: FONTS.bold, fontSize: 15 },
+  itemCard: { marginBottom: 10 },
+  itemTop: { alignItems: 'flex-start', gap: 10 },
+  itemTitle: { fontFamily: FONTS.bold, fontSize: 16, lineHeight: 24 },
+  itemDesc: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 20 },
+  badgeRow: { flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  miniTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  planFilterRow: { gap: 8, marginBottom: 12 },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  progressCard: { marginBottom: 12 },
+  progHead: { justifyContent: 'space-between', marginBottom: 8 },
+  progTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  progFill: { height: '100%', borderRadius: 4 },
+  completeBtn: {
+    marginTop: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  modalHeader: {
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 12,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalTitle: { fontFamily: FONTS.bold, fontSize: 20 },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalScroll: { padding: 16, paddingBottom: 40, gap: 14 },
+  formCard: {},
+  field: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontFamily: FONTS.regular,
+    fontSize: 14,
+    marginBottom: 10,
+  },
+  noteArea: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontFamily: FONTS.regular,
+    fontSize: 14,
+    minHeight: 80,
+    textAlignVertical: 'top',
+  },
+  secLabel: { fontFamily: FONTS.bold, fontSize: 13, marginBottom: 8 },
+  modeRow: { gap: 8, marginBottom: 10 },
+  modeChip: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  presetRow: { flexWrap: 'wrap', gap: 8 },
+  presetPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  clockPickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingVertical: 8,
+  },
+  stepperBox: { alignItems: 'center', gap: 4 },
+  stepBtn: { paddingHorizontal: 14, paddingVertical: 4 },
+  clockNum: { fontFamily: FONTS.bold, fontSize: 24 },
+  ampmBtn: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
+  saveWrap: { borderRadius: 20, overflow: 'hidden' },
+  saveBtn: { paddingVertical: 15, alignItems: 'center', justifyContent: 'center' },
+  saveText: { color: '#FFFFFF', fontFamily: FONTS.bold, fontSize: 16 },
+});

@@ -8,15 +8,23 @@ import Svg, {
   Path,
   Stop,
 } from 'react-native-svg';
-import { Banknote } from 'lucide-react-native';
+import { Banknote, BarChart3, Clock } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, ResponsiveContainer } from '../components/LiquidGlass';
+import { HistoryScreen } from './HistoryScreen';
 import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
+import { Transaction } from '../types';
 
 type RangeFilter = 'all' | 'month' | 'week';
 
-export const ReportsScreen: React.FC = () => {
+interface Props {
+  onSelectTx: (tx: Transaction) => void;
+  initialSubTab?: 'charts' | 'history';
+}
+
+export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'charts' }) => {
   const { theme, rtl, t, transactions, wallets, formatMoney, getCategoryLabel } = useApp();
+  const [subTab, setSubTab] = useState<'charts' | 'history'>(initialSubTab);
   const [range, setRange] = useState<RangeFilter>('all');
   const { width } = useWindowDimensions();
   const chartWidth = Math.min(width - 64, 620);
@@ -173,7 +181,56 @@ export const ReportsScreen: React.FC = () => {
           {t('reportsTitle')}
         </Text>
 
-        {/* Time Range Selector */}
+        {/* Sub-tab Switcher: Charts vs History */}
+        <GlassCard style={styles.rangeCard}>
+          <View style={[styles.rangeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            {(
+              [
+                {
+                  id: 'charts',
+                  label: t('tabCharts'),
+                  icon: (c: string) => <BarChart3 size={15} color={c} />,
+                },
+                {
+                  id: 'history',
+                  label: t('filterAll') === 'هەمووی' ? 'مێژوو' : t('filterAll') === 'الكل' ? 'السجل' : 'History',
+                  icon: (c: string) => <Clock size={15} color={c} />,
+                },
+              ] as const
+            ).map((st) => {
+              const active = subTab === st.id;
+              return (
+                <Pressable
+                  key={st.id}
+                  onPress={() => setSubTab(st.id)}
+                  style={[
+                    styles.subTabBtn,
+                    { flexDirection: rtl ? 'row-reverse' : 'row' },
+                    active && { backgroundColor: theme.primary },
+                  ]}
+                >
+                  {st.icon(active ? '#FFFFFF' : theme.text)}
+                  <Text
+                    style={{
+                      color: active ? '#FFFFFF' : theme.text,
+                      fontFamily: FONTS.bold,
+                      fontSize: 13,
+                      lineHeight: 20,
+                    }}
+                  >
+                    {st.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </GlassCard>
+
+        {subTab === 'history' ? (
+          <HistoryScreen onSelectTx={onSelectTx} />
+        ) : (
+          <>
+            {/* Time Range Selector */}
         <GlassCard style={styles.rangeCard}>
           <View style={[styles.rangeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
             {(
@@ -417,6 +474,8 @@ export const ReportsScreen: React.FC = () => {
             })}
           </View>
         </GlassCard>
+          </>
+        )}
       </ResponsiveContainer>
     </ScrollView>
   );
@@ -427,6 +486,14 @@ const styles = StyleSheet.create({
   pageTitle: { fontFamily: FONTS.bold, fontSize: 24, marginBottom: 12, lineHeight: 34 },
   rangeCard: { marginBottom: 14, padding: 0 },
   rangeRow: { gap: 6 },
+  subTabBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
   rangeBtn: {
     flex: 1,
     paddingVertical: 9,

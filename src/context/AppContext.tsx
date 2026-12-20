@@ -3,25 +3,37 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   addTransaction,
   addUserCategory,
+  addUserPlan,
+  addUserReminder,
   authenticateUser,
   createUserAccount,
   CreateTransactionInput,
   deleteTransaction,
   deleteUserCategory,
+  deleteUserPlan,
+  deleteUserReminder,
   getUserById,
   getUserCategories,
+  getUserPlans,
+  getUserReminders,
   getUserTransactions,
   getUserWallets,
   listUsers,
   recordDebtPayment,
   setWalletBalance,
+  toggleUserPlanCompleted,
+  toggleUserReminderDone,
 } from '../db/database';
 import { isRTL, TranslationKeys, translations } from '../i18n/translations';
 import { AppTheme, DARK_THEME, LIGHT_THEME } from '../theme/theme';
 import {
+  AlertStyle,
   CategoryItem,
   Currency,
   Language,
+  PlanItem,
+  PlanPeriod,
+  ReminderItem,
   ThemeMode,
   Transaction,
   User,
@@ -57,6 +69,8 @@ interface AppContextValue {
   wallets: WalletBalance[];
   transactions: Transaction[];
   categories: CategoryItem[];
+  reminders: ReminderItem[];
+  plans: PlanItem[];
   signIn: (username: string, password: string) => Promise<void>;
   signUp: (fullName: string, username: string, password: string) => Promise<void>;
   quickSelectUser: (user: User) => Promise<void>;
@@ -69,6 +83,25 @@ interface AppContextValue {
   addCategory: (name: string) => Promise<CategoryItem | null>;
   removeCategory: (categoryId: string) => Promise<void>;
   getCategoryLabel: (catName: string) => string;
+  createReminder: (input: {
+    title: string;
+    note: string;
+    amount: number;
+    triggerAt: string;
+    repeatCount: number;
+    alertStyle: AlertStyle;
+  }) => Promise<void>;
+  toggleReminder: (id: string) => Promise<void>;
+  removeReminder: (id: string) => Promise<void>;
+  createPlan: (input: {
+    title: string;
+    description: string;
+    targetAmount: number;
+    period: PlanPeriod;
+    periodLabel: string;
+  }) => Promise<void>;
+  togglePlan: (id: string) => Promise<void>;
+  removePlan: (id: string) => Promise<void>;
   driveToken: string | null;
   driveEmail: string | null;
   googleClientId: string;
@@ -91,20 +124,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [wallets, setWallets] = useState<WalletBalance[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [reminders, setReminders] = useState<ReminderItem[]>([]);
+  const [plans, setPlans] = useState<PlanItem[]>([]);
   const [driveToken, setDriveToken] = useState<string | null>(null);
   const [driveEmail, setDriveEmail] = useState<string | null>(null);
   const [googleClientId, setGoogleClientIdState] = useState('');
   const [hideAmounts, setHideAmounts] = useState(false);
 
   const loadUserData = useCallback(async (userId: string) => {
-    const [w, tx, cats] = await Promise.all([
+    const [w, tx, cats, rems, plns] = await Promise.all([
       getUserWallets(userId),
       getUserTransactions(userId),
       getUserCategories(userId),
+      getUserReminders(userId),
+      getUserPlans(userId),
     ]);
     setWallets(w);
     setTransactions(tx);
     setCategories(cats);
+    setReminders(rems);
+    setPlans(plns);
   }, []);
 
   const refreshSavedUsers = useCallback(async () => {
@@ -206,6 +245,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setWallets([]);
     setTransactions([]);
     setCategories([]);
+    setReminders([]);
+    setPlans([]);
     await AsyncStorage.removeItem(KEYS.activeUser);
   }, []);
 
@@ -264,6 +305,73 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     async (categoryId: string) => {
       if (!user) return;
       await deleteUserCategory(user.id, categoryId);
+      await loadUserData(user.id);
+    },
+    [user, loadUserData]
+  );
+
+  const createReminder = useCallback(
+    async (input: {
+      title: string;
+      note: string;
+      amount: number;
+      triggerAt: string;
+      repeatCount: number;
+      alertStyle: AlertStyle;
+    }) => {
+      if (!user) return;
+      await addUserReminder({ ...input, userId: user.id });
+      await loadUserData(user.id);
+    },
+    [user, loadUserData]
+  );
+
+  const toggleReminder = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      await toggleUserReminderDone(user.id, id);
+      await loadUserData(user.id);
+    },
+    [user, loadUserData]
+  );
+
+  const removeReminder = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      await deleteUserReminder(user.id, id);
+      await loadUserData(user.id);
+    },
+    [user, loadUserData]
+  );
+
+  const createPlan = useCallback(
+    async (input: {
+      title: string;
+      description: string;
+      targetAmount: number;
+      period: PlanPeriod;
+      periodLabel: string;
+    }) => {
+      if (!user) return;
+      await addUserPlan({ ...input, userId: user.id });
+      await loadUserData(user.id);
+    },
+    [user, loadUserData]
+  );
+
+  const togglePlan = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      await toggleUserPlanCompleted(user.id, id);
+      await loadUserData(user.id);
+    },
+    [user, loadUserData]
+  );
+
+  const removePlan = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      await deleteUserPlan(user.id, id);
       await loadUserData(user.id);
     },
     [user, loadUserData]
@@ -342,6 +450,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         wallets,
         transactions,
         categories,
+        reminders,
+        plans,
         signIn,
         signUp,
         quickSelectUser,
@@ -354,6 +464,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addCategory,
         removeCategory,
         getCategoryLabel,
+        createReminder,
+        toggleReminder,
+        removeReminder,
+        createPlan,
+        togglePlan,
+        removePlan,
         driveToken,
         driveEmail,
         googleClientId,

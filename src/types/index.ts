@@ -53,6 +53,35 @@ export interface CategoryItem {
   createdAt: string;
 }
 
+export type AlertStyle = 'notification' | 'alarm';
+
+export interface ReminderItem {
+  id: string;
+  userId: string;
+  title: string;
+  note: string;
+  amount: number;
+  triggerAt: string; // ISO timestamp
+  repeatCount: number; // how many times to notify/ring (1, 2, 3, 5, etc.)
+  alertStyle: AlertStyle;
+  isDone: boolean;
+  createdAt: string;
+}
+
+export type PlanPeriod = 'monthly' | 'yearly';
+
+export interface PlanItem {
+  id: string;
+  userId: string;
+  title: string;
+  description: string;
+  targetAmount: number;
+  period: PlanPeriod;
+  periodLabel: string; // e.g. '2026-12' or '2026'
+  isCompleted: boolean;
+  createdAt: string;
+}
+
 export interface BackupPayload {
   version: number;
   exportedAt: string;

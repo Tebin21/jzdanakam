@@ -5,7 +5,7 @@ import { useFonts } from 'expo-font';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
   BarChart3,
-  Clock,
+  BellRing,
   HandCoins,
   Home,
   Plus,
@@ -18,7 +18,7 @@ import { TransactionDetailModal } from './src/components/TransactionDetailModal'
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
-import { HistoryScreen } from './src/screens/HistoryScreen';
+import { RemindersPlansScreen } from './src/screens/RemindersPlansScreen';
 import { DebtsScreen } from './src/screens/DebtsScreen';
 import { ReportsScreen } from './src/screens/ReportsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -27,6 +27,7 @@ import { Transaction, TransactionType, WalletId } from './src/types';
 const MainAppShell: React.FC = () => {
   const { ready, theme, themeMode, hasSeenOnboarding, user, t } = useApp();
   const [activeTab, setActiveTab] = useState('home');
+  const [reportsSubTab, setReportsSubTab] = useState<'charts' | 'history'>('charts');
   const [addOpen, setAddOpen] = useState(false);
   const [addType, setAddType] = useState<TransactionType>('expense');
   const [addWallet, setAddWallet] = useState<WalletId>('fib');
@@ -75,7 +76,7 @@ const MainAppShell: React.FC = () => {
     {
       key: 'history',
       label: t('tabHistory'),
-      icon: (color) => <Clock size={20} color={color} />,
+      icon: (color) => <BellRing size={20} color={color} />,
     },
     {
       key: 'debts',
@@ -102,14 +103,24 @@ const MainAppShell: React.FC = () => {
           <DashboardScreen
             onOpenAdd={openAddModal}
             onSelectTx={setSelectedTx}
-            onGoToTab={setActiveTab}
+            onGoToTab={(tab) => {
+              if (tab === 'history') {
+                setReportsSubTab('history');
+                setActiveTab('wallets');
+              } else {
+                setReportsSubTab('charts');
+                setActiveTab(tab);
+              }
+            }}
           />
         )}
-        {activeTab === 'history' && <HistoryScreen onSelectTx={setSelectedTx} />}
+        {activeTab === 'history' && <RemindersPlansScreen />}
         {activeTab === 'debts' && (
           <DebtsScreen onSelectTx={setSelectedTx} onOpenAdd={(tp) => openAddModal(tp)} />
         )}
-        {activeTab === 'wallets' && <ReportsScreen />}
+        {activeTab === 'wallets' && (
+          <ReportsScreen onSelectTx={setSelectedTx} initialSubTab={reportsSubTab} />
+        )}
         {activeTab === 'settings' && <SettingsScreen />}
       </SafeAreaView>
 

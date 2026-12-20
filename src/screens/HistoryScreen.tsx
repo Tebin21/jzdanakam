@@ -41,13 +41,8 @@ export const HistoryScreen: React.FC<Props> = ({ onSelectTx }) => {
   ];
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-      <ResponsiveContainer>
-        <Text style={[styles.pageTitle, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-          {t('tabHistory')}
-        </Text>
-
-        {/* Search Input */}
+    <View style={styles.embeddedWrap}>
+      {/* Search Input */}
         <GlassCard style={styles.searchCard}>
           <View style={[styles.searchRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
             <Search size={18} color={theme.textMuted} />
@@ -116,14 +111,12 @@ export const HistoryScreen: React.FC<Props> = ({ onSelectTx }) => {
             <TransactionRow key={tx.id} item={tx} onPress={() => onSelectTx(tx)} />
           ))
         )}
-      </ResponsiveContainer>
-    </ScrollView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  scroll: { padding: 16, paddingBottom: 120 },
-  pageTitle: { fontFamily: FONTS.bold, fontSize: 24, marginBottom: 12 },
+  embeddedWrap: { paddingBottom: 20 },
   searchCard: { marginBottom: 12 },
   searchRow: { alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, fontFamily: FONTS.regular, fontSize: 14, paddingVertical: 2 },
