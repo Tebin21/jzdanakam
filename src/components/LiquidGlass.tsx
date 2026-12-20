@@ -17,7 +17,7 @@ import { useApp } from '../context/AppContext';
 import { FONTS } from '../theme/theme';
 
 export const LiquidBackground: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { theme, themeMode } = useApp();
+  const { theme } = useApp();
 
   return (
     <View style={styles.root}>
@@ -26,40 +26,6 @@ export const LiquidBackground: React.FC<{ children: React.ReactNode }> = ({ chil
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
-      />
-      {/* Ambient Liquid Orbs */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.orb,
-          styles.orbTopRight,
-          {
-            backgroundColor:
-              themeMode === 'dark' ? 'rgba(56, 189, 248, 0.16)' : 'rgba(0, 122, 255, 0.14)',
-          },
-        ]}
-      />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.orb,
-          styles.orbMiddleLeft,
-          {
-            backgroundColor:
-              themeMode === 'dark' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(16, 185, 129, 0.11)',
-          },
-        ]}
-      />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.orb,
-          styles.orbBottomRight,
-          {
-            backgroundColor:
-              themeMode === 'dark' ? 'rgba(129, 140, 248, 0.14)' : 'rgba(99, 102, 241, 0.11)',
-          },
-        ]}
       />
       {children}
     </View>
@@ -285,28 +251,6 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-  },
-  orb: {
-    position: 'absolute',
-    borderRadius: 999,
-  },
-  orbTopRight: {
-    width: 280,
-    height: 280,
-    top: -60,
-    right: -70,
-  },
-  orbMiddleLeft: {
-    width: 240,
-    height: 240,
-    top: '36%',
-    left: -90,
-  },
-  orbBottomRight: {
-    width: 260,
-    height: 260,
-    bottom: -70,
-    right: -60,
   },
   glassCardOuter: {
     borderRadius: 24,
