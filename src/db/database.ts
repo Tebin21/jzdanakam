@@ -95,6 +95,9 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
     'ALTER TABLE users ADD COLUMN totalLimit INTEGER NOT NULL DEFAULT -1',
     'ALTER TABLE users ADD COLUMN planExpiresAt TEXT',
     'ALTER TABLE users ADD COLUMN lastLoginAt TEXT',
+    'ALTER TABLE users ADD COLUMN paidAmount REAL NOT NULL DEFAULT 0',
+    'ALTER TABLE users ADD COLUMN adminNote TEXT NOT NULL DEFAULT ""',
+    'ALTER TABLE users ADD COLUMN isCustomOverride INTEGER NOT NULL DEFAULT 0',
   ];
   for (const sql of alterCols) {
     try {
@@ -650,8 +653,11 @@ export async function getAdminUserRecord(userId: string): Promise<AdminUserRecor
     dailyLimit: number;
     totalLimit: number;
     planExpiresAt: string | null;
+    paidAmount: number;
+    adminNote: string;
+    isCustomOverride: number;
   }>(
-    'SELECT id, fullName, username, createdAt, lastLoginAt, isSuspended, dailyLimit, totalLimit, planExpiresAt FROM users WHERE id = ?',
+    'SELECT id, fullName, username, createdAt, lastLoginAt, isSuspended, dailyLimit, totalLimit, planExpiresAt, paidAmount, adminNote, isCustomOverride FROM users WHERE id = ?',
     [userId]
   );
   if (!u) return null;
@@ -682,6 +688,9 @@ export async function getAdminUserRecord(userId: string): Promise<AdminUserRecor
     dailyLimit: u.dailyLimit ?? -1,
     totalLimit: u.totalLimit ?? -1,
     planExpiresAt: u.planExpiresAt ?? null,
+    paidAmount: u.paidAmount ?? 0,
+    adminNote: u.adminNote ?? '',
+    isCustomOverride: u.isCustomOverride === 1,
     todayCount,
     totalCount: txs.length,
     totalBalanceIQD,
@@ -708,6 +717,9 @@ export async function updateUserAdminSettings(
     dailyLimit?: number;
     totalLimit?: number;
     planExpiresAt?: string | null;
+    paidAmount?: number;
+    adminNote?: string;
+    isCustomOverride?: boolean;
   }
 ): Promise<void> {
   const db = await getDb();
@@ -729,14 +741,34 @@ export async function updateUserAdminSettings(
       userId,
     ]);
   }
+  if (patch.paidAmount !== undefined) {
+    await db.runAsync('UPDATE users SET paidAmount = ? WHERE id = ?', [patch.paidAmount, userId]);
+  }
+  if (patch.adminNote !== undefined) {
+    await db.runAsync('UPDATE users SET adminNote = ? WHERE id = ?', [patch.adminNote, userId]);
+  }
+  if (patch.isCustomOverride !== undefined) {
+    await db.runAsync('UPDATE users SET isCustomOverride = ? WHERE id = ?', [
+      patch.isCustomOverride ? 1 : 0,
+      userId,
+    ]);
+  }
 }
 
 export async function applyLimitsToAllUsers(
   dailyLimit: number,
-  totalLimit: number
+  totalLimit: number,
+  preserveCustom = true
 ): Promise<void> {
   const db = await getDb();
-  await db.runAsync('UPDATE users SET dailyLimit = ?, totalLimit = ?', [dailyLimit, totalLimit]);
+  if (preserveCustom) {
+    await db.runAsync(
+      'UPDATE users SET dailyLimit = ?, totalLimit = ? WHERE isCustomOverride = 0 AND (planExpiresAt IS NULL OR planExpiresAt = "")',
+      [dailyLimit, totalLimit]
+    );
+  } else {
+    await db.runAsync('UPDATE users SET dailyLimit = ?, totalLimit = ?', [dailyLimit, totalLimit]);
+  }
 }
 
 export async function exportUserBackup(userId: string): Promise<BackupPayload> {

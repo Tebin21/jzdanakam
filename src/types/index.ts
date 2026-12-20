@@ -23,6 +23,9 @@ export interface User {
   totalLimit?: number; // -1 = unlimited
   planExpiresAt?: string | null; // ISO date for monthly upgrade
   lastLoginAt?: string | null;
+  paidAmount?: number;
+  adminNote?: string;
+  isCustomOverride?: boolean;
 }
 
 export interface AdminUserRecord {
@@ -35,6 +38,9 @@ export interface AdminUserRecord {
   dailyLimit: number;
   totalLimit: number;
   planExpiresAt: string | null;
+  paidAmount: number;
+  adminNote: string;
+  isCustomOverride: boolean;
   todayCount: number;
   totalCount: number;
   totalBalanceIQD: number;
