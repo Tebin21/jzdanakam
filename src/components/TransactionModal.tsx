@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -54,6 +54,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [category, setCategory] = useState<string>('catShopping');
   const [catPickerOpen, setCatPickerOpen] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(false);
+  const typeScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [newCatName, setNewCatName] = useState('');
   const [title, setTitle] = useState('');
   const [personName, setPersonName] = useState('');
@@ -190,8 +191,21 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Transaction Type Chips (RTL-aware, Responsive Wrap) */}
-            <View style={[styles.chipWrapRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            {/* Transaction Type Chips - Single Horizontal Row (RTL-aware) */}
+            <ScrollView
+              ref={typeScrollRef}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              onContentSizeChange={() => {
+                if (rtl) {
+                  typeScrollRef.current?.scrollToEnd({ animated: false });
+                }
+              }}
+              contentContainerStyle={[
+                styles.chipRow,
+                { flexDirection: rtl ? 'row-reverse' : 'row' },
+              ]}
+            >
               {types.map((item) => {
                 const active = type === item.id;
                 return (
@@ -219,7 +233,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   </Pressable>
                 );
               })}
-            </View>
+            </ScrollView>
 
             {/* Amount & Currency (Tap to open Custom Liquid Glass Numpad) */}
             <GlassCard strong style={styles.sectionCard}>
@@ -785,10 +799,10 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     gap: 14,
   },
-  chipWrapRow: {
-    flexWrap: 'wrap',
+  chipRow: {
     gap: 8,
     paddingVertical: 4,
+    minWidth: '100%',
   },
   typeChip: {
     paddingHorizontal: 14,
