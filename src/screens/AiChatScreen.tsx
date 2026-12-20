@@ -20,7 +20,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Bot,
+  Check,
   CheckCircle2,
+  Copy,
   Crown,
   Image as ImageIcon,
   Menu,
@@ -106,6 +108,15 @@ function getExpoAudioSafe() {
   }
 }
 
+function getExpoClipboardSafe() {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-clipboard') as typeof import('expo-clipboard');
+  } catch {
+    return null;
+  }
+}
+
 export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
   const {
     user,
@@ -132,6 +143,8 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [aiHealthOk, setAiHealthOk] = useState(true);
 
   const [input, setInput] = useState('');
   const [pendingImage, setPendingImage] = useState<PendingImage | null>(null);
@@ -306,6 +319,7 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
       ]);
       setAiConfig(cfg);
       setUserQuota(quota);
+      setAiHealthOk(Boolean(cfg.aiEnabled && cfg.apiKey));
 
       let parsed: ChatSession[] = [];
       if (rawSessions) {
@@ -717,12 +731,20 @@ If an image of a receipt or item with a price is sent, extract the price, item/c
 
       const nextUsed = userQuota.aiUsedCount + 1;
       setUserQuota((prev) => ({ ...prev, aiUsedCount: nextUsed }));
+      setAiHealthOk(true);
       if (user?.id) {
         incrementUserAiUsage(user.id, nextUsed);
       }
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
     } catch {
-      setErrorText(labels.apiErr);
+      setAiHealthOk(false);
+      setErrorText(
+        language === 'ar'
+          ? '⚠️ الذكاء الاصطناعي يواجه مشكلة حالياً، سيتم حلها في أقرب وقت.'
+          : language === 'en'
+          ? '⚠️ AI is currently experiencing an issue and will be fixed as soon as possible.'
+          : '⚠️ لە ئێستادا زیرەکی دەستکرد کێشەی تێدایە، بە زووترین کات چارەسەر دەکرێت.'
+      );
     } finally {
       setSending(false);
     }
@@ -885,9 +907,15 @@ If an image of a receipt or item with a price is sent, extract the price, item/c
             </Pressable>
           </View>
 
-          {/* Status Pill */}
+          {/* Status Pill with Green/Red Health Dot */}
           <View style={[styles.statusBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
             <View style={[styles.statusLeft, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <View
+                style={[
+                  styles.healthDot,
+                  { backgroundColor: aiHealthOk ? '#22C55E' : '#EF4444' },
+                ]}
+              />
               <Sparkles size={15} color={theme.primary} />
               <Text style={[styles.statusSub, { color: theme.textSecondary }]}>
                 {labels.subtitle}
@@ -1015,6 +1043,7 @@ If an image of a receipt or item with a price is sent, extract the price, item/c
                             <Image source={{ uri: item.imageUri }} style={styles.msgImage} />
                           ) : null}
                           <Text
+                            selectable
                             style={[
                               styles.bubbleText,
                               {
@@ -1025,6 +1054,54 @@ If an image of a receipt or item with a price is sent, extract the price, item/c
                           >
                             {item.text}
                           </Text>
+                          <View
+                            style={[
+                              styles.bubbleFooter,
+                              { flexDirection: rtl ? 'row-reverse' : 'row' },
+                            ]}
+                          >
+                            <Pressable
+                              onPress={async () => {
+                                const clip = getExpoClipboardSafe();
+                                if (clip) {
+                                  await clip.setStringAsync(item.text).catch(() => {});
+                                }
+                                setCopiedId(item.id);
+                                setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 1800);
+                              }}
+                              hitSlop={8}
+                              style={[
+                                styles.copyBtn,
+                                {
+                                  backgroundColor: isUser ? 'rgba(255,255,255,0.16)' : theme.inputBg,
+                                },
+                              ]}
+                            >
+                              {copiedId === item.id ? (
+                                <Check size={12} color={isUser ? '#FFFFFF' : theme.success} />
+                              ) : (
+                                <Copy size={12} color={isUser ? '#FFFFFF' : theme.textSecondary} />
+                              )}
+                              <Text
+                                style={[
+                                  styles.copyBtnText,
+                                  { color: isUser ? '#FFFFFF' : theme.textSecondary },
+                                ]}
+                              >
+                                {copiedId === item.id
+                                  ? language === 'ku'
+                                    ? 'کۆپی کرا'
+                                    : language === 'ar'
+                                    ? 'تم النسخ'
+                                    : 'Copied'
+                                  : language === 'ku'
+                                  ? 'کۆپی'
+                                  : language === 'ar'
+                                  ? 'نسخ'
+                                  : 'Copy'}
+                              </Text>
+                            </Pressable>
+                          </View>
                           {item.actionsDone && item.actionsDone.length > 0 && (
                             <View style={styles.actionsWrap}>
                               {item.actionsDone.map((act, idx) => (
@@ -1285,6 +1362,27 @@ const styles = StyleSheet.create({
   statusLeft: {
     alignItems: 'center',
     gap: 6,
+  },
+  healthDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+  },
+  bubbleFooter: {
+    marginTop: 2,
+    justifyContent: 'flex-end',
+  },
+  copyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  copyBtnText: {
+    fontFamily: FONTS.regular,
+    fontSize: 11,
   },
   statusSub: {
     fontFamily: FONTS.regular,
