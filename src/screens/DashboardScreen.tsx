@@ -12,6 +12,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Banknote,
+  Calendar,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -53,6 +54,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
 
   const [dayOffset, setDayOffset] = useState(0); // shifts the 5-day window left/right
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
+  const [showDateFilter, setShowDateFilter] = useState(false);
   const [nowTime, setNowTime] = useState(() => new Date());
   const dateScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
@@ -181,125 +183,127 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
           </Pressable>
         </View>
 
-        {/* 5-Day Date Filter Bar with Time & Left/Right Navigation */}
-        <GlassCard style={styles.dateFilterCard}>
-          <View style={[styles.dateTopBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <View style={[styles.timeBadgeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-              <Clock size={14} color={theme.primary} />
-              <Text style={[styles.timeText, { color: theme.text }]}>
-                {timeString} • {headerDateLabel}
-              </Text>
-            </View>
-
-            <View style={[styles.dateNavGroup, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-              <Pressable
-                onPress={() => {
-                  const todayKey = new Date().toISOString().slice(0, 10);
-                  setDayOffset(0);
-                  setSelectedDateKey(todayKey);
-                  const centerIndex = 13;
-                  dateScrollRef.current?.scrollTo({
-                    x: centerIndex * (dayItemWidth + 6),
-                    animated: true,
-                  });
-                }}
-                style={[
-                  styles.allDaysBtn,
-                  {
-                    backgroundColor:
-                      selectedDateKey === new Date().toISOString().slice(0, 10)
-                        ? theme.primary
-                        : theme.primarySoft,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color:
-                      selectedDateKey === new Date().toISOString().slice(0, 10)
-                        ? '#FFFFFF'
-                        : theme.primary,
-                    fontFamily: FONTS.bold,
-                    fontSize: 11,
-                  }}
-                >
-                  {t('todayBtn')}
+        {/* 5-Day Date Filter Bar (Shown only when Calendar icon is tapped) */}
+        {showDateFilter && (
+          <GlassCard style={styles.dateFilterCard}>
+            <View style={[styles.dateTopBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.timeBadgeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                <Clock size={14} color={theme.primary} />
+                <Text style={[styles.timeText, { color: theme.text }]}>
+                  {timeString} • {headerDateLabel}
                 </Text>
-              </Pressable>
-              {selectedDateKey && (
-                <Pressable
-                  onPress={() => setSelectedDateKey(null)}
-                  style={[styles.allDaysBtn, { backgroundColor: theme.primarySoft }]}
-                >
-                  <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 11 }}>
-                    {t('filterAll')}
-                  </Text>
-                </Pressable>
-              )}
-              <Pressable
-                onPress={() => setDayOffset((d) => d + (rtl ? 5 : -5))}
-                style={[styles.navArrowBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
-              >
-                {rtl ? <ChevronRight size={16} color={theme.text} /> : <ChevronLeft size={16} color={theme.text} />}
-              </Pressable>
-              <Pressable
-                onPress={() => setDayOffset((d) => d + (rtl ? -5 : 5))}
-                style={[styles.navArrowBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
-              >
-                {rtl ? <ChevronLeft size={16} color={theme.text} /> : <ChevronRight size={16} color={theme.text} />}
-              </Pressable>
-            </View>
-          </View>
+              </View>
 
-          <ScrollView
-            ref={dateScrollRef}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={dayItemWidth + 6}
-            decelerationRate="fast"
-            contentContainerStyle={styles.fiveDayRow}
-          >
-            {calendarDays.map((day) => {
-              const active = selectedDateKey === day.key;
-              return (
+              <View style={[styles.dateNavGroup, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                 <Pressable
-                  key={day.key}
-                  onPress={() => setSelectedDateKey(active ? null : day.key)}
+                  onPress={() => {
+                    const todayKey = new Date().toISOString().slice(0, 10);
+                    setDayOffset(0);
+                    setSelectedDateKey(todayKey);
+                    const centerIndex = 13;
+                    dateScrollRef.current?.scrollTo({
+                      x: centerIndex * (dayItemWidth + 6),
+                      animated: true,
+                    });
+                  }}
                   style={[
-                    styles.daySquare,
+                    styles.allDaysBtn,
                     {
-                      width: dayItemWidth,
-                      backgroundColor: active
-                        ? theme.primary
-                        : day.isToday
-                        ? theme.primarySoft
-                        : theme.inputBg,
-                      borderColor: active || day.isToday ? theme.primary : theme.glassBorder,
+                      backgroundColor:
+                        selectedDateKey === new Date().toISOString().slice(0, 10)
+                          ? theme.primary
+                          : theme.primarySoft,
                     },
                   ]}
                 >
                   <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.dayNameText,
-                      { color: active ? '#FFFFFF' : theme.textSecondary },
-                    ]}
+                    style={{
+                      color:
+                        selectedDateKey === new Date().toISOString().slice(0, 10)
+                          ? '#FFFFFF'
+                          : theme.primary,
+                      fontFamily: FONTS.bold,
+                      fontSize: 11,
+                    }}
                   >
-                    {day.dayName}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.dayNumText,
-                      { color: active ? '#FFFFFF' : theme.text },
-                    ]}
-                  >
-                    {day.dayNum}
+                    {t('todayBtn')}
                   </Text>
                 </Pressable>
-              );
-            })}
-          </ScrollView>
-        </GlassCard>
+                {selectedDateKey && (
+                  <Pressable
+                    onPress={() => setSelectedDateKey(null)}
+                    style={[styles.allDaysBtn, { backgroundColor: theme.primarySoft }]}
+                  >
+                    <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 11 }}>
+                      {t('filterAll')}
+                    </Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={() => setDayOffset((d) => d + (rtl ? 5 : -5))}
+                  style={[styles.navArrowBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
+                >
+                  {rtl ? <ChevronRight size={16} color={theme.text} /> : <ChevronLeft size={16} color={theme.text} />}
+                </Pressable>
+                <Pressable
+                  onPress={() => setDayOffset((d) => d + (rtl ? -5 : 5))}
+                  style={[styles.navArrowBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
+                >
+                  {rtl ? <ChevronLeft size={16} color={theme.text} /> : <ChevronRight size={16} color={theme.text} />}
+                </Pressable>
+              </View>
+            </View>
+
+            <ScrollView
+              ref={dateScrollRef}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={dayItemWidth + 6}
+              decelerationRate="fast"
+              contentContainerStyle={styles.fiveDayRow}
+            >
+              {calendarDays.map((day) => {
+                const active = selectedDateKey === day.key;
+                return (
+                  <Pressable
+                    key={day.key}
+                    onPress={() => setSelectedDateKey(active ? null : day.key)}
+                    style={[
+                      styles.daySquare,
+                      {
+                        width: dayItemWidth,
+                        backgroundColor: active
+                          ? theme.primary
+                          : day.isToday
+                          ? theme.primarySoft
+                          : theme.inputBg,
+                        borderColor: active || day.isToday ? theme.primary : theme.glassBorder,
+                      },
+                    ]}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.dayNameText,
+                        { color: active ? '#FFFFFF' : theme.textSecondary },
+                      ]}
+                    >
+                      {day.dayName}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.dayNumText,
+                        { color: active ? '#FFFFFF' : theme.text },
+                      ]}
+                    >
+                      {day.dayNum}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </GlassCard>
+        )}
 
         {/* Total Balance Liquid Glass Hero Card */}
         <GlassCard strong style={styles.heroCard}>
@@ -307,17 +311,29 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
             <Text style={[styles.heroLabel, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
               {t('totalBalance')}
             </Text>
-            <Pressable
-              onPress={toggleHideAmounts}
-              hitSlop={10}
-              style={styles.eyeBtn}
-            >
-              {hideAmounts ? (
-                <EyeOff size={18} color={theme.textMuted} />
-              ) : (
-                <Eye size={18} color={theme.textMuted} />
-              )}
-            </Pressable>
+            <View style={[styles.heroIconActions, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <Pressable
+                onPress={() => setShowDateFilter((v) => !v)}
+                hitSlop={10}
+                style={styles.eyeBtn}
+              >
+                <Calendar
+                  size={18}
+                  color={showDateFilter || selectedDateKey ? theme.primary : theme.textMuted}
+                />
+              </Pressable>
+              <Pressable
+                onPress={toggleHideAmounts}
+                hitSlop={10}
+                style={styles.eyeBtn}
+              >
+                {hideAmounts ? (
+                  <EyeOff size={18} color={theme.textMuted} />
+                ) : (
+                  <Eye size={18} color={theme.textMuted} />
+                )}
+              </Pressable>
+            </View>
           </View>
           <Text style={[styles.heroIQD, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
             {formatMoney(stats.totalIQD, 'IQD')}
@@ -581,6 +597,10 @@ const styles = StyleSheet.create({
   heroTopRow: {
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  heroIconActions: {
+    alignItems: 'center',
+    gap: 10,
   },
   eyeBtn: {
     padding: 4,
