@@ -24,6 +24,13 @@
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/icon-android.png"
       },
+      "permissions": [
+        "POST_NOTIFICATIONS",
+        "SCHEDULE_EXACT_ALARM",
+        "VIBRATE",
+        "RECEIVE_BOOT_COMPLETED",
+        "WAKE_LOCK"
+      ],
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.RECORD_AUDIO"
@@ -39,7 +46,8 @@
           "cameraPermission": "Allow Jzdanakam to capture receipt photos."
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-notifications"
     ],
     "web": {
       "favicon": "./assets/favicon.png"

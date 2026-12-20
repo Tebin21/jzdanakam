@@ -69,15 +69,34 @@ async function scheduleReminderNotifications(
     const Notifications = getNotificationsModule();
     if (!Notifications) return;
 
-    const perms = await Notifications.requestPermissionsAsync();
+    const perms = await Notifications.requestPermissionsAsync({
+      ios: {
+        allowAlert: true,
+        allowBadge: true,
+        allowSound: true,
+      },
+    });
     if (!perms.granted) return;
 
+    const channelId = alertStyle === 'alarm' ? 'jzdanakam-alarms-v2' : 'jzdanakam-reminders';
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('jzdanakam-reminders', {
-        name: 'Reminders & Alarms',
+      await Notifications.setNotificationChannelAsync(channelId, {
+        name: alertStyle === 'alarm' ? 'Alarms (زەنگی بیرخەرەوە)' : 'Reminders',
         importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: alertStyle === 'alarm' ? [0, 400, 200, 400, 200, 400] : [0, 250],
+        bypassDnd: alertStyle === 'alarm',
+        enableVibrate: true,
+        vibrationPattern:
+          alertStyle === 'alarm'
+            ? [0, 700, 300, 700, 300, 700, 300, 700]
+            : [0, 250, 150, 250],
         sound: 'default',
+        audioAttributes:
+          alertStyle === 'alarm'
+            ? {
+                usage: Notifications.AndroidAudioUsage.ALARM,
+                contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+              }
+            : undefined,
       });
     }
 
@@ -89,9 +108,10 @@ async function scheduleReminderNotifications(
     for (let i = 0; i < Math.min(repeatCount, 10); i++) {
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: alertStyle === 'alarm' ? `🔔 ${title}` : title,
+          title: alertStyle === 'alarm' ? `⏰ ${title}` : `🔔 ${title}`,
           body: bodyText || title,
           sound: 'default',
+          interruptionLevel: alertStyle === 'alarm' ? 'timeSensitive' : 'active',
           priority:
             alertStyle === 'alarm'
               ? Notifications.AndroidNotificationPriority.MAX
@@ -100,7 +120,7 @@ async function scheduleReminderNotifications(
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
           seconds: baseSeconds + i * 60,
-          channelId: Platform.OS === 'android' ? 'jzdanakam-reminders' : undefined,
+          channelId: Platform.OS === 'android' ? channelId : undefined,
         },
       });
     }
@@ -750,6 +770,38 @@ export const RemindersPlansScreen: React.FC = () => {
                   );
                 })}
               </View>
+
+              <Pressable
+                onPress={async () => {
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+                  const testDate = new Date(Date.now() + 2000);
+                  await scheduleReminderNotifications(
+                    remTitle.trim() || 'زەنگی تاقیکردنەوە',
+                    remNote.trim() || 'تاقیکردنەوەی زەنگی بیرخەرەوەی جزدانەکەم',
+                    Number(remAmount) || 0,
+                    testDate,
+                    1,
+                    alertStyle
+                  );
+                  Alert.alert(
+                    t('remindersTitle'),
+                    'زەنگی تاقیکردنەوە دوای ٢ چرکە لێدەدات (دڵنیابە لەوەی مۆڵەتی نۆتیفیکەیشن چالاکە).'
+                  );
+                }}
+                style={{
+                  marginTop: 10,
+                  paddingVertical: 9,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: theme.warning + '66',
+                  backgroundColor: theme.warningSoft,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: theme.warning, fontFamily: FONTS.bold, fontSize: 12.5 }}>
+                  🔔 تاقیکردنەوەی دەنگ و زەنگ
+                </Text>
+              </Pressable>
             </GlassCard>
 
             <Pressable onPress={handleSaveReminder} style={styles.saveWrap}>
