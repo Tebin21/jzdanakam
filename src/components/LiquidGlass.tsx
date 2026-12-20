@@ -22,6 +22,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { X } from 'lucide-react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { FONTS } from '../theme/theme';
@@ -239,15 +240,43 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
 
   const orderedTabs = rtl ? [...tabs].reverse() : tabs;
   const maxSlot = orderedTabs.length; // 5 tabs -> 6 slots (0..5)
+  const defaultSlot = 2; // Center notch by default (like the reference)
 
-  // 6-slot dockable + button inside the navigation bar
-  const [fabSlot, setFabSlot] = useState<number>(maxSlot);
-  const fabSlotRef = useRef<number>(maxSlot);
+  // 6-slot dockable + button inside the SVG notched navigation bar
+  const [fabSlot, setFabSlot] = useState<number>(defaultSlot);
+  const fabSlotRef = useRef<number>(defaultSlot);
   const dragX = useRef(new Animated.Value(0)).current;
   const didDragRef = useRef(false);
   const [dragging, setDragging] = useState(false);
   const barWidth = Math.min(width - 28, 660);
   const slotWidth = barWidth / (maxSlot + 1);
+  const barHeight = 68;
+
+  // Build smooth SVG U-notch path hugging the raised + orb at fabSlot
+  const notchPath = (() => {
+    const W = barWidth;
+    const H = barHeight;
+    const R = 24;
+    const B = 22;
+    const cx = (fabSlot + 0.5) * slotWidth;
+    const nx = Math.max(R + 36, Math.min(W - R - 36, cx));
+    const nh = 44;
+    const nd = 30;
+    return [
+      `M 0 ${R}`,
+      `Q 0 0 ${R} 0`,
+      `L ${nx - nh} 0`,
+      `C ${nx - 24} 0, ${nx - 26} ${nd}, ${nx} ${nd}`,
+      `C ${nx + 26} ${nd}, ${nx + 24} 0, ${nx + nh} 0`,
+      `L ${W - R} 0`,
+      `Q ${W} 0 ${W} ${R}`,
+      `L ${W} ${H - B}`,
+      `Q ${W} ${H} ${W - B} ${H}`,
+      `L ${B} ${H}`,
+      `Q 0 ${H} 0 ${H - B}`,
+      `Z`,
+    ].join(' ');
+  })();
 
   useEffect(() => {
     AsyncStorage.getItem('@jzdanakam_fab_slot')
@@ -303,30 +332,31 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   ).current;
 
   const fabNode = (
-    <Animated.View
-      key="__fab_orb__"
-      {...panResponder.panHandlers}
-      style={[
-        styles.fabOuter,
-        {
-          borderColor: theme.bg,
-          shadowColor: theme.primary,
-          transform: [
-            { translateX: dragX },
-            { scale: dragging ? 1.1 : 1 },
-          ],
-        },
-      ]}
-    >
-      <LinearGradient
-        colors={[theme.primary, theme.primary]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.fabGradient}
+    <View key="__fab_orb__" style={styles.fabSlotWrap}>
+      <Animated.View
+        {...panResponder.panHandlers}
+        style={[
+          styles.fabOuter,
+          {
+            borderColor: themeMode === 'dark' ? 'rgba(255,255,255,0.12)' : '#FFFFFF',
+            shadowColor: theme.primary,
+            transform: [
+              { translateX: dragX },
+              { scale: dragging ? 1.08 : 1 },
+            ],
+          },
+        ]}
       >
-        {addIcon}
-      </LinearGradient>
-    </Animated.View>
+        <LinearGradient
+          colors={[theme.primary, theme.primary]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.fabGradient}
+        >
+          {addIcon}
+        </LinearGradient>
+      </Animated.View>
+    </View>
   );
 
   // Build the 6-slot row: 5 tabs + 1 notched FAB orb at fabSlot
@@ -377,6 +407,8 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
     }
   }
 
+  const barFill = themeMode === 'dark' ? '#1A1B22' : '#F8FAFC';
+
   return (
     <View
       pointerEvents="box-none"
@@ -390,54 +422,25 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       <View
         style={[
           styles.tabBarRow,
-          { maxWidth: 660, alignSelf: 'center', width: '100%' },
+          { width: barWidth, height: barHeight, alignSelf: 'center', position: 'relative' },
         ]}
       >
-        <View
-          style={[
-            styles.tabPillOuter,
-            {
-              borderColor: theme.glassBorder,
-              shadowColor: theme.shadowColor,
-            },
-          ]}
+        <Svg
+          width={barWidth}
+          height={barHeight}
+          viewBox={`0 0 ${barWidth} ${barHeight}`}
+          style={StyleSheet.absoluteFill}
         >
-          {(() => {
-            const tabInner = (
-              <>
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={
-                    themeMode === 'dark'
-                      ? ['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.01)']
-                      : ['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.12)']
-                  }
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 0, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <View
-                  pointerEvents="none"
-                  style={[styles.specularTop, { backgroundColor: theme.glassHighlight }]}
-                />
-                {slotItems}
-              </>
-            );
+          <Path
+            d={notchPath}
+            fill={barFill}
+            stroke={theme.glassBorder}
+            strokeWidth={1.2}
+          />
+        </Svg>
 
-            return Platform.OS === 'ios' ? (
-              <BlurView
-                intensity={75}
-                tint={themeMode === 'dark' ? 'dark' : 'light'}
-                style={[styles.tabPillBlur, { backgroundColor: theme.glassBgStrong }]}
-              >
-                {tabInner}
-              </BlurView>
-            ) : (
-              <View style={[styles.tabPillBlur, { backgroundColor: theme.glassBgStrong }]}>
-                {tabInner}
-              </View>
-            );
-          })()}
+        <View style={styles.tabPillBlur}>
+          {slotItems}
         </View>
       </View>
     </View>
@@ -508,12 +511,12 @@ const styles = StyleSheet.create({
     }),
   },
   tabPillBlur: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 6,
-    paddingVertical: 6,
-    borderRadius: 32,
+    height: 68,
     overflow: 'visible',
   },
   tabButton: {
@@ -522,24 +525,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 7,
     paddingHorizontal: 4,
-    borderRadius: 24,
+    borderRadius: 22,
     gap: 2,
   },
   tabLabel: {
     fontSize: 11,
     lineHeight: 16,
   },
+  fabSlotWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    overflow: 'visible',
+  },
   fabOuter: {
-    width: 66,
-    height: 66,
-    borderRadius: 33,
-    borderWidth: 4,
-    marginTop: -24,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    borderWidth: 3.5,
+    marginTop: -34,
     overflow: 'hidden',
     zIndex: 40,
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.38,
-    shadowRadius: 16,
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
     elevation: 12,
   },
   fabGradient: {
