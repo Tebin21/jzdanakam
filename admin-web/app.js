@@ -1305,6 +1305,7 @@ async function fetchAiConfigAdmin() {
     el('aiApiKeyInput').value = str('apiKey', '');
     el('aiDefaultLimitInput').value = num('defaultAiLimit', 5) || 5;
     el('aiSupportPhoneInput').value = str('supportPhone', '0708229696') || '0708229696';
+    if (el('aiApiKeyInput').value.trim()) runLiveAiCheck(false);
   } catch {
     renderAiModelOptions('gemini', 'auto');
   }
@@ -1330,22 +1331,52 @@ el('aiAutoBtn').onclick = () => {
   showToast('مۆدی خۆکارانە (Auto) دیاری کرا — خۆی باشترین مۆدێل هەڵدەبژێرێت');
 };
 
-el('testAiBtn').onclick = async () => {
+function setAiStatusBox(kind, htmlText) {
+  const box = el('aiStatusBox');
+  if (!box) return;
+  box.style.display = 'block';
+  if (kind === 'ok') {
+    box.style.background = 'rgba(34, 197, 94, 0.14)';
+    box.style.borderColor = 'rgba(34, 197, 94, 0.45)';
+    box.style.color = '#4ade80';
+  } else if (kind === 'warn') {
+    box.style.background = 'rgba(245, 158, 11, 0.14)';
+    box.style.borderColor = 'rgba(245, 158, 11, 0.45)';
+    box.style.color = '#fbbf24';
+  } else if (kind === 'loading') {
+    box.style.background = 'rgba(59, 130, 246, 0.12)';
+    box.style.borderColor = 'rgba(59, 130, 246, 0.35)';
+    box.style.color = 'var(--text)';
+  } else {
+    box.style.background = 'rgba(239, 68, 68, 0.14)';
+    box.style.borderColor = 'rgba(239, 68, 68, 0.45)';
+    box.style.color = '#f87171';
+  }
+  box.innerHTML = htmlText;
+}
+
+async function runLiveAiCheck(showToastResult = false) {
   const provider = el('aiProviderSelect').value || 'gemini';
   const apiKey = el('aiApiKeyInput').value.trim();
   const chosenModel = el('aiModelInput').value.trim() || 'auto';
+  const isEnabled = Boolean(el('aiEnabledToggle').checked);
+
   if (!apiKey) {
-    showToast('تکایە سەرەتا API Key دابنێ', true);
+    setAiStatusBox('warn', '⚠️ هێشتا هیچ API Keyـەک دانەنراوە.');
     return;
   }
+
   const candidates =
     chosenModel === 'auto'
       ? (AI_MODEL_PRESETS[provider] || []).filter((m) => m.value !== 'auto').map((m) => m.value)
       : [chosenModel];
 
+  setAiStatusBox('loading', '⏳ خەریکی پشکنینی کلیل و مۆدێلە...');
   el('testAiBtn').textContent = '⏳ پشکنین...';
+
   try {
     let workingModel = '';
+    let lastStatus = '';
     for (const model of candidates) {
       try {
         if (provider === 'gemini') {
@@ -1358,6 +1389,7 @@ el('testAiBtn').onclick = async () => {
             }
           );
           if (r.ok) { workingModel = model; break; }
+          lastStatus = `HTTP ${r.status}`;
         } else if (provider === 'claude') {
           const r = await fetch('https://api.anthropic.com/v1/messages', {
             method: 'POST',
@@ -1370,6 +1402,7 @@ el('testAiBtn').onclick = async () => {
             body: JSON.stringify({ model, max_tokens: 10, messages: [{ role: 'user', content: 'Say OK' }] }),
           });
           if (r.ok) { workingModel = model; break; }
+          lastStatus = `HTTP ${r.status}`;
         } else if (provider === 'openai') {
           const r = await fetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
@@ -1377,21 +1410,39 @@ el('testAiBtn').onclick = async () => {
             body: JSON.stringify({ model, max_tokens: 10, messages: [{ role: 'user', content: 'Say OK' }] }),
           });
           if (r.ok) { workingModel = model; break; }
+          lastStatus = `HTTP ${r.status}`;
         }
       } catch {}
     }
 
     if (workingModel) {
-      showToast(`✅ کلیل و مۆدێلی ${workingModel} بە سەرکەوتوویی کار دەکات!`);
+      const appFlag = isEnabled
+        ? '🟢 لە ناو ئەپەکەدا چالاکە (بەکارهێنەران دەتوانن بەکاری بهێنن)'
+        : '🟡 کلیلەکە کار دەکات، بەڵام سەح لە <strong>«چالاککردنی زیرەکی دەستکرد لە ناو ئەپەکەدا»</strong> بدە تا لە ئەپەکەدا بکرێتەوە!';
+      setAiStatusBox(isEnabled ? 'ok' : 'warn', `✅ <strong>ئەکتیڤە و کار دەکات!</strong> (مۆدێل: <code>${esc(workingModel)}</code>)<br/>${appFlag}`);
+      if (showToastResult) showToast(`✅ کلیل و مۆدێلی ${workingModel} بە سەرکەوتوویی کار دەکات!`);
     } else if (provider === 'gemini' && apiKey.startsWith('AQ.')) {
-      showToast('❌ ئەم کلیلە (AQ...) هی Vertex AIـە و کار ناکات! تکایە لە Google AI Studio کلیلێک دروست بکە کە بە AIza... دەست پێبکات', true);
+      setAiStatusBox('err', '❌ <strong>ئەم کلیلە (AQ...) کار ناکات!</strong><br/>ئەمە کلیلی Vertex AIـە و ڕێگەپێدانی نییە. تکایە لە Google AI Studio کلیلێک دروست بکە کە بە <code>AIza...</code> دەست پێبکات.');
+      if (showToastResult) showToast('❌ کلیلی AQ... کار ناکات! تکایە کلیلی AIza... بهێنە', true);
     } else {
-      showToast('❌ هیچ مۆدێلێک بەم کلیلە وەڵامی نەدایەوە، کلیلەکە بپشکنە', true);
+      setAiStatusBox('err', `❌ <strong>کلیلەکە کار ناکات یان مۆدێلەکە بەردەست نییە</strong> (${esc(lastStatus || 'Error')}).`);
+      if (showToastResult) showToast('❌ هیچ مۆدێلێک بەم کلیلە وەڵامی نەدایەوە، کلیلەکە بپشکنە', true);
     }
   } finally {
     el('testAiBtn').textContent = '🧪 تاقیکردنەوەی کلیل';
   }
+}
+
+let aiKeyDebounce = null;
+el('aiApiKeyInput').oninput = () => {
+  clearTimeout(aiKeyDebounce);
+  aiKeyDebounce = setTimeout(() => runLiveAiCheck(false), 700);
 };
+el('aiEnabledToggle').onchange = () => {
+  if (el('aiApiKeyInput').value.trim()) runLiveAiCheck(false);
+};
+
+el('testAiBtn').onclick = () => runLiveAiCheck(true);
 
 el('saveAiConfigBtn').onclick = async () => {
   const aiEnabled = Boolean(el('aiEnabledToggle').checked);
@@ -1410,6 +1461,7 @@ el('saveAiConfigBtn').onclick = async () => {
     supportPhone,
     updatedAt: new Date().toISOString(),
   });
+  await runLiveAiCheck(false);
   if (provider === 'gemini' && apiKey.startsWith('AQ.')) {
     showToast('⚠️ پاشەکەوت کرا، بەڵام کلیلی AQ... کار ناکات! تکایە کلیلی AIza... لە Google AI Studio بهێنە', true);
   } else if (apiKey && !aiEnabled) {
