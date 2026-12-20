@@ -4,12 +4,12 @@ import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
+  BarChart3,
   Clock,
   HandCoins,
   Home,
   Plus,
   Settings,
-  Wallet,
 } from 'lucide-react-native';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { GlassTabBar, LiquidBackground, TabItem } from './src/components/LiquidGlass';
@@ -20,7 +20,7 @@ import { AuthScreen } from './src/screens/AuthScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { DebtsScreen } from './src/screens/DebtsScreen';
-import { WalletsScreen } from './src/screens/WalletsScreen';
+import { ReportsScreen } from './src/screens/ReportsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { Transaction, TransactionType, WalletId } from './src/types';
 
@@ -85,7 +85,7 @@ const MainAppShell: React.FC = () => {
     {
       key: 'wallets',
       label: t('tabWallets'),
-      icon: (color) => <Wallet size={20} color={color} />,
+      icon: (color) => <BarChart3 size={20} color={color} />,
     },
     {
       key: 'settings',
@@ -109,9 +109,7 @@ const MainAppShell: React.FC = () => {
         {activeTab === 'debts' && (
           <DebtsScreen onSelectTx={setSelectedTx} onOpenAdd={(tp) => openAddModal(tp)} />
         )}
-        {activeTab === 'wallets' && (
-          <WalletsScreen onOpenAdd={openAddModal} onSelectTx={setSelectedTx} />
-        )}
+        {activeTab === 'wallets' && <ReportsScreen />}
         {activeTab === 'settings' && <SettingsScreen />}
       </SafeAreaView>
 

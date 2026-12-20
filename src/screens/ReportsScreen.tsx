@@ -1,0 +1,470 @@
+import React, { useMemo, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Svg, {
+  Circle,
+  Defs,
+  G,
+  LinearGradient as SvgGradient,
+  Path,
+  Stop,
+} from 'react-native-svg';
+import { Banknote } from 'lucide-react-native';
+import { useApp } from '../context/AppContext';
+import { GlassCard, ResponsiveContainer } from '../components/LiquidGlass';
+import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
+
+type RangeFilter = 'all' | 'month' | 'week';
+
+export const ReportsScreen: React.FC = () => {
+  const { theme, rtl, t, transactions, wallets, formatMoney, getCategoryLabel } = useApp();
+  const [range, setRange] = useState<RangeFilter>('all');
+  const { width } = useWindowDimensions();
+  const chartWidth = Math.min(width - 64, 620);
+
+  const filteredTx = useMemo(() => {
+    if (range === 'all') return transactions;
+    const now = Date.now();
+    const days = range === 'week' ? 7 : 30;
+    const cutoff = now - days * 24 * 60 * 60 * 1000;
+    return transactions.filter((tx) => new Date(tx.createdAt).getTime() >= cutoff);
+  }, [transactions, range]);
+
+  const summary = useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    let owedToMe = 0;
+    let iOwe = 0;
+
+    for (const tx of filteredTx) {
+      if (tx.currency !== 'IQD') continue;
+      if (tx.type === 'income') income += tx.amount;
+      else if (tx.type === 'expense') expense += tx.amount;
+      else if (tx.type === 'debt_given' && !tx.isSettled) {
+        owedToMe += Math.max(0, tx.amount - tx.settledAmount);
+      } else if (tx.type === 'debt_taken' && !tx.isSettled) {
+        iOwe += Math.max(0, tx.amount - tx.settledAmount);
+      }
+    }
+
+    const total = income + expense + owedToMe + iOwe;
+    return { income, expense, owedToMe, iOwe, net: income - expense, total };
+  }, [filteredTx]);
+
+  // Donut Chart Segments
+  const donutSize = 158;
+  const strokeWidth = 20;
+  const radius = (donutSize - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+
+  const donutSegments = useMemo(() => {
+    const raw = [
+      { key: 'income', label: t('income'), value: summary.income, color: theme.success },
+      { key: 'expense', label: t('expense'), value: summary.expense, color: theme.danger },
+      { key: 'owedToMe', label: t('owedToMe'), value: summary.owedToMe, color: theme.warning },
+      { key: 'iOwe', label: t('iOwe'), value: summary.iOwe, color: theme.info },
+    ];
+    if (summary.total <= 0) return [];
+    let offset = 0;
+    return raw
+      .filter((s) => s.value > 0)
+      .map((s) => {
+        const pct = s.value / summary.total;
+        const len = pct * circumference;
+        const seg = { ...s, pct, len, offset };
+        offset += len;
+        return seg;
+      });
+  }, [summary, circumference, theme, t]);
+
+  // 7-Day Line Chart Data
+  const weeklyData = useMemo(() => {
+    const days: { label: string; income: number; expense: number }[] = [];
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const dayKey = d.toISOString().slice(0, 10);
+      let inc = 0;
+      let exp = 0;
+      for (const tx of transactions) {
+        if (tx.currency !== 'IQD') continue;
+        if (tx.createdAt.slice(0, 10) === dayKey) {
+          if (tx.type === 'income') inc += tx.amount;
+          else if (tx.type === 'expense') exp += tx.amount;
+        }
+      }
+      days.push({
+        label: `${d.getDate()}/${d.getMonth() + 1}`,
+        income: inc,
+        expense: exp,
+      });
+    }
+    const maxVal = Math.max(1, ...days.flatMap((d) => [d.income, d.expense]));
+    return { days, maxVal };
+  }, [transactions]);
+
+  const buildLinePath = (values: number[], maxVal: number, w: number, h: number) => {
+    if (values.length === 0) return '';
+    const padX = 14;
+    const padY = 14;
+    const usableW = Math.max(1, w - padX * 2);
+    const usableH = Math.max(1, h - padY * 2);
+    return values
+      .map((v, i) => {
+        const x = padX + (i / Math.max(1, values.length - 1)) * usableW;
+        const y = padY + usableH - (v / maxVal) * usableH;
+        return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(' ');
+  };
+
+  const buildAreaPath = (values: number[], maxVal: number, w: number, h: number) => {
+    const line = buildLinePath(values, maxVal, w, h);
+    if (!line) return '';
+    const padX = 14;
+    const lastX = w - padX;
+    return `${line} L ${lastX.toFixed(1)} ${h} L ${padX} ${h} Z`;
+  };
+
+  // Top Categories Breakdown
+  const topCategories = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const tx of filteredTx) {
+      if (tx.currency !== 'IQD' || tx.type === 'transfer') continue;
+      map.set(tx.category, (map.get(tx.category) ?? 0) + tx.amount);
+    }
+    const arr = Array.from(map.entries())
+      .map(([name, amount]) => ({ name, amount }))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 5);
+    const maxAmt = Math.max(1, ...arr.map((a) => a.amount));
+    return { arr, maxAmt };
+  }, [filteredTx]);
+
+  const totalWalletIQD = useMemo(
+    () => wallets.reduce((acc, w) => acc + Math.max(0, w.balanceIQD), 0),
+    [wallets]
+  );
+
+  const lineH = 140;
+  const incomeLine = buildLinePath(
+    weeklyData.days.map((d) => d.income),
+    weeklyData.maxVal,
+    chartWidth,
+    lineH
+  );
+  const incomeArea = buildAreaPath(
+    weeklyData.days.map((d) => d.income),
+    weeklyData.maxVal,
+    chartWidth,
+    lineH
+  );
+  const expenseLine = buildLinePath(
+    weeklyData.days.map((d) => d.expense),
+    weeklyData.maxVal,
+    chartWidth,
+    lineH
+  );
+
+  return (
+    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ResponsiveContainer>
+        <Text style={[styles.pageTitle, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+          {t('reportsTitle')}
+        </Text>
+
+        {/* Time Range Selector */}
+        <GlassCard style={styles.rangeCard}>
+          <View style={[styles.rangeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            {(
+              [
+                { id: 'all', label: t('rangeAll') },
+                { id: 'month', label: t('rangeMonth') },
+                { id: 'week', label: t('rangeWeek') },
+              ] as { id: RangeFilter; label: string }[]
+            ).map((r) => {
+              const active = range === r.id;
+              return (
+                <Pressable
+                  key={r.id}
+                  onPress={() => setRange(r.id)}
+                  style={[styles.rangeBtn, active && { backgroundColor: theme.primary }]}
+                >
+                  <Text
+                    style={{
+                      color: active ? '#FFFFFF' : theme.text,
+                      fontFamily: FONTS.bold,
+                      fontSize: 12,
+                      lineHeight: 18,
+                    }}
+                  >
+                    {r.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </GlassCard>
+
+        {/* 1. Donut Chart Overview */}
+        <GlassCard strong style={styles.card}>
+          <Text style={[styles.cardTitle, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+            {t('overviewChart')}
+          </Text>
+
+          <View style={[styles.donutWrap, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <View style={{ width: donutSize, height: donutSize, alignItems: 'center', justifyContent: 'center' }}>
+              <Svg width={donutSize} height={donutSize}>
+                <G rotation="-90" origin={`${donutSize / 2}, ${donutSize / 2}`}>
+                  <Circle
+                    cx={donutSize / 2}
+                    cy={donutSize / 2}
+                    r={radius}
+                    stroke={theme.inputBg}
+                    strokeWidth={strokeWidth}
+                    fill="transparent"
+                  />
+                  {donutSegments.map((seg) => (
+                    <Circle
+                      key={seg.key}
+                      cx={donutSize / 2}
+                      cy={donutSize / 2}
+                      r={radius}
+                      stroke={seg.color}
+                      strokeWidth={strokeWidth}
+                      strokeDasharray={`${seg.len} ${circumference}`}
+                      strokeDashoffset={-seg.offset}
+                      strokeLinecap="round"
+                      fill="transparent"
+                    />
+                  ))}
+                </G>
+              </Svg>
+              <View style={styles.donutCenter}>
+                <Text style={[styles.netLabel, { color: theme.textMuted }]}>{t('netFlow')}</Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.netVal,
+                    { color: summary.net >= 0 ? theme.success : theme.danger },
+                  ]}
+                >
+                  {formatMoney(summary.net, 'IQD')}
+                </Text>
+              </View>
+            </View>
+
+            {/* Legend */}
+            <View style={styles.legendCol}>
+              {[
+                { label: t('income'), val: summary.income, color: theme.success },
+                { label: t('expense'), val: summary.expense, color: theme.danger },
+                { label: t('owedToMe'), val: summary.owedToMe, color: theme.warning },
+                { label: t('iOwe'), val: summary.iOwe, color: theme.info },
+              ].map((item) => (
+                <View
+                  key={item.label}
+                  style={[styles.legendRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+                >
+                  <View style={[styles.legendDot, { backgroundColor: item.color }]} />
+                  <View style={{ flex: 1, alignItems: rtl ? 'flex-end' : 'flex-start' }}>
+                    <Text style={[styles.legendLabel, { color: theme.textSecondary }]}>
+                      {item.label}
+                    </Text>
+                    <Text style={[styles.legendVal, { color: theme.text }]}>
+                      {formatMoney(item.val, 'IQD')}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+        </GlassCard>
+
+        {/* 2. 7-Day Line & Area Chart */}
+        <GlassCard style={styles.card}>
+          <View style={[styles.chartHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <Text style={[styles.cardTitle, { color: theme.text, marginBottom: 0 }]}>
+              {t('weeklyTrend')}
+            </Text>
+            <View style={[styles.miniLegend, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.miniLegItem, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                <View style={[styles.legendDot, { backgroundColor: theme.success }]} />
+                <Text style={{ color: theme.textMuted, fontFamily: FONTS.bold, fontSize: 11 }}>
+                  {t('income')}
+                </Text>
+              </View>
+              <View style={[styles.miniLegItem, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                <View style={[styles.legendDot, { backgroundColor: theme.danger }]} />
+                <Text style={{ color: theme.textMuted, fontFamily: FONTS.bold, fontSize: 11 }}>
+                  {t('expense')}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <Svg width={chartWidth} height={lineH} style={{ marginTop: 10 }}>
+            <Defs>
+              <SvgGradient id="incGrad" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={theme.success} stopOpacity="0.35" />
+                <Stop offset="1" stopColor={theme.success} stopOpacity="0.0" />
+              </SvgGradient>
+            </Defs>
+            {!!incomeArea && <Path d={incomeArea} fill="url(#incGrad)" />}
+            {!!incomeLine && (
+              <Path d={incomeLine} stroke={theme.success} strokeWidth={3} fill="none" strokeLinecap="round" />
+            )}
+            {!!expenseLine && (
+              <Path d={expenseLine} stroke={theme.danger} strokeWidth={3} fill="none" strokeLinecap="round" />
+            )}
+          </Svg>
+
+          <View style={styles.axisRow}>
+            {weeklyData.days.map((d) => (
+              <Text key={d.label} style={[styles.axisText, { color: theme.textMuted }]}>
+                {d.label}
+              </Text>
+            ))}
+          </View>
+        </GlassCard>
+
+        {/* 3. Top Categories Bar Chart */}
+        <GlassCard style={styles.card}>
+          <Text style={[styles.cardTitle, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+            {t('topCategories')}
+          </Text>
+
+          {topCategories.arr.length === 0 ? (
+            <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 13, textAlign: 'center' }}>
+              {t('noTransactions')}
+            </Text>
+          ) : (
+            <View style={{ gap: 12 }}>
+              {topCategories.arr.map((cat) => {
+                const pct = Math.round((cat.amount / topCategories.maxAmt) * 100);
+                return (
+                  <View key={cat.name} style={{ gap: 5 }}>
+                    <View style={[styles.barHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                      <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 13 }}>
+                        {getCategoryLabel(cat.name)}
+                      </Text>
+                      <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 13 }}>
+                        {formatMoney(cat.amount, 'IQD')}
+                      </Text>
+                    </View>
+                    <View style={[styles.barTrack, { backgroundColor: theme.inputBg }]}>
+                      <View
+                        style={[
+                          styles.barFill,
+                          {
+                            width: `${Math.max(8, pct)}%`,
+                            backgroundColor: theme.primary,
+                            alignSelf: rtl ? 'flex-end' : 'flex-start',
+                          },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </GlassCard>
+
+        {/* 4. Wallet Distribution */}
+        <GlassCard style={styles.card}>
+          <Text style={[styles.cardTitle, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+            {t('walletShare')}
+          </Text>
+          <View style={{ gap: 12 }}>
+            {wallets.map((w) => {
+              const meta = WALLET_META[w.walletId];
+              const logoSource = WALLET_LOGOS[w.walletId];
+              const pct = totalWalletIQD > 0 ? Math.round((Math.max(0, w.balanceIQD) / totalWalletIQD) * 100) : 0;
+              return (
+                <View key={w.walletId} style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  {logoSource ? (
+                    <Image source={logoSource} style={styles.walletLogo} resizeMode="cover" />
+                  ) : (
+                    <View style={[styles.cashBadge, { backgroundColor: `${meta.accent}24` }]}>
+                      <Banknote size={18} color={meta.accent} />
+                    </View>
+                  )}
+                  <View style={{ flex: 1, gap: 5 }}>
+                    <View style={[styles.barHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                      <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 13 }}>
+                        {formatMoney(w.balanceIQD, 'IQD')}
+                      </Text>
+                      <Text style={{ color: meta.accent, fontFamily: FONTS.bold, fontSize: 12 }}>
+                        {pct}%
+                      </Text>
+                    </View>
+                    <View style={[styles.barTrack, { backgroundColor: theme.inputBg }]}>
+                      <View
+                        style={[
+                          styles.barFill,
+                          {
+                            width: `${Math.max(pct > 0 ? 6 : 0, pct)}%`,
+                            backgroundColor: meta.accent,
+                            alignSelf: rtl ? 'flex-end' : 'flex-start',
+                          },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </GlassCard>
+      </ResponsiveContainer>
+    </ScrollView>
+  );
+};
+
+const styles = StyleSheet.create({
+  scroll: { padding: 16, paddingBottom: 120 },
+  pageTitle: { fontFamily: FONTS.bold, fontSize: 24, marginBottom: 12, lineHeight: 34 },
+  rangeCard: { marginBottom: 14, padding: 0 },
+  rangeRow: { gap: 6 },
+  rangeBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  card: { marginBottom: 14 },
+  cardTitle: { fontFamily: FONTS.bold, fontSize: 16, marginBottom: 14, lineHeight: 24 },
+  donutWrap: { alignItems: 'center', gap: 16 },
+  donutCenter: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  netLabel: { fontFamily: FONTS.regular, fontSize: 10 },
+  netVal: { fontFamily: FONTS.bold, fontSize: 12, textAlign: 'center' },
+  legendCol: { flex: 1, gap: 8 },
+  legendRow: { alignItems: 'center', gap: 8 },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  legendLabel: { fontFamily: FONTS.regular, fontSize: 11, lineHeight: 16 },
+  legendVal: { fontFamily: FONTS.bold, fontSize: 13, lineHeight: 19 },
+  chartHead: { alignItems: 'center', justifyContent: 'space-between' },
+  miniLegend: { gap: 10 },
+  miniLegItem: { alignItems: 'center', gap: 4 },
+  axisRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6, paddingHorizontal: 6 },
+  axisText: { fontFamily: FONTS.regular, fontSize: 10 },
+  barHead: { justifyContent: 'space-between', alignItems: 'center' },
+  barTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  barFill: { height: '100%', borderRadius: 4 },
+  walletRow: { alignItems: 'center', gap: 10 },
+  walletLogo: { width: 34, height: 34, borderRadius: 10 },
+  cashBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
