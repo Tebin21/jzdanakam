@@ -245,7 +245,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   // 6-slot dockable + button inside the SVG notched navigation bar
   const [fabSlot, setFabSlot] = useState<number>(defaultSlot);
   const fabSlotRef = useRef<number>(defaultSlot);
-  const dragX = useRef(new Animated.Value(0)).current;
+  const dragX = useState(() => new Animated.Value(0))[0];
   const didDragRef = useRef(false);
   const [dragging, setDragging] = useState(false);
   const barWidth = Math.min(width, 680);
@@ -317,8 +317,21 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       .catch(() => {});
   }, [maxSlot]);
 
-  const panResponder = useRef(
-    PanResponder.create({
+  const slotWidthRef = useRef(slotWidth);
+  const maxSlotRef = useRef(maxSlot);
+  const onPressAddRef = useRef(onPressAdd);
+  useEffect(() => {
+    slotWidthRef.current = slotWidth;
+    maxSlotRef.current = maxSlot;
+    onPressAddRef.current = onPressAdd;
+  }, [slotWidth, maxSlot, onPressAdd]);
+
+  const [panHandlers, setPanHandlers] = useState<
+    Partial<ReturnType<typeof PanResponder.create>['panHandlers']>
+  >({});
+
+  useEffect(() => {
+    const pr = PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: () => {
@@ -340,11 +353,11 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
         if (!didDragRef.current) {
           dragX.setValue(0);
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-          onPressAdd();
+          onPressAddRef.current();
           return;
         }
-        const slotDelta = Math.round(g.dx / Math.max(40, slotWidth));
-        const nextSlot = Math.max(0, Math.min(maxSlot, fabSlotRef.current + slotDelta));
+        const slotDelta = Math.round(g.dx / Math.max(40, slotWidthRef.current));
+        const nextSlot = Math.max(0, Math.min(maxSlotRef.current, fabSlotRef.current + slotDelta));
         dragX.setValue(0);
         if (nextSlot !== fabSlotRef.current) {
           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -354,13 +367,14 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
           AsyncStorage.setItem('@jzdanakam_fab_slot', String(nextSlot)).catch(() => {});
         }
       },
-    })
-  ).current;
+    });
+    setPanHandlers(pr.panHandlers);
+  }, [dragX]);
 
   const fabNode = (
     <View key="__fab_orb__" style={styles.fabSlotWrap}>
       <Animated.View
-        {...panResponder.panHandlers}
+        {...panHandlers}
         style={[
           styles.fabOuter,
           {

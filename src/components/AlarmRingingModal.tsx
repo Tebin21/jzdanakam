@@ -4,30 +4,13 @@ import { BellRing, Volume2 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard } from './LiquidGlass';
 import { FONTS } from '../theme/theme';
+import { getExpoAudioSafe, getNotificationsSafe } from '../services/nativeModules';
 
 interface ActiveAlarm {
   id: string;
   title: string;
   note: string;
   reminderId?: string;
-}
-
-function getExpoAudioSafe() {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-audio') as typeof import('expo-audio');
-  } catch {
-    return null;
-  }
-}
-
-function getNotificationsSafe() {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-notifications') as typeof import('expo-notifications');
-  } catch {
-    return null;
-  }
 }
 
 export const AlarmRingingModal: React.FC = () => {
@@ -62,7 +45,6 @@ export const AlarmRingingModal: React.FC = () => {
               allowsRecording: false,
             }).catch(() => {});
             const player = AudioMod.createAudioPlayer(
-              // eslint-disable-next-line @typescript-eslint/no-require-imports
               require('../../assets/sounds/alarm_ring.wav')
             );
             player.loop = true;

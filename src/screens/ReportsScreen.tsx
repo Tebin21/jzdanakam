@@ -47,10 +47,11 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
         return (!customFrom || d >= customFrom) && (!customTo || d <= customTo);
       });
     }
-    const now = Date.now();
     const days = range === 'week' ? 7 : 30;
-    const cutoff = now - days * 24 * 60 * 60 * 1000;
-    return transactions.filter((tx) => new Date(tx.createdAt).getTime() >= cutoff);
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - days);
+    const cutoffKey = cutoffDate.toISOString().slice(0, 10);
+    return transactions.filter((tx) => tx.createdAt.slice(0, 10) >= cutoffKey);
   }, [transactions, range, customFrom, customTo]);
 
   const summary = useMemo(() => {

@@ -1,0 +1,42 @@
+/**
+ * Safe lazy loaders for optional native Expo modules.
+ * Prevents Uncaught Error redboxes when running inside an older dev-client
+ * that does not yet have a newly-installed native module compiled in.
+ */
+
+function hasExpoNativeModule(moduleName: string): boolean {
+  const expoModules = (
+    globalThis as { expo?: { modules?: Record<string, unknown> } }
+  ).expo?.modules;
+  return Boolean(expoModules && expoModules[moduleName]);
+}
+
+export function getNotificationsSafe(): typeof import('expo-notifications') | null {
+  try {
+    if (!hasExpoNativeModule('ExpoPushTokenManager')) return null;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-notifications') as typeof import('expo-notifications');
+  } catch {
+    return null;
+  }
+}
+
+export function getExpoAudioSafe(): typeof import('expo-audio') | null {
+  try {
+    if (!hasExpoNativeModule('ExpoAudio')) return null;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-audio') as typeof import('expo-audio');
+  } catch {
+    return null;
+  }
+}
+
+export function getExpoClipboardSafe(): typeof import('expo-clipboard') | null {
+  try {
+    if (!hasExpoNativeModule('ExpoClipboard')) return null;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-clipboard') as typeof import('expo-clipboard');
+  } catch {
+    return null;
+  }
+}

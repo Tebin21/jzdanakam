@@ -126,8 +126,9 @@ export const AuthScreen: React.FC = () => {
 
     let notified = false;
     try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const Notifications = require('expo-notifications');
+      const { getNotificationsSafe } = require('../services/nativeModules') as typeof import('../services/nativeModules');
+      const Notifications = getNotificationsSafe();
+      if (!Notifications) throw new Error('Notifications unavailable');
       await Notifications.scheduleNotificationAsync({
         content: {
           title:

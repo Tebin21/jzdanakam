@@ -47,6 +47,7 @@ import {
   fetchUserAiQuota,
   incrementUserAiUsage,
 } from '../services/firebaseAdmin';
+import { getExpoAudioSafe, getExpoClipboardSafe } from '../services/nativeModules';
 import { FONTS } from '../theme/theme';
 import { Currency, Language, ThemeMode, TransactionType, WalletId } from '../types';
 
@@ -79,6 +80,14 @@ interface Props {
 
 const VALID_WALLETS: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
 
+function makeId(prefix: string): string {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function defaultTriggerIso(): string {
+  return new Date(Date.now() + 3600_000).toISOString();
+}
+
 function toWhatsAppUrl(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (digits.startsWith('0')) return `https://wa.me/964${digits.slice(1)}`;
@@ -98,24 +107,6 @@ async function uriToBase64(uri: string): Promise<string> {
     reader.onerror = () => reject(new Error('Failed to read file'));
     reader.readAsDataURL(blob);
   });
-}
-
-function getExpoAudioSafe() {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-audio') as typeof import('expo-audio');
-  } catch {
-    return null;
-  }
-}
-
-function getExpoClipboardSafe() {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-clipboard') as typeof import('expo-clipboard');
-  } catch {
-    return null;
-  }
 }
 
 export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
@@ -272,9 +263,9 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
     [storageKey]
   );
 
-  const startNewChat = useCallback(async () => {
+  const startNewChat = async () => {
     const newSession: ChatSession = {
-      id: `chat_${Date.now()}`,
+      id: makeId('chat'),
       title: labels.newChat,
       updatedAt: new Date().toISOString(),
       messages: [],
@@ -283,29 +274,26 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
     await persistSessions(next);
     setActiveSessionId(newSession.id);
     setDrawerOpen(false);
-  }, [labels.newChat, persistSessions, sessions]);
+  };
 
-  const deleteChatSession = useCallback(
-    async (id: string) => {
-      const remainingList = sessions.filter((s) => s.id !== id);
-      if (remainingList.length === 0) {
-        const fresh: ChatSession = {
-          id: `chat_${Date.now()}`,
-          title: labels.newChat,
-          updatedAt: new Date().toISOString(),
-          messages: [],
-        };
-        await persistSessions([fresh]);
-        setActiveSessionId(fresh.id);
-      } else {
-        await persistSessions(remainingList);
-        if (activeSessionId === id) {
-          setActiveSessionId(remainingList[0].id);
-        }
+  const deleteChatSession = async (id: string) => {
+    const remainingList = sessions.filter((s) => s.id !== id);
+    if (remainingList.length === 0) {
+      const fresh: ChatSession = {
+        id: makeId('chat'),
+        title: labels.newChat,
+        updatedAt: new Date().toISOString(),
+        messages: [],
+      };
+      await persistSessions([fresh]);
+      setActiveSessionId(fresh.id);
+    } else {
+      await persistSessions(remainingList);
+      if (activeSessionId === id) {
+        setActiveSessionId(remainingList[0].id);
       }
-    },
-    [activeSessionId, labels.newChat, persistSessions, sessions]
-  );
+    }
+  };
 
   const loadState = useCallback(async () => {
     setLoadingInit(true);
@@ -350,7 +338,10 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
 
   useEffect(() => {
     if (visible) {
-      loadState();
+      const t = setTimeout(() => {
+        void loadState();
+      }, 0);
+      return () => clearTimeout(t);
     }
   }, [visible, loadState]);
 
@@ -487,7 +478,7 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
         } else if (type === 'add_reminder') {
           const title = String(cmd.title || 'بیرخەرەوە');
           const amount = Number(cmd.amount) || 0;
-          const triggerAt = String(cmd.triggerAt || new Date(Date.now() + 3600_000).toISOString());
+          const triggerAt = String(cmd.triggerAt || defaultTriggerIso());
           await createReminder({
             title,
             note: String(cmd.note || ''),
@@ -728,7 +719,7 @@ Rules for clean & accurate records:
       : prompt || '📷';
 
     const userMsg: ChatMessage = {
-      id: `u_${Date.now()}`,
+      id: makeId('u'),
       role: 'user',
       text: displayUserText,
       imageUri: imgToSend?.uri,
@@ -759,7 +750,7 @@ Rules for clean & accurate records:
       const { cleanText, doneLabels } = await executeAiActions(rawReply);
 
       const botMsg: ChatMessage = {
-        id: `a_${Date.now()}`,
+        id: makeId('a'),
         role: 'assistant',
         text: cleanText || (doneLabels.length > 0 ? 'تەواو، جێبەجێ کرا ✅' : labels.apiErr),
         actionsDone: doneLabels.length > 0 ? doneLabels : undefined,

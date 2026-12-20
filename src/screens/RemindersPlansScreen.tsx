@@ -61,24 +61,11 @@ import { GlassCard, LiquidBackground, ModalHeaderBar, ResponsiveContainer } from
 import { InlineAmountKeypad } from '../components/InlineAmountKeypad';
 import { MONTHLY_LIMIT_CATEGORIES, MonthlyLimitCategory } from '../data/monthlyLimitCategories';
 import { FONTS } from '../theme/theme';
+import { getNotificationsSafe } from '../services/nativeModules';
 import { AlertStyle, PlanPeriod } from '../types';
 
-function getNotificationsModule(): typeof import('expo-notifications') | null {
-  try {
-    // Only require expo-notifications if the native module is actually compiled into this binary
-    const expoModules = (globalThis as { expo?: { modules?: Record<string, unknown> } }).expo?.modules;
-    if (!expoModules || !expoModules.ExpoPushTokenManager) {
-      return null;
-    }
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-notifications') as typeof import('expo-notifications');
-  } catch {
-    return null;
-  }
-}
-
 try {
-  const notif = getNotificationsModule();
+  const notif = getNotificationsSafe();
   notif?.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowAlert: true,
@@ -101,7 +88,7 @@ async function scheduleReminderNotifications(
   alertStyle: AlertStyle
 ) {
   try {
-    const Notifications = getNotificationsModule();
+    const Notifications = getNotificationsSafe();
     if (!Notifications) return;
 
     const perms = await Notifications.requestPermissionsAsync({
