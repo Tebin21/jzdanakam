@@ -10,7 +10,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import * as Notifications from 'expo-notifications';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -29,15 +28,31 @@ import { GlassCard, LiquidBackground, ResponsiveContainer } from '../components/
 import { FONTS } from '../theme/theme';
 import { AlertStyle, PlanPeriod } from '../types';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+function getNotificationsModule(): typeof import('expo-notifications') | null {
+  try {
+    // Lazy-load so dev APKs built without expo-notifications never crash at startup
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('expo-notifications') as typeof import('expo-notifications');
+    return mod;
+  } catch {
+    return null;
+  }
+}
+
+try {
+  const notif = getNotificationsModule();
+  notif?.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+} catch {
+  // Ignore when native module is absent in current binary
+}
 
 async function scheduleReminderNotifications(
   title: string,
@@ -48,6 +63,9 @@ async function scheduleReminderNotifications(
   alertStyle: AlertStyle
 ) {
   try {
+    const Notifications = getNotificationsModule();
+    if (!Notifications) return;
+
     const perms = await Notifications.requestPermissionsAsync();
     if (!perms.granted) return;
 
