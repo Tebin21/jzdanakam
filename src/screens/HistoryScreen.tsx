@@ -15,7 +15,7 @@ export const HistoryScreen: React.FC<Props> = ({ onSelectTx }) => {
   const { theme, rtl, t, transactions } = useApp();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | TransactionType>('all');
-  const filterScrollRef = useRef<ScrollView>(null);
+  const filterScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
