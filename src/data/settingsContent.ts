@@ -205,3 +205,51 @@ export const ABOUT_BEXDERY: Record<Language, { title: string; subtitle: string; 
     body: 'Jzdanakam is crafted by Bexdery with a modern Apple Liquid Glass architecture for managing personal finances, digital wallets (FIB, FastPay, Qi, AsiaPay), debts, reminders, charts, and planning.\n\nVersion: 1.0.0\nBuilt for speed, clarity, and privacy.',
   },
 };
+
+export const ABOUT_APP: Record<
+  Language,
+  { version: string; features: string[] }
+> = {
+  ku: {
+    version: '1.0.0',
+    features: [
+      'بەڕێوەبردنی تەواوی داهات، خەرجی، کڕین و قەرزەکان',
+      'پشتگیری جزدانەکانی FIB و FastPay و Qi Card و AsiaPay و کاش لەگەڵ هەڵبژاردنی پەیمێنتەکان لە ڕێکخستن',
+      'ڕاپۆرت و هێڵکاری بازنەیی و 7 ڕۆژی و پۆلێنەکان لەگەڵ فلتەری ئەمڕۆ و کەستەم',
+      'مێژووی تەواو بە گەڕان، وێنەی پسوولە و تێبینی درێژ',
+      'بیرخەرەوە بە تایمەر و کاتی دیاریکراو، جەڕەس و نۆتیفیکەیشن',
+      'پلان دانانی مانگانە و ساڵانە لەگەڵ دیاریکردنی تەواوکردن',
+      'پۆلێنی دەستکرد و کیپادی ژمارەی تایبەتی دینار',
+      'شاردنەوەی نرخەکان بە یەک کلیک و فلتەری 5 ڕۆژە بە کاتژمێری Real-Time',
+      'پشتگیری 3 زمان (کوردی، عربي، English) بە فۆنتی باهێج جەنە',
+      'دۆخی تاریک و ڕووناک + هەڵبژاردنی ڕەنگی بەرنامە بە کەستەم',
+      'داتابەیسی لۆکاڵی SQLite + پاشەکەوت و گەڕاندنەوەی گووگڵ درایڤ و JSON',
+    ],
+  },
+  ar: {
+    version: '1.0.0',
+    features: [
+      'إدارة كاملة للدخل والمصاريف والمشتريات والديون',
+      'دعم محافظ FIB و FastPay و Qi Card و AsiaPay والنقدي مع تخصيص المحافظ',
+      'تقارير ورسوم بيانية تفاعلية مع فلتر اليوم والمخصص',
+      'سجل كامل مع البحث وإرفاق صور الفواتير والملاحظات',
+      'تذكيرات ومؤقت مع تنبيهات وجرس وتخطيط شهري وسنوي',
+      'إخفاء المبالغ بضغطة واحدة ولوحة أرقام مخصصة',
+      'دعم 3 لغات (الكوردية، العربية، الإنجليزية) والوضع الداكن والفاتح وتخصيص الألوان',
+      'قاعدة بيانات محلية SQLite مع نسخ احتياطي لجوجل درايف و JSON',
+    ],
+  },
+  en: {
+    version: '1.0.0',
+    features: [
+      'Complete personal income, expense, purchase & debt tracking',
+      'FIB, FastPay, Qi Card, AsiaPay & Cash wallets with customizable visibility',
+      'Interactive SVG Donut, 7-Day Trend, Category & Wallet charts with Today/Custom filters',
+      'Full searchable history with receipt photos & detailed notes',
+      'Reminders & Timers with repeat alerts plus Monthly/Yearly Planning',
+      'Custom categories, touch IQD numpad, and 1-tap privacy masking',
+      '3 Languages (Kurdish, Arabic, English), Dark/Light mode & custom accent colors',
+      'Local-first SQLite storage with Google Drive & JSON backup/restore',
+    ],
+  },
+};

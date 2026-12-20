@@ -30,6 +30,7 @@ import {
   LogOut,
   Moon,
   Palette,
+  Smartphone,
   Sun,
   Trash2,
   Upload,
@@ -37,6 +38,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground, ResponsiveContainer } from '../components/LiquidGlass';
 import {
+  ABOUT_APP,
   ABOUT_BEXDERY,
   CUSTOM_SEVEN_COLORS,
   FAQ_LIST,
@@ -85,7 +87,7 @@ export const SettingsScreen: React.FC = () => {
 
   const [busy, setBusy] = useState(false);
   const [openSection, setOpenSection] = useState<
-    'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'terms' | 'faq' | 'about' | null
+    'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'terms' | 'faq' | 'about' | 'aboutApp' | null
   >(null);
   const [showCustomPalette, setShowCustomPalette] = useState(false);
   const [hexInput, setHexInput] = useState(() => accentColor ?? '#007AFF');
@@ -93,7 +95,7 @@ export const SettingsScreen: React.FC = () => {
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   const toggleSection = (
-    key: 'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'terms' | 'faq' | 'about'
+    key: 'appearance' | 'colors' | 'language' | 'payments' | 'drive' | 'local' | 'terms' | 'faq' | 'about' | 'aboutApp'
   ) => {
     setOpenSection((prev) => (prev === key ? null : key));
   };
@@ -883,6 +885,58 @@ export const SettingsScreen: React.FC = () => {
           )}
         </GlassCard>
 
+        {/* About the App (Version & Features, Inline Collapsible) */}
+        <GlassCard style={styles.card}>
+          <Pressable
+            onPress={() => toggleSection('aboutApp')}
+            style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.infoSoft }]}>
+              <Smartphone size={18} color={theme.info} />
+            </View>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {t('aboutAppBtn')}
+            </Text>
+            {openSection === 'aboutApp' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
+
+          {openSection === 'aboutApp' && (
+            <View style={{ marginTop: 14, gap: 8 }}>
+              <View style={[styles.versionRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                <View style={[styles.bexderyBadge, { backgroundColor: theme.primarySoft, marginBottom: 0 }]}>
+                  <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 13 }}>
+                    {t('versionLabel')}: {ABOUT_APP[language].version}
+                  </Text>
+                </View>
+              </View>
+              {ABOUT_APP[language].features.map((feat, idx) => (
+                <View
+                  key={idx}
+                  style={[styles.featRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+                >
+                  <Check size={14} color={theme.success} style={{ marginTop: 3 }} />
+                  <Text
+                    style={{
+                      flex: 1,
+                      color: theme.textSecondary,
+                      fontFamily: FONTS.regular,
+                      fontSize: 13,
+                      lineHeight: 20,
+                      textAlign: rtl ? 'right' : 'left',
+                    }}
+                  >
+                    {feat}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </GlassCard>
+
         {/* Logout (Red) & Delete Account (Neutral) */}
         <Pressable
           onPress={signOut}
@@ -1114,6 +1168,13 @@ const styles = StyleSheet.create({
   aboutInlineWrap: {
     alignItems: 'center',
     marginTop: 14,
+  },
+  versionRow: {
+    marginBottom: 4,
+  },
+  featRow: {
+    alignItems: 'flex-start',
+    gap: 8,
   },
   onlyCashPill: {
     flexDirection: 'row',
