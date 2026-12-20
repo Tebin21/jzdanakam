@@ -842,29 +842,44 @@ If an image of a receipt or item with a price is sent, extract the price, item/c
 
   const renderContactBox = (title: string, body: string) => (
     <GlassCard strong style={styles.limitCard}>
-      <View style={[styles.limitBadge, { backgroundColor: theme.warningSoft }]}>
-        <Crown size={22} color={theme.warning} />
-      </View>
-      <Text style={[styles.limitTitle, { color: theme.text }]}>{title}</Text>
-      <Text style={[styles.limitBody, { color: theme.textSecondary }]}>{body}</Text>
-      <View style={[styles.phoneBox, { backgroundColor: theme.primarySoft }]}>
-        <Text style={[styles.phoneText, { color: theme.primary }]}>{supportPhone}</Text>
-      </View>
-      <View style={[styles.contactRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-        <Pressable
-          onPress={() => Linking.openURL(toWhatsAppUrl(supportPhone)).catch(() => {})}
-          style={[styles.contactBtn, { backgroundColor: '#16A34A' }]}
-        >
-          <MessageCircle size={17} color="#FFFFFF" />
-          <Text style={styles.contactBtnText}>{labels.whatsapp}</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => Linking.openURL(`tel:${supportPhone}`).catch(() => {})}
-          style={[styles.contactBtn, { backgroundColor: theme.primary }]}
-        >
-          <PhoneCall size={17} color="#FFFFFF" />
-          <Text style={styles.contactBtnText}>{labels.call}</Text>
-        </Pressable>
+      <View style={styles.limitInner}>
+        <View style={[styles.limitTopRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <Pressable
+            onPress={onClose}
+            hitSlop={10}
+            style={[styles.limitCloseBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
+          >
+            <X size={16} color={theme.text} />
+          </Pressable>
+          <View style={[styles.limitBadge, { backgroundColor: theme.warningSoft }]}>
+            <Crown size={22} color={theme.warning} />
+          </View>
+          <View style={{ width: 32 }} />
+        </View>
+
+        <Text style={[styles.limitTitle, { color: theme.text }]}>{title}</Text>
+        <Text style={[styles.limitBody, { color: theme.textSecondary }]}>{body}</Text>
+
+        <View style={[styles.phoneBox, { backgroundColor: theme.primarySoft }]}>
+          <Text style={[styles.phoneText, { color: theme.primary }]}>{supportPhone}</Text>
+        </View>
+
+        <View style={[styles.contactRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <Pressable
+            onPress={() => Linking.openURL(toWhatsAppUrl(supportPhone)).catch(() => {})}
+            style={[styles.contactBtn, { backgroundColor: '#16A34A' }]}
+          >
+            <MessageCircle size={17} color="#FFFFFF" />
+            <Text style={styles.contactBtnText}>{labels.whatsapp}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => Linking.openURL(`tel:${supportPhone}`).catch(() => {})}
+            style={[styles.contactBtn, { backgroundColor: theme.primary }]}
+          >
+            <PhoneCall size={17} color="#FFFFFF" />
+            <Text style={styles.contactBtnText}>{labels.call}</Text>
+          </Pressable>
+        </View>
       </View>
     </GlassCard>
   );
@@ -1505,20 +1520,36 @@ const styles = StyleSheet.create({
   },
   limitCard: {
     width: '100%',
-    padding: 18,
+    maxWidth: 400,
+    alignSelf: 'center',
+  },
+  limitInner: {
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+  },
+  limitTopRow: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  limitCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   limitBadge: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   limitTitle: {
     fontFamily: FONTS.bold,
-    fontSize: 16,
+    fontSize: 16.5,
     textAlign: 'center',
   },
   limitBody: {
@@ -1528,18 +1559,20 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   phoneBox: {
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 12,
+    alignSelf: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 7,
+    borderRadius: 14,
     marginTop: 2,
   },
   phoneText: {
     fontFamily: FONTS.bold,
     fontSize: 16,
-    letterSpacing: 0.6,
+    letterSpacing: 0.8,
   },
   contactRow: {
     width: '100%',
+    flexWrap: 'wrap',
     gap: 10,
     marginTop: 6,
   },
