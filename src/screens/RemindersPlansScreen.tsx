@@ -30,10 +30,13 @@ import { AlertStyle, PlanPeriod } from '../types';
 
 function getNotificationsModule(): typeof import('expo-notifications') | null {
   try {
-    // Lazy-load so dev APKs built without expo-notifications never crash at startup
+    // Only require expo-notifications if the native module is actually compiled into this binary
+    const expoModules = (globalThis as { expo?: { modules?: Record<string, unknown> } }).expo?.modules;
+    if (!expoModules || !expoModules.ExpoPushTokenManager) {
+      return null;
+    }
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const mod = require('expo-notifications') as typeof import('expo-notifications');
-    return mod;
+    return require('expo-notifications') as typeof import('expo-notifications');
   } catch {
     return null;
   }
