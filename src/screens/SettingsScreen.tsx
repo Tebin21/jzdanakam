@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -56,6 +57,7 @@ import { fetchTutorialVideos, submitUserFeedback, TutorialVideo } from '../servi
 import {
   exportLocalBackupFile,
   fetchGoogleUserEmail,
+  getDefaultGoogleClientId,
   GOOGLE_DISCOVERY,
   GOOGLE_DRIVE_SCOPES,
   importLocalBackupFile,
@@ -167,7 +169,7 @@ export const SettingsScreen: React.FC = () => {
     }
   };
 
-  const cleanClientId = googleClientId.trim();
+  const cleanClientId = googleClientId.trim() || getDefaultGoogleClientId(Platform.OS);
   const reversedScheme = cleanClientId.endsWith('.apps.googleusercontent.com')
     ? `com.googleusercontent.apps.${cleanClientId.replace('.apps.googleusercontent.com', '')}`
     : 'jzdanakam';
@@ -175,7 +177,7 @@ export const SettingsScreen: React.FC = () => {
 
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
-      clientId: cleanClientId || 'YOUR_GOOGLE_OAUTH_CLIENT_ID',
+      clientId: cleanClientId,
       scopes: GOOGLE_DRIVE_SCOPES,
       redirectUri,
       responseType: AuthSession.ResponseType.Code,
@@ -210,12 +212,10 @@ export const SettingsScreen: React.FC = () => {
   }, [response, cleanClientId, redirectUri, request?.codeVerifier, setDriveAuth, t]);
 
   const handleConnectDrive = async () => {
-    if (!googleClientId.trim()) {
-      Alert.alert(t('googleDriveSync'), t('driveNeedsClientId'));
-      return;
-    }
     if (request) {
       await promptAsync();
+    } else {
+      Alert.alert(t('googleDriveSync'), t('syncError'));
     }
   };
 
@@ -720,21 +720,6 @@ export const SettingsScreen: React.FC = () => {
                 </View>
               ) : (
                 <View style={{ gap: 10, marginTop: 10 }}>
-                  <TextInput
-                    value={googleClientId}
-                    onChangeText={setGoogleClientId}
-                    placeholder={t('googleClientIdLabel')}
-                    placeholderTextColor={theme.textMuted}
-                    style={[
-                      styles.clientInput,
-                      {
-                        color: theme.text,
-                        backgroundColor: theme.inputBg,
-                        borderColor: theme.glassBorder,
-                        textAlign: rtl ? 'right' : 'left',
-                      },
-                    ]}
-                  />
                   <Pressable
                     onPress={handleConnectDrive}
                     style={[styles.actionBtn, { backgroundColor: theme.primary }]}

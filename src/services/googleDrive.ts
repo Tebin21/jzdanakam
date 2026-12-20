@@ -16,6 +16,18 @@ export const GOOGLE_DRIVE_SCOPES = [
   'https://www.googleapis.com/auth/userinfo.email',
 ];
 
+export const DEFAULT_GOOGLE_CLIENT_IDS = {
+  ios: '1097351210121-bsk5mp82g896k6pjhb01ekbvralbarur.apps.googleusercontent.com',
+  android: '1097351210121-7fr0s1jjl3qu1ueujhes8lje7nve1ab2.apps.googleusercontent.com',
+  web: '1097351210121-glmjp9ul4vfa45hhsvemnmmpajff8eh6.apps.googleusercontent.com',
+};
+
+export function getDefaultGoogleClientId(platformOS: string): string {
+  if (platformOS === 'ios') return DEFAULT_GOOGLE_CLIENT_IDS.ios;
+  if (platformOS === 'android') return DEFAULT_GOOGLE_CLIENT_IDS.android;
+  return DEFAULT_GOOGLE_CLIENT_IDS.web;
+}
+
 export async function fetchGoogleUserEmail(accessToken: string): Promise<string> {
   const res = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
     headers: { Authorization: `Bearer ${accessToken}` },

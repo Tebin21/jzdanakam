@@ -2,7 +2,11 @@
   "expo": {
     "name": "جزدانەکەم • Jzdanakam",
     "slug": "jzdanakam",
-    "scheme": "jzdanakam",
+    "scheme": [
+      "jzdanakam",
+      "com.googleusercontent.apps.1097351210121-bsk5mp82g896k6pjhb01ekbvralbarur",
+      "com.googleusercontent.apps.1097351210121-7fr0s1jjl3qu1ueujhes8lje7nve1ab2"
+    ],
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
