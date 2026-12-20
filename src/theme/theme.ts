@@ -59,16 +59,16 @@ export const LIGHT_THEME: AppTheme = {
 
 export const DARK_THEME: AppTheme = {
   mode: 'dark',
-  bg: '#070B14',
-  bgSecondary: '#0E1526',
-  bgGradient: ['#060A12', '#0B1324', '#101B33'],
-  glassBg: 'rgba(22, 32, 54, 0.64)',
-  glassBgStrong: 'rgba(28, 40, 68, 0.84)',
-  glassBorder: 'rgba(255, 255, 255, 0.16)',
-  glassHighlight: 'rgba(255, 255, 255, 0.24)',
-  text: '#F8FAFC',
-  textSecondary: '#CBD5E1',
-  textMuted: '#94A3B8',
+  bg: '#000000',
+  bgSecondary: '#0A0A0C',
+  bgGradient: ['#000000', '#060608', '#0C0C0F'],
+  glassBg: 'rgba(22, 22, 26, 0.76)',
+  glassBgStrong: 'rgba(28, 28, 33, 0.90)',
+  glassBorder: 'rgba(255, 255, 255, 0.14)',
+  glassHighlight: 'rgba(255, 255, 255, 0.22)',
+  text: '#FAFAFA',
+  textSecondary: '#D4D4D8',
+  textMuted: '#A1A1AA',
   primary: '#38BDF8',
   primarySoft: 'rgba(56, 189, 248, 0.18)',
   success: '#34D399',
@@ -79,8 +79,8 @@ export const DARK_THEME: AppTheme = {
   warningSoft: 'rgba(251, 191, 36, 0.18)',
   info: '#818CF8',
   infoSoft: 'rgba(129, 140, 248, 0.18)',
-  inputBg: 'rgba(15, 23, 42, 0.65)',
-  shadowColor: 'rgba(0, 0, 0, 0.45)',
+  inputBg: 'rgba(18, 18, 22, 0.85)',
+  shadowColor: 'rgba(0, 0, 0, 0.6)',
 };
 
 export interface WalletMeta {

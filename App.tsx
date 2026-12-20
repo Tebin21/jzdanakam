@@ -175,6 +175,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#070B14',
+    backgroundColor: '#000000',
   },
 });
