@@ -476,11 +476,13 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
         </View>
 
         {filteredTransactions.length === 0 ? (
-          <GlassCard style={styles.emptyCard}>
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('noTransactions')}</Text>
-            <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
-              {t('startAdding')}
-            </Text>
+          <GlassCard>
+            <View style={styles.emptyInner}>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('noTransactions')}</Text>
+              <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
+                {t('startAdding')}
+              </Text>
+            </View>
           </GlassCard>
         ) : (
           filteredTransactions.slice(0, 6).map((tx) => (
@@ -655,7 +657,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
-  emptyCard: { alignItems: 'center', paddingVertical: 24 },
-  emptyTitle: { fontFamily: FONTS.bold, fontSize: 16, marginBottom: 4, lineHeight: 24 },
+  emptyInner: { alignItems: 'center', justifyContent: 'center', paddingVertical: 12 },
+  emptyTitle: { fontFamily: FONTS.bold, fontSize: 16, marginBottom: 4, lineHeight: 24, textAlign: 'center' },
   emptySub: { fontFamily: FONTS.regular, fontSize: 13, textAlign: 'center', lineHeight: 20 },
 });

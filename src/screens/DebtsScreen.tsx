@@ -89,10 +89,12 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
         </GlassCard>
 
         {debts.length === 0 ? (
-          <GlassCard style={styles.emptyCard}>
-            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-              {t('noTransactions')}
-            </Text>
+          <GlassCard>
+            <View style={styles.emptyInner}>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+                {t('noTransactions')}
+              </Text>
+            </View>
           </GlassCard>
         ) : (
           debts.map((d) => {
@@ -184,8 +186,8 @@ const styles = StyleSheet.create({
   summaryCard: { marginBottom: 14 },
   summaryLabel: { fontFamily: FONTS.bold, fontSize: 13 },
   summaryAmount: { fontFamily: FONTS.bold, fontSize: 28, marginTop: 4 },
-  emptyCard: { alignItems: 'center', paddingVertical: 28 },
-  emptyText: { fontFamily: FONTS.bold, fontSize: 15 },
+  emptyInner: { alignItems: 'center', justifyContent: 'center', paddingVertical: 16 },
+  emptyText: { fontFamily: FONTS.bold, fontSize: 15, textAlign: 'center' },
   debtCard: { marginBottom: 10 },
   debtRow: { alignItems: 'center', gap: 12 },
   personTitle: { fontFamily: FONTS.bold, fontSize: 16 },

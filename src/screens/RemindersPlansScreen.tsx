@@ -300,11 +300,13 @@ export const RemindersPlansScreen: React.FC = () => {
 
         {section === 'reminders' ? (
           reminders.length === 0 ? (
-            <GlassCard style={styles.emptyCard}>
-              <BellRing size={32} color={theme.textMuted} style={{ marginBottom: 8 }} />
-              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-                {t('noReminders')}
-              </Text>
+            <GlassCard>
+              <View style={styles.emptyInner}>
+                <BellRing size={32} color={theme.textMuted} style={{ marginBottom: 8 }} />
+                <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+                  {t('noReminders')}
+                </Text>
+              </View>
             </GlassCard>
           ) : (
             reminders.map((rem) => (
@@ -454,11 +456,13 @@ export const RemindersPlansScreen: React.FC = () => {
             )}
 
             {filteredPlans.length === 0 ? (
-              <GlassCard style={styles.emptyCard}>
-                <CalendarCheck size={32} color={theme.textMuted} style={{ marginBottom: 8 }} />
-                <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-                  {t('noPlans')}
-                </Text>
+              <GlassCard>
+                <View style={styles.emptyInner}>
+                  <CalendarCheck size={32} color={theme.textMuted} style={{ marginBottom: 8 }} />
+                  <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+                    {t('noPlans')}
+                  </Text>
+                </View>
               </GlassCard>
             ) : (
               filteredPlans.map((pln) => (
@@ -899,8 +903,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  emptyCard: { alignItems: 'center', paddingVertical: 30 },
-  emptyText: { fontFamily: FONTS.bold, fontSize: 15 },
+  emptyInner: { alignItems: 'center', justifyContent: 'center', paddingVertical: 16 },
+  emptyText: { fontFamily: FONTS.bold, fontSize: 15, textAlign: 'center' },
   itemCard: { marginBottom: 10 },
   itemTop: { alignItems: 'flex-start', gap: 10 },
   itemTitle: { fontFamily: FONTS.bold, fontSize: 16, lineHeight: 24 },
