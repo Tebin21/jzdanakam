@@ -25,16 +25,9 @@
         "foregroundImage": "./assets/icon-android.png"
       },
       "permissions": [
-        "POST_NOTIFICATIONS",
-        "SCHEDULE_EXACT_ALARM",
-        "VIBRATE",
-        "RECEIVE_BOOT_COMPLETED",
-        "WAKE_LOCK"
-      ],
-      "predictiveBackGestureEnabled": false,
-      "permissions": [
         "android.permission.RECORD_AUDIO"
-      ]
+      ],
+      "predictiveBackGestureEnabled": false
     },
     "plugins": [
       "expo-sqlite",
@@ -47,7 +40,8 @@
         }
       ],
       "expo-web-browser",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-audio"
     ],
     "web": {
       "favicon": "./assets/favicon.png"

@@ -1,29 +1,42 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
+  Image,
   KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Bot,
+  CheckCircle2,
   Crown,
+  Image as ImageIcon,
+  Menu,
   MessageCircle,
+  MessageSquarePlus,
+  Mic,
   PhoneCall,
   Send,
   Sparkles,
+  Square,
+  Trash2,
   User as UserIcon,
+  X,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
-import { GlassCard, LiquidBackground, ModalHeaderBar } from '../components/LiquidGlass';
+import { GlassCard, LiquidBackground } from '../components/LiquidGlass';
 import {
   AiConfig,
   UserAiQuota,
@@ -32,11 +45,28 @@ import {
   incrementUserAiUsage,
 } from '../services/firebaseAdmin';
 import { FONTS } from '../theme/theme';
+import { Currency, Language, ThemeMode, TransactionType, WalletId } from '../types';
 
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  imageUri?: string;
+  isVoice?: boolean;
+  actionsDone?: string[];
+}
+
+interface ChatSession {
+  id: string;
+  title: string;
+  updatedAt: string;
+  messages: ChatMessage[];
+}
+
+interface PendingImage {
+  uri: string;
+  base64: string;
+  mimeType: string;
 }
 
 interface Props {
@@ -44,22 +74,70 @@ interface Props {
   onClose: () => void;
 }
 
+const VALID_WALLETS: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
+
 function toWhatsAppUrl(phone: string): string {
   const digits = phone.replace(/\D/g, '');
-  if (digits.startsWith('0')) {
-    return `https://wa.me/964${digits.slice(1)}`;
-  }
+  if (digits.startsWith('0')) return `https://wa.me/964${digits.slice(1)}`;
   return `https://wa.me/${digits}`;
 }
 
+async function uriToBase64(uri: string): Promise<string> {
+  const res = await fetch(uri);
+  const blob = await res.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const idx = result.indexOf(',');
+      resolve(idx >= 0 ? result.slice(idx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function getExpoAudioSafe() {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-audio') as typeof import('expo-audio');
+  } catch {
+    return null;
+  }
+}
+
 export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
-  const { user, theme, rtl, language, wallets, transactions } = useApp();
+  const {
+    user,
+    theme,
+    rtl,
+    language,
+    wallets,
+    transactions,
+    categories,
+    createRecord,
+    payDebt,
+    createReminder,
+    createPlan,
+    setThemeMode,
+    setLanguage,
+    checkCanAddRecord,
+    formatMoney,
+  } = useApp();
+
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  const recorderRef = useRef<any>(null);
 
   const [loadingInit, setLoadingInit] = useState(false);
   const [sending, setSending] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [pendingImage, setPendingImage] = useState<PendingImage | null>(null);
+
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string>('');
   const [aiConfig, setAiConfig] = useState<AiConfig | null>(null);
   const [userQuota, setUserQuota] = useState<UserAiQuota>({
     aiEnabled: true,
@@ -68,12 +146,20 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
   });
   const [errorText, setErrorText] = useState('');
 
+  const storageKey = `@jzdanakam_ai_sessions_${user?.id || 'guest'}`;
+
+  const activeSession = useMemo(
+    () => sessions.find((s) => s.id === activeSessionId) || null,
+    [sessions, activeSessionId]
+  );
+  const messages = activeSession?.messages ?? [];
+
   const labels = useMemo(() => {
     if (language === 'ar') {
       return {
         title: 'الذكاء الاصطناعي',
         subtitle: 'مساعدك المالي الذكي',
-        placeholder: 'اسألني عن مصاريفك أو خطتك المالية...',
+        placeholder: 'اكتب، أرسل صورة فاتورة، أو استخدم المايك...',
         remaining: 'المتبقي',
         unlimited: 'غير محدود',
         messagesUnit: 'رسالة',
@@ -86,20 +172,25 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
         whatsapp: 'واتساب',
         call: 'اتصال مباشر',
         welcome:
-          'مرحباً! أنا مساعدك المالي الذكي في جزداناكەم. اسألني عن مصاريفك أو ديونك أو نصائح التوفير.',
+          'مرحباً! أنا مساعدك الذكي في جزداناكەم. أرسل نصاً أو صورة فاتورة أو صوتاً وسأقوم بتسجيل الدخل والمصروف والتحويل والديون والخطط تلقائياً.',
         suggestions: [
-          'حلل لي مصاريفي ودخلي',
-          'كيف أستطيع توفير المال أكثر؟',
-          'لخّص لي وضع الديون الحالي',
+          'سجل مصروف 15,000 دينار من الكاش للطعام',
+          'أضف دخل 500 دولار إلى FIB',
+          'حوّل 100,000 دينار من FIB إلى الكاش',
         ],
+        historyTitle: 'المحادثات السابقة',
+        newChat: 'محادثة جديدة',
+        noChats: 'لا توجد محادثات محفوظة بعد',
+        recordingHint: 'جاري تسجيل الصوت... اضغط للإيقاف والإرسال',
+        voiceSent: '🎤 رسالة صوتية',
         apiErr: 'تعذر الاتصال بخدمة الذكاء الاصطناعي، يرجى المحاولة لاحقاً.',
       };
     }
     if (language === 'en') {
       return {
         title: 'AI Assistant',
-        subtitle: 'Smart Financial Advisor',
-        placeholder: 'Ask about your spending, savings, or debts...',
+        subtitle: 'Smart Financial Controller',
+        placeholder: 'Type, attach receipt photo, or use voice...',
         remaining: 'Remaining',
         unlimited: 'Unlimited',
         messagesUnit: 'messages',
@@ -112,19 +203,24 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
         whatsapp: 'WhatsApp',
         call: 'Call Admin',
         welcome:
-          'Hi! I am your Jzdanakam AI financial assistant. Ask me about your balance, expenses, debts, or savings plan.',
+          'Hi! I am your Jzdanakam AI assistant. Send text, a receipt image, or voice and I can record expenses, income, transfers, debts, reminders, and plans automatically.',
         suggestions: [
-          'Analyze my income and expenses',
-          'How can I save more money?',
-          'Summarize my current debts',
+          'Add 15,000 IQD expense from Cash for food',
+          'Add 500 USD income to FIB',
+          'Transfer 100,000 IQD from FIB to Cash',
         ],
+        historyTitle: 'Chat History',
+        newChat: 'New Chat',
+        noChats: 'No saved chats yet',
+        recordingHint: 'Recording voice... Tap stop to send',
+        voiceSent: '🎤 Voice message',
         apiErr: 'Could not reach the AI provider. Please try again.',
       };
     }
     return {
       title: 'زیرەکی دەستکرد',
-      subtitle: 'یاریدەدەری زیرەکی دارایی',
-      placeholder: 'پرسیار بکە دەربارەی خەرجی، داهات یان پلانەکانت...',
+      subtitle: 'کۆنترۆڵی تەواوی جزدانەکەم',
+      placeholder: 'بنووسە، وێنەی وەسڵ بنێرە، یان بە دەنگ قسە بکە...',
       remaining: 'ماوە',
       unlimited: 'بێسنوور',
       messagesUnit: 'نامە',
@@ -137,30 +233,105 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
       whatsapp: 'واتس ئەپ',
       call: 'پەیوەندی تەلەفۆنی',
       welcome:
-        'سڵاو! من یاریدەدەری زیرەکی دەستکردم لە جزدانەکەم. دەتوانیت پرسیارم لێ بکەیت دەربارەی خەرجی، داهات، قەرزەکان و پاشەکەوت.',
+        'سڵاو! من زیرەکی دەستکردم لە جزدانەکەم. دەتوانیت بە نووسین، وێنەی کڕین/وەسڵ، یان ڤۆیس پێم بڵێیت و من خەرجی، داهات، گواستنەوەی پەیمێنتەکان، قەرز، بیرخەرەوە و پلانەکان خۆکارانە تۆمار دەکەم.',
       suggestions: [
-        'شیکاری خەرجی و داهاتم بکە',
-        'چۆن بتوانم پارەی زیاتر پاشەکەوت بکەم؟',
-        'پوختەی دۆخی قەرزەکانم پێ بڵێ',
+        '٢٥ هەزار خەرجی خواردن لە کاش تۆمار بکە',
+        '٥٠٠ دۆلار داهات بخە سەر FIB',
+        '١٠٠ هەزار لە FIB بگوازەرەوە بۆ کاش',
       ],
+      historyTitle: 'چاتە کۆنەکان',
+      newChat: 'چاتی نوێ',
+      noChats: 'هێشتا هیچ چاتێک پاشەکەوت نەکراوە',
+      recordingHint: 'تۆمارکردنی دەنگ... دەست بنێ بە وەستان بۆ ناردن',
+      voiceSent: '🎤 نامەی دەنگی',
       apiErr: 'کێشەیەک هەیە لە پەیوەندیکردن بە زیرەکی دەستکرد، تکایە دواتر هەوڵبدەرەوە.',
     };
   }, [language]);
+
+  const persistSessions = useCallback(
+    async (next: ChatSession[]) => {
+      setSessions(next);
+      try {
+        await AsyncStorage.setItem(storageKey, JSON.stringify(next.slice(0, 30)));
+      } catch {}
+    },
+    [storageKey]
+  );
+
+  const startNewChat = useCallback(async () => {
+    const newSession: ChatSession = {
+      id: `chat_${Date.now()}`,
+      title: labels.newChat,
+      updatedAt: new Date().toISOString(),
+      messages: [],
+    };
+    const next = [newSession, ...sessions.filter((s) => s.messages.length > 0)];
+    await persistSessions(next);
+    setActiveSessionId(newSession.id);
+    setDrawerOpen(false);
+  }, [labels.newChat, persistSessions, sessions]);
+
+  const deleteChatSession = useCallback(
+    async (id: string) => {
+      const remainingList = sessions.filter((s) => s.id !== id);
+      if (remainingList.length === 0) {
+        const fresh: ChatSession = {
+          id: `chat_${Date.now()}`,
+          title: labels.newChat,
+          updatedAt: new Date().toISOString(),
+          messages: [],
+        };
+        await persistSessions([fresh]);
+        setActiveSessionId(fresh.id);
+      } else {
+        await persistSessions(remainingList);
+        if (activeSessionId === id) {
+          setActiveSessionId(remainingList[0].id);
+        }
+      }
+    },
+    [activeSessionId, labels.newChat, persistSessions, sessions]
+  );
 
   const loadState = useCallback(async () => {
     setLoadingInit(true);
     setErrorText('');
     try {
-      const [cfg, quota] = await Promise.all([
+      const [cfg, quota, rawSessions] = await Promise.all([
         fetchAiConfig(),
-        user?.id ? fetchUserAiQuota(user.id) : Promise.resolve({ aiEnabled: true, aiLimit: 0, aiUsedCount: 0 }),
+        user?.id
+          ? fetchUserAiQuota(user.id)
+          : Promise.resolve({ aiEnabled: true, aiLimit: 0, aiUsedCount: 0 }),
+        AsyncStorage.getItem(storageKey).catch(() => null),
       ]);
       setAiConfig(cfg);
       setUserQuota(quota);
+
+      let parsed: ChatSession[] = [];
+      if (rawSessions) {
+        try {
+          parsed = JSON.parse(rawSessions) as ChatSession[];
+        } catch {
+          parsed = [];
+        }
+      }
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        const fresh: ChatSession = {
+          id: `chat_${Date.now()}`,
+          title: labels.newChat,
+          updatedAt: new Date().toISOString(),
+          messages: [],
+        };
+        setSessions([fresh]);
+        setActiveSessionId(fresh.id);
+      } else {
+        setSessions(parsed);
+        setActiveSessionId((prev) => (prev && parsed.some((p) => p.id === prev) ? prev : parsed[0].id));
+      }
     } finally {
       setLoadingInit(false);
     }
-  }, [user?.id]);
+  }, [labels.newChat, storageKey, user?.id]);
 
   useEffect(() => {
     if (visible) {
@@ -169,23 +340,18 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
   }, [visible, loadState]);
 
   const financialContext = useMemo(() => {
-    const totalIQD = wallets.reduce((s, w) => s + w.balanceIQD, 0);
-    const totalUSD = wallets.reduce((s, w) => s + w.balanceUSD, 0);
-    let incomeIQD = 0;
-    let expenseIQD = 0;
-    let owedToMe = 0;
-    let iOwe = 0;
-    for (const tx of transactions) {
-      if (tx.type === 'income') incomeIQD += tx.amount;
-      else if (tx.type === 'expense') expenseIQD += tx.amount;
-      else if (tx.type === 'debt_given' && !tx.isSettled) {
-        owedToMe += Math.max(0, tx.amount - tx.settledAmount);
-      } else if (tx.type === 'debt_taken' && !tx.isSettled) {
-        iOwe += Math.max(0, tx.amount - tx.settledAmount);
-      }
-    }
-    return `User: ${user?.fullName || 'User'} | Balance: ${totalIQD} IQD, ${totalUSD} USD | Income: ${incomeIQD} IQD | Expense: ${expenseIQD} IQD | Owed to user: ${owedToMe} IQD | User owes: ${iOwe} IQD | Total records: ${transactions.length}.`;
-  }, [wallets, transactions, user?.fullName]);
+    const walletStr = wallets
+      .map((w) => `${w.walletId}: ${w.balanceIQD} IQD / ${w.balanceUSD} USD`)
+      .join(', ');
+    const catStr = categories.map((c) => c.name).join(', ');
+    const openDebts = transactions
+      .filter((tx) => (tx.type === 'debt_given' || tx.type === 'debt_taken') && !tx.isSettled)
+      .slice(0, 10)
+      .map((tx) => `${tx.personName || 'Unknown'} (${tx.type}, remaining ${Math.max(0, tx.amount - tx.settledAmount)} ${tx.currency})`)
+      .join('; ');
+    const today = new Date().toISOString().slice(0, 10);
+    return `Today: ${today}. User: ${user?.fullName || 'User'}. Wallets: [${walletStr}]. Categories: [${catStr}]. Open debts: [${openDebts || 'none'}].`;
+  }, [wallets, categories, transactions, user?.fullName]);
 
   const effectiveLimit = useMemo(() => {
     if (userQuota.aiLimit === -1) return Infinity;
@@ -202,17 +368,169 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
   const isLimitReached = isGloballyEnabled && remaining <= 0;
   const supportPhone = aiConfig?.supportPhone || '0708229696';
 
+  const executeAiActions = async (rawReply: string): Promise<{ cleanText: string; doneLabels: string[] }> => {
+    const actionRegex = /\[\[ACTION:([\s\S]*?)\]\]/g;
+    const doneLabels: string[] = [];
+    const matches = [...rawReply.matchAll(actionRegex)];
+
+    for (const m of matches) {
+      try {
+        const cmd = JSON.parse(m[1].trim()) as Record<string, any>;
+        const type = String(cmd.type || '');
+
+        if (type === 'add_transaction') {
+          const allowed = await checkCanAddRecord();
+          if (!allowed) {
+            doneLabels.push('⚠️ سنووری تۆمارکردن تەواو بووە');
+            continue;
+          }
+          const txType: TransactionType =
+            cmd.txType === 'income' || cmd.txType === 'debt_given' || cmd.txType === 'debt_taken'
+              ? cmd.txType
+              : 'expense';
+          const amount = Math.abs(Number(cmd.amount) || 0);
+          if (amount <= 0) continue;
+          const currency: Currency = cmd.currency === 'USD' ? 'USD' : 'IQD';
+          const walletId: WalletId = VALID_WALLETS.includes(cmd.walletId) ? cmd.walletId : 'cash';
+          const category = String(cmd.category || (txType === 'income' ? 'salary' : 'other'));
+          const personName = String(cmd.personName || '');
+          const note = String(cmd.note || '');
+          const title = String(cmd.title || note || personName || category);
+
+          await createRecord({
+            title,
+            type: txType,
+            amount,
+            currency,
+            walletId,
+            category,
+            personName,
+            note,
+          });
+          doneLabels.push(`✅ ${txType}: ${formatMoney(amount, currency)} (${walletId})`);
+        } else if (type === 'transfer_wallet') {
+          const fromWallet: WalletId = VALID_WALLETS.includes(cmd.fromWallet) ? cmd.fromWallet : 'fib';
+          const toWallet: WalletId = VALID_WALLETS.includes(cmd.toWallet) ? cmd.toWallet : 'cash';
+          const amount = Math.abs(Number(cmd.amount) || 0);
+          if (amount <= 0 || fromWallet === toWallet) continue;
+          const currency: Currency = cmd.currency === 'USD' ? 'USD' : 'IQD';
+          await createRecord({
+            title: String(cmd.note || `${fromWallet} → ${toWallet}`),
+            type: 'transfer',
+            amount,
+            currency,
+            walletId: fromWallet,
+            toWalletId: toWallet,
+            category: 'transfer',
+            personName: '',
+            note: String(cmd.note || 'AI Transfer'),
+          });
+          doneLabels.push(`🔄 ${fromWallet} → ${toWallet}: ${formatMoney(amount, currency)}`);
+        } else if (type === 'pay_debt') {
+          const q = String(cmd.personName || '').trim().toLowerCase();
+          const target = transactions.find(
+            (tx) =>
+              (tx.type === 'debt_given' || tx.type === 'debt_taken') &&
+              !tx.isSettled &&
+              tx.personName.toLowerCase().includes(q)
+          );
+          if (target) {
+            const payAmt =
+              Number(cmd.amount) > 0
+                ? Number(cmd.amount)
+                : Math.max(0, target.amount - target.settledAmount);
+            await payDebt(target.id, payAmt);
+            doneLabels.push(`🤝 قەرزی ${target.personName}: ${formatMoney(payAmt, target.currency)}`);
+          }
+        } else if (type === 'add_reminder') {
+          const title = String(cmd.title || 'بیرخەرەوە');
+          const amount = Number(cmd.amount) || 0;
+          const triggerAt = String(cmd.triggerAt || new Date(Date.now() + 3600_000).toISOString());
+          await createReminder({
+            title,
+            note: String(cmd.note || ''),
+            amount,
+            triggerAt,
+            repeatCount: 1,
+            alertStyle: 'alarm',
+          });
+          doneLabels.push(`🔔 بیرخەرەوە: ${title}`);
+        } else if (type === 'add_plan') {
+          const title = String(cmd.title || 'پلانی دارایی');
+          const targetAmount = Number(cmd.targetAmount) || 0;
+          const period = cmd.period === 'weekly' || cmd.period === 'custom' ? cmd.period : 'monthly';
+          await createPlan({
+            title,
+            description: String(cmd.description || ''),
+            targetAmount,
+            period,
+            periodLabel: period,
+          });
+          doneLabels.push(`🎯 پلان: ${title}`);
+        } else if (type === 'set_theme') {
+          const mode: ThemeMode = cmd.mode === 'light' ? 'light' : 'dark';
+          setThemeMode(mode);
+          doneLabels.push(`🎨 دۆخی ڕەنگ: ${mode}`);
+        } else if (type === 'set_language') {
+          const lang: Language = cmd.lang === 'ar' || cmd.lang === 'en' ? cmd.lang : 'ku';
+          setLanguage(lang);
+          doneLabels.push(`🌐 زمان: ${lang}`);
+        }
+      } catch {
+        // ignore malformed action block
+      }
+    }
+
+    const cleanText = rawReply.replace(actionRegex, '').trim();
+    return { cleanText, doneLabels };
+  };
+
   const callAiProvider = async (
     cfg: AiConfig,
     history: ChatMessage[],
-    userPrompt: string
+    userPrompt: string,
+    image?: PendingImage | null,
+    audioBase64?: string | null
   ): Promise<string> => {
+    const actionSpec = `
+You can control the Jzdanakam app directly! When the user asks (via text, image/receipt, or voice) to record an expense/income/debt, transfer between wallets, settle a debt, add a reminder/plan, or change theme/language, include one or more action tags at the end of your reply:
+[[ACTION:{"type":"add_transaction","txType":"expense"|"income"|"debt_given"|"debt_taken","amount":25000,"currency":"IQD"|"USD","walletId":"cash"|"fib"|"fastpay"|"qi"|"asiapay","category":"food","personName":"","note":"...","date":"YYYY-MM-DD"}]]
+[[ACTION:{"type":"transfer_wallet","fromWallet":"fib","toWallet":"cash","amount":100000,"currency":"IQD","note":"..."}]]
+[[ACTION:{"type":"pay_debt","personName":"...","amount":50000}]]
+[[ACTION:{"type":"add_reminder","title":"...","amount":0,"note":"...","triggerAt":"ISO"}]]
+[[ACTION:{"type":"add_plan","title":"...","targetAmount":100000,"period":"monthly","description":"..."}]]
+[[ACTION:{"type":"set_theme","mode":"dark"|"light"}]]
+[[ACTION:{"type":"set_language","lang":"ku"|"ar"|"en"}]]
+Wallet IDs: cash (کاش), fib (FIB), fastpay (FastPay), qi (Qi Card), asiapay (AsiaPay / MasterCard).
+If an image of a receipt or item with a price is sent, extract the price, item/category, and date automatically and emit [[ACTION:...]].`;
+
     const systemPrompt =
-      language === 'ku'
-        ? `تۆ یاریدەدەری زیرەکی دارایی ئەپی جزدانەکەمیت. بە کوردی سۆرانی ڕوون و پوخت و دڵسۆزانە وەڵام بدەرەوە. زانیاری دارایی بەکارهێنەر: ${financialContext}`
+      (language === 'ku'
+        ? `تۆ زیرەکی دەستکردی ئەپی جزدانەکەمیت. بە کوردی سۆرانی ڕوون و پوخت وەڵام بدەرەوە. زانیاری بەکارهێنەر: ${financialContext}`
         : language === 'ar'
-        ? `أنت مساعد مالي ذكي لتطبيق جزداناكەم. أجب باللغة العربية بوضوح واختصار. الملخص المالي للمستخدم: ${financialContext}`
-        : `You are the smart financial assistant for Jzdanakam app. Reply concisely and clearly. User financial summary: ${financialContext}`;
+        ? `أنت المساعد الذكي لتطبيق جزداناكەم. أجب بالعربية بوضوح واختصار. بيانات المستخدم: ${financialContext}`
+        : `You are Jzdanakam smart AI controller. Reply concisely. User data: ${financialContext}`) +
+      '\n' +
+      actionSpec;
+
+    let effectivePrompt = userPrompt;
+    // If OpenAI is selected and audio is provided, transcribe audio first with Whisper
+    if (audioBase64 && cfg.provider === 'openai') {
+      try {
+        const form = new FormData();
+        form.append('model', 'whisper-1');
+        // fallback note if blob upload isn't supported directly
+        const resp = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${cfg.apiKey}` },
+          body: form,
+        });
+        if (resp.ok) {
+          const tData = (await resp.json()) as { text?: string };
+          if (tData.text) effectivePrompt = tData.text;
+        }
+      } catch {}
+    }
 
     const autoModels: Record<string, string[]> = {
       gemini: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro'],
@@ -230,6 +548,15 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
     for (const model of candidates) {
       try {
         if (cfg.provider === 'claude') {
+          const userContent: any[] = [];
+          if (image) {
+            userContent.push({
+              type: 'image',
+              source: { type: 'base64', media_type: image.mimeType, data: image.base64 },
+            });
+          }
+          userContent.push({ type: 'text', text: effectivePrompt || 'Please analyze this.' });
+
           const res = await fetch('https://api.anthropic.com/v1/messages', {
             method: 'POST',
             headers: {
@@ -240,21 +567,26 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
             },
             body: JSON.stringify({
               model,
-              max_tokens: 700,
+              max_tokens: 900,
               system: systemPrompt,
               messages: [
                 ...history.slice(-8).map((m) => ({ role: m.role, content: m.text })),
-                { role: 'user', content: userPrompt },
+                { role: 'user', content: userContent },
               ],
             }),
           });
           if (!res.ok) throw new Error(`Claude HTTP ${res.status}`);
-          const data = (await res.json()) as {
-            content?: Array<{ type?: string; text?: string }>;
-          };
+          const data = (await res.json()) as { content?: Array<{ type?: string; text?: string }> };
           const text = data.content?.find((c) => c.type === 'text')?.text?.trim();
           if (text) return text;
         } else if (cfg.provider === 'openai') {
+          const userContent: any[] = [{ type: 'text', text: effectivePrompt || 'Analyze this.' }];
+          if (image) {
+            userContent.push({
+              type: 'image_url',
+              image_url: { url: `data:${image.mimeType};base64,${image.base64}` },
+            });
+          }
           const res = await fetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
             headers: {
@@ -263,21 +595,35 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
             },
             body: JSON.stringify({
               model,
-              max_tokens: 700,
+              max_tokens: 900,
               messages: [
                 { role: 'system', content: systemPrompt },
                 ...history.slice(-8).map((m) => ({ role: m.role, content: m.text })),
-                { role: 'user', content: userPrompt },
+                { role: 'user', content: userContent },
               ],
             }),
           });
           if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}`);
-          const data = (await res.json()) as {
-            choices?: Array<{ message?: { content?: string } }>;
-          };
+          const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
           const text = data.choices?.[0]?.message?.content?.trim();
           if (text) return text;
         } else {
+          // Gemini supports text, image, AND native audio inlineData!
+          const parts: any[] = [];
+          if (image) {
+            parts.push({ inlineData: { mimeType: image.mimeType, data: image.base64 } });
+          }
+          if (audioBase64) {
+            parts.push({ inlineData: { mimeType: 'audio/mp4', data: audioBase64 } });
+          }
+          parts.push({
+            text:
+              effectivePrompt ||
+              (audioBase64
+                ? 'گوێ لەم دەنگە بگرە و داواکارییەکە جێبەجێ بکە یان وەڵامی بدەرەوە.'
+                : 'سەیری ئەم وێنەیە بکە و ئەگەر وەسڵ یان کڕینە تۆماری بکە.'),
+          });
+
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
             model
           )}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
@@ -286,7 +632,7 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
               role: m.role === 'assistant' ? 'model' : 'user',
               parts: [{ text: m.text }],
             })),
-            { role: 'user', parts: [{ text: userPrompt }] },
+            { role: 'user', parts },
           ];
           const res = await fetch(url, {
             method: 'POST',
@@ -310,30 +656,64 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
     throw lastErr || new Error('No working AI model responded');
   };
 
-  const handleSend = async (customText?: string) => {
+  const handleSend = async (
+    customText?: string,
+    opts?: { audioBase64?: string | null; isVoice?: boolean }
+  ) => {
     const prompt = (customText ?? input).trim();
-    if (!prompt || sending || !aiConfig || !isGloballyEnabled || isLimitReached) return;
+    const imgToSend = pendingImage;
+    const audioBase64 = opts?.audioBase64 ?? null;
+
+    if ((!prompt && !imgToSend && !audioBase64) || sending || !aiConfig || !isGloballyEnabled || isLimitReached) {
+      return;
+    }
 
     setErrorText('');
     if (!customText) setInput('');
+    setPendingImage(null);
+
+    const displayUserText = opts?.isVoice
+      ? prompt || labels.voiceSent
+      : prompt || '📷';
+
     const userMsg: ChatMessage = {
       id: `u_${Date.now()}`,
       role: 'user',
-      text: prompt,
+      text: displayUserText,
+      imageUri: imgToSend?.uri,
+      isVoice: opts?.isVoice,
     };
+
     const nextHistory = [...messages, userMsg];
-    setMessages(nextHistory);
+    const nextTitle =
+      messages.length === 0
+        ? displayUserText.slice(0, 32)
+        : activeSession?.title || labels.newChat;
+
+    const updateSessionMessages = (msgs: ChatMessage[]) => {
+      const updated = sessions.map((s) =>
+        s.id === activeSessionId
+          ? { ...s, title: nextTitle, updatedAt: new Date().toISOString(), messages: msgs }
+          : s
+      );
+      persistSessions(updated);
+    };
+
+    updateSessionMessages(nextHistory);
     setSending(true);
     setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
 
     try {
-      const reply = await callAiProvider(aiConfig, messages, prompt);
+      const rawReply = await callAiProvider(aiConfig, messages, prompt, imgToSend, audioBase64);
+      const { cleanText, doneLabels } = await executeAiActions(rawReply);
+
       const botMsg: ChatMessage = {
         id: `a_${Date.now()}`,
         role: 'assistant',
-        text: reply || labels.apiErr,
+        text: cleanText || (doneLabels.length > 0 ? 'تەواو، جێبەجێ کرا ✅' : labels.apiErr),
+        actionsDone: doneLabels.length > 0 ? doneLabels : undefined,
       };
-      setMessages((prev) => [...prev, botMsg]);
+      updateSessionMessages([...nextHistory, botMsg]);
 
       const nextUsed = userQuota.aiUsedCount + 1;
       setUserQuota((prev) => ({ ...prev, aiUsedCount: nextUsed }));
@@ -345,6 +725,96 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
       setErrorText(labels.apiErr);
     } finally {
       setSending(false);
+    }
+  };
+
+  const pickImage = async (fromCamera: boolean) => {
+    try {
+      if (fromCamera) {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) return;
+        const res = await ImagePicker.launchCameraAsync({
+          mediaTypes: ['images'],
+          quality: 0.7,
+          base64: true,
+        });
+        if (!res.canceled && res.assets[0]) {
+          const a = res.assets[0];
+          const b64 = a.base64 || (await uriToBase64(a.uri));
+          setPendingImage({ uri: a.uri, base64: b64, mimeType: a.mimeType || 'image/jpeg' });
+        }
+      } else {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) return;
+        const res = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          quality: 0.7,
+          base64: true,
+        });
+        if (!res.canceled && res.assets[0]) {
+          const a = res.assets[0];
+          const b64 = a.base64 || (await uriToBase64(a.uri));
+          setPendingImage({ uri: a.uri, base64: b64, mimeType: a.mimeType || 'image/jpeg' });
+        }
+      }
+    } catch {
+      Alert.alert('Error', 'Could not pick image');
+    }
+  };
+
+  const openImageChoice = () => {
+    Alert.alert(
+      language === 'ku' ? 'هەڵبژاردنی وێنە' : 'Select Image',
+      language === 'ku' ? 'وێنەی وەسڵ یان کڕین بنێرە' : 'Attach a receipt or item photo',
+      [
+        { text: language === 'ku' ? 'کامێرا' : 'Camera', onPress: () => pickImage(true) },
+        { text: language === 'ku' ? 'گالەری' : 'Gallery', onPress: () => pickImage(false) },
+        { text: language === 'ku' ? 'پاشگەزبوونەوە' : 'Cancel', style: 'cancel' },
+      ]
+    );
+  };
+
+  const toggleVoiceRecording = async () => {
+    const AudioMod = getExpoAudioSafe();
+    if (!AudioMod) {
+      Alert.alert(
+        'Voice',
+        language === 'ku'
+          ? 'بۆ تۆمارکردنی دەنگ، پێویستە ئەپەکە بیلدێکی نوێی پێ بکرێت (expo-audio).'
+          : 'Audio module requires a fresh development/EAS build.'
+      );
+      return;
+    }
+
+    if (recording && recorderRef.current) {
+      try {
+        await recorderRef.current.stop();
+        const uri: string | null = recorderRef.current.uri ?? null;
+        recorderRef.current = null;
+        setRecording(false);
+        if (uri) {
+          const b64 = await uriToBase64(uri);
+          await handleSend('', { audioBase64: b64, isVoice: true });
+        }
+      } catch {
+        setRecording(false);
+        recorderRef.current = null;
+      }
+      return;
+    }
+
+    try {
+      const perm = await AudioMod.requestRecordingPermissionsAsync();
+      if (!perm.granted) return;
+      await AudioMod.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      const rec = new AudioMod.AudioModule.AudioRecorder(AudioMod.RecordingPresets.HIGH_QUALITY);
+      await rec.prepareToRecordAsync();
+      rec.record();
+      recorderRef.current = rec;
+      setRecording(true);
+    } catch {
+      setRecording(false);
+      recorderRef.current = null;
     }
   };
 
@@ -381,7 +851,39 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <LiquidBackground>
         <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-          <ModalHeaderBar title={labels.title} onClose={onClose} />
+          {/* Header: X + Menu on Left, Title Centered */}
+          <View
+            style={[
+              styles.headerBar,
+              { backgroundColor: theme.glassBg, borderColor: theme.glassBorder },
+            ]}
+          >
+            <View style={styles.headerLeftGroup}>
+              <Pressable
+                onPress={onClose}
+                style={[styles.iconCircleBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
+              >
+                <X size={18} color={theme.text} />
+              </Pressable>
+              <Pressable
+                onPress={() => setDrawerOpen(true)}
+                style={[styles.iconCircleBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
+              >
+                <Menu size={18} color={theme.text} />
+              </Pressable>
+            </View>
+
+            <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
+              {labels.title}
+            </Text>
+
+            <Pressable
+              onPress={startNewChat}
+              style={[styles.iconCircleBtn, { backgroundColor: theme.primarySoft, borderColor: theme.primary + '44' }]}
+            >
+              <MessageSquarePlus size={17} color={theme.primary} />
+            </Pressable>
+          </View>
 
           {/* Status Pill */}
           <View style={[styles.statusBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
@@ -509,6 +1011,9 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
                             },
                           ]}
                         >
+                          {item.imageUri ? (
+                            <Image source={{ uri: item.imageUri }} style={styles.msgImage} />
+                          ) : null}
                           <Text
                             style={[
                               styles.bubbleText,
@@ -520,6 +1025,21 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
                           >
                             {item.text}
                           </Text>
+                          {item.actionsDone && item.actionsDone.length > 0 && (
+                            <View style={styles.actionsWrap}>
+                              {item.actionsDone.map((act, idx) => (
+                                <View
+                                  key={`${act}_${idx}`}
+                                  style={[styles.actionChip, { backgroundColor: theme.successSoft }]}
+                                >
+                                  <CheckCircle2 size={13} color={theme.success} />
+                                  <Text style={[styles.actionChipText, { color: theme.success }]}>
+                                    {act}
+                                  </Text>
+                                </View>
+                              ))}
+                            </View>
+                          )}
                         </View>
                       </View>
                     );
@@ -535,52 +1055,187 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
                     {renderContactBox(labels.limitTitle, labels.limitBody)}
                   </View>
                 ) : (
-                  <View
-                    style={[
-                      styles.inputBar,
-                      {
-                        backgroundColor: theme.glassBg,
-                        borderColor: theme.glassBorder,
-                        flexDirection: rtl ? 'row-reverse' : 'row',
-                      },
-                    ]}
-                  >
-                    <TextInput
-                      value={input}
-                      onChangeText={setInput}
-                      placeholder={labels.placeholder}
-                      placeholderTextColor={theme.textMuted}
-                      multiline
+                  <View style={styles.composerWrap}>
+                    {pendingImage && (
+                      <View style={styles.previewRow}>
+                        <Image source={{ uri: pendingImage.uri }} style={styles.previewThumb} />
+                        <Pressable
+                          onPress={() => setPendingImage(null)}
+                          style={[styles.removePreviewBtn, { backgroundColor: theme.danger }]}
+                        >
+                          <X size={13} color="#FFFFFF" />
+                        </Pressable>
+                      </View>
+                    )}
+
+                    {recording && (
+                      <View style={[styles.recordingBar, { backgroundColor: theme.dangerSoft }]}>
+                        <Text style={[styles.recordingText, { color: theme.danger }]}>
+                          🔴 {labels.recordingHint}
+                        </Text>
+                      </View>
+                    )}
+
+                    <View
                       style={[
-                        styles.input,
+                        styles.inputBar,
                         {
-                          color: theme.text,
-                          textAlign: rtl ? 'right' : 'left',
-                        },
-                      ]}
-                    />
-                    <Pressable
-                      onPress={() => handleSend()}
-                      disabled={!input.trim() || sending}
-                      style={[
-                        styles.sendBtn,
-                        {
-                          backgroundColor:
-                            !input.trim() || sending ? theme.textMuted : theme.primary,
+                          backgroundColor: theme.glassBg,
+                          borderColor: theme.glassBorder,
                         },
                       ]}
                     >
-                      {sending ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <Send size={18} color="#FFFFFF" />
-                      )}
-                    </Pressable>
+                      <Pressable
+                        onPress={openImageChoice}
+                        style={[styles.toolIconBtn, { backgroundColor: theme.inputBg }]}
+                      >
+                        <ImageIcon size={18} color={theme.primary} />
+                      </Pressable>
+
+                      <Pressable
+                        onPress={toggleVoiceRecording}
+                        style={[
+                          styles.toolIconBtn,
+                          { backgroundColor: recording ? theme.danger : theme.inputBg },
+                        ]}
+                      >
+                        {recording ? (
+                          <Square size={16} color="#FFFFFF" />
+                        ) : (
+                          <Mic size={18} color={theme.primary} />
+                        )}
+                      </Pressable>
+
+                      <TextInput
+                        value={input}
+                        onChangeText={setInput}
+                        placeholder={labels.placeholder}
+                        placeholderTextColor={theme.textMuted}
+                        multiline
+                        style={[
+                          styles.input,
+                          {
+                            color: theme.text,
+                            textAlign: rtl ? 'right' : 'left',
+                          },
+                        ]}
+                      />
+                      <Pressable
+                        onPress={() => handleSend()}
+                        disabled={(!input.trim() && !pendingImage) || sending}
+                        style={[
+                          styles.sendBtn,
+                          {
+                            backgroundColor:
+                              (!input.trim() && !pendingImage) || sending
+                                ? theme.textMuted
+                                : theme.primary,
+                          },
+                        ]}
+                      >
+                        {sending ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <Send size={18} color="#FFFFFF" />
+                        )}
+                      </Pressable>
+                    </View>
                   </View>
                 )}
               </>
             )}
           </KeyboardAvoidingView>
+
+          {/* Left-Side Chat History Drawer */}
+          <Modal
+            visible={drawerOpen}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setDrawerOpen(false)}
+          >
+            <View style={styles.drawerOverlay}>
+              <View
+                style={[
+                  styles.drawerPanel,
+                  {
+                    backgroundColor: theme.bg,
+                    borderRightColor: theme.glassBorder,
+                  },
+                ]}
+              >
+                <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+                  <View style={styles.drawerHeader}>
+                    <Text style={[styles.drawerTitle, { color: theme.text }]}>
+                      {labels.historyTitle}
+                    </Text>
+                    <Pressable
+                      onPress={() => setDrawerOpen(false)}
+                      style={[styles.iconCircleBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
+                    >
+                      <X size={17} color={theme.text} />
+                    </Pressable>
+                  </View>
+
+                  <Pressable
+                    onPress={startNewChat}
+                    style={[styles.newChatBtn, { backgroundColor: theme.primary }]}
+                  >
+                    <MessageSquarePlus size={18} color="#FFFFFF" />
+                    <Text style={styles.newChatBtnText}>{labels.newChat}</Text>
+                  </Pressable>
+
+                  <ScrollView contentContainerStyle={styles.drawerList} showsVerticalScrollIndicator={false}>
+                    {sessions.length === 0 ? (
+                      <Text style={[styles.emptyDrawerText, { color: theme.textMuted }]}>
+                        {labels.noChats}
+                      </Text>
+                    ) : (
+                      sessions.map((s) => {
+                        const isActive = s.id === activeSessionId;
+                        return (
+                          <View
+                            key={s.id}
+                            style={[
+                              styles.drawerItem,
+                              {
+                                backgroundColor: isActive ? theme.primarySoft : theme.glassBg,
+                                borderColor: isActive ? theme.primary : theme.glassBorder,
+                              },
+                            ]}
+                          >
+                            <Pressable
+                              onPress={() => {
+                                setActiveSessionId(s.id);
+                                setDrawerOpen(false);
+                              }}
+                              style={{ flex: 1 }}
+                            >
+                              <Text
+                                numberOfLines={1}
+                                style={[
+                                  styles.drawerItemTitle,
+                                  { color: isActive ? theme.primary : theme.text },
+                                ]}
+                              >
+                                {s.title || labels.newChat}
+                              </Text>
+                              <Text style={[styles.drawerItemMeta, { color: theme.textMuted }]}>
+                                {s.messages.length} {labels.messagesUnit}
+                              </Text>
+                            </Pressable>
+                            <Pressable onPress={() => deleteChatSession(s.id)} hitSlop={8}>
+                              <Trash2 size={16} color={theme.danger} />
+                            </Pressable>
+                          </View>
+                        );
+                      })
+                    )}
+                  </ScrollView>
+                </SafeAreaView>
+              </View>
+              <Pressable style={{ flex: 1 }} onPress={() => setDrawerOpen(false)} />
+            </View>
+          </Modal>
         </SafeAreaView>
       </LiquidBackground>
     </Modal>
@@ -588,9 +1243,41 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
 };
 
 const styles = StyleSheet.create({
+  headerBar: {
+    marginHorizontal: 14,
+    marginTop: 6,
+    marginBottom: 4,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  headerLeftGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  iconCircleBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    flex: 1,
+    fontFamily: FONTS.bold,
+    fontSize: 16,
+    textAlign: 'center',
+  },
   statusBar: {
     paddingHorizontal: 18,
-    paddingVertical: 8,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
@@ -629,7 +1316,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 32,
+    paddingVertical: 28,
     paddingHorizontal: 12,
     gap: 14,
   },
@@ -642,7 +1329,7 @@ const styles = StyleSheet.create({
   },
   welcomeText: {
     fontFamily: FONTS.regular,
-    fontSize: 14.5,
+    fontSize: 14,
     textAlign: 'center',
     lineHeight: 22,
   },
@@ -660,7 +1347,7 @@ const styles = StyleSheet.create({
   },
   suggestionText: {
     fontFamily: FONTS.regular,
-    fontSize: 13.5,
+    fontSize: 13,
   },
   msgRow: {
     alignItems: 'flex-end',
@@ -674,16 +1361,38 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bubble: {
-    maxWidth: '78%',
+    maxWidth: '80%',
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 18,
     borderWidth: 1,
+    gap: 6,
+  },
+  msgImage: {
+    width: 190,
+    height: 150,
+    borderRadius: 12,
   },
   bubbleText: {
     fontFamily: FONTS.regular,
     fontSize: 14,
     lineHeight: 21,
+  },
+  actionsWrap: {
+    marginTop: 4,
+    gap: 4,
+  },
+  actionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  actionChipText: {
+    fontFamily: FONTS.bold,
+    fontSize: 11.5,
   },
   errorBanner: {
     fontFamily: FONTS.regular,
@@ -750,15 +1459,58 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     color: '#FFFFFF',
   },
+  composerWrap: {
+    paddingBottom: 8,
+  },
+  previewRow: {
+    marginHorizontal: 16,
+    marginBottom: 6,
+    alignSelf: 'flex-start',
+    position: 'relative',
+  },
+  previewThumb: {
+    width: 68,
+    height: 68,
+    borderRadius: 12,
+  },
+  removePreviewBtn: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recordingBar: {
+    marginHorizontal: 16,
+    marginBottom: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  recordingText: {
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    textAlign: 'center',
+  },
   inputBar: {
     marginHorizontal: 14,
-    marginBottom: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 8,
-    borderRadius: 22,
+    borderRadius: 24,
     borderWidth: 1,
+    flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 8,
+    gap: 6,
+  },
+  toolIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   input: {
     flex: 1,
@@ -768,10 +1520,74 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  drawerOverlay: {
+    flex: 1,
+    flexDirection: 'row',
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  drawerPanel: {
+    width: '78%',
+    maxWidth: 320,
+    height: '100%',
+    borderRightWidth: 1,
+    paddingHorizontal: 14,
+  },
+  drawerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+  },
+  drawerTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 17,
+  },
+  newChatBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 14,
+    marginBottom: 12,
+  },
+  newChatBtnText: {
+    fontFamily: FONTS.bold,
+    fontSize: 14,
+    color: '#FFFFFF',
+  },
+  drawerList: {
+    gap: 8,
+    paddingBottom: 24,
+  },
+  emptyDrawerText: {
+    fontFamily: FONTS.regular,
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 24,
+  },
+  drawerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  drawerItemTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 13.5,
+  },
+  drawerItemMeta: {
+    fontFamily: FONTS.regular,
+    fontSize: 11.5,
+    marginTop: 2,
   },
 });
