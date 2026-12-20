@@ -203,6 +203,27 @@ input:focus, textarea:focus, .select-input:focus { border-color: var(--primary);
 .checkbox-row { display: flex; align-items: center; gap: 8px; margin: 12px 0; cursor: pointer; font-size: 14px; }
 .checkbox-row input { width: auto; }
 
+.guide-box {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--primary-bg);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.guide-box ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.guide-box code { background: var(--input); padding: 1px 6px; border-radius: 6px; font-size: 12px; }
+
+.sub-panel {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--input);
+  border: 1px solid var(--border);
+}
+.sub-panel-title { font-size: 13px; font-weight: 800; color: var(--primary); margin-bottom: 6px; }
+
 /* Mini Lists */
 .mini-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; max-height: 260px; overflow-y: auto; }
 .mini-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--input); border: 1px solid var(--border); gap: 10px; }

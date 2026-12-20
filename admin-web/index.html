@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Jzdanakam Admin • Firebase Control Center</title>
-  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body class="dark">
@@ -202,14 +202,30 @@
         <section id="tab-global" class="tab-panel hidden">
           <div class="grid-2-lg">
             <div class="glass-card">
-              <h2>بەڕێوەبردنی لیمیتی گشتی ئەپەکە</h2>
-              <p class="muted">دیاریکردنی سنووری بەکارهێنان بۆ هەموو بەکارهێنەرە خۆڕاییەکان</p>
-              <div class="preset-row">
-                <button class="btn-pill" data-d="4" data-t="-1">4 / ڕۆژ</button>
-                <button class="btn-pill" data-d="10" data-t="-1">10 / ڕۆژ</button>
-                <button class="btn-pill" data-d="25" data-t="-1">25 / ڕۆژ</button>
-                <button class="btn-pill" data-d="-1" data-t="-1">بێ سنوور (-1)</button>
+              <div class="card-head">
+                <h2>بەڕێوەبردنی لیمیتی گشتی ئەپەکە</h2>
+                <span class="badge pro" id="globalImpactBadge">کاریگەری: 0 بەکارهێنەر</span>
               </div>
+
+              <!-- How it works explanation -->
+              <div class="guide-box">
+                <strong>چۆنیەتی کارکردنی لیمیت و فلتەری کاتی:</strong>
+                <ul>
+                  <li><b>لیمیتی ڕۆژانە:</b> ژمارەی تۆمارکردنی ڕێگەپێدراو لە ٢٤ کاتژمێردا (<code>-1</code> واتە بێ سنوور، <code>0</code> واتە ڕاگرتنی تۆمارکردن).</li>
+                  <li><b>لیمیتی گشتی:</b> کۆی گشتی مامەڵەکان بۆ هەر هەژمارێک بە درێژایی بەکارهێنان.</li>
+                  <li><b>فلتەری کاتی کەستەم:</b> دەتوانیت کاتژمێر یان بەرواری دیاریکراو دابنێیت، یان تەنها بۆ بەکارهێنەرە نوێیەکان جێبەجێی بکەیت.</li>
+                </ul>
+              </div>
+
+              <label>هەڵبژاردنی خێرا (Presets)</label>
+              <div class="preset-row">
+                <button class="btn-pill" data-d="4" data-t="-1">سادە (4 / ڕۆژ)</button>
+                <button class="btn-pill" data-d="10" data-t="-1">مامناوەند (10 / ڕۆژ)</button>
+                <button class="btn-pill" data-d="25" data-t="-1">چالاک (25 / ڕۆژ)</button>
+                <button class="btn-pill" data-d="-1" data-t="-1">بێ سنوور (-1)</button>
+                <button class="btn-danger" data-d="0" data-t="0">داخستنی کاتی (0)</button>
+              </div>
+
               <div class="grid-2">
                 <div>
                   <label>لیمیتی ڕۆژانە (-1 بێ سنوور)</label>
@@ -220,9 +236,67 @@
                   <input id="globalTotal" type="number" value="-1" />
                 </div>
               </div>
+
+              <!-- Time & Target Filters -->
+              <div class="sub-panel">
+                <div class="sub-panel-title">فلتەری کاتی و ئامانجی جێبەجێکردن (کەستەم)</div>
+                <div class="grid-2">
+                  <div>
+                    <label>شێوازی کات (Schedule Mode)</label>
+                    <select id="scheduleMode" class="select-input">
+                      <option value="always">هەمیشەیی (٢٤ کاتژمێر)</option>
+                      <option value="hours">کاتژمێری دیاریکراوی ڕۆژانە</option>
+                      <option value="dates">ماوەی بەرواری کەستەم</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label>کێ بگرێتەوە (Target Filter)</label>
+                    <select id="targetGroup" class="select-input">
+                      <option value="free">هەموو بەکارهێنەرە خۆڕاییەکان</option>
+                      <option value="new7">بەکارهێنەرە نوێیەکان (٧ ڕۆژی ڕابردوو)</option>
+                      <option value="new30">بەکارهێنەرە نوێیەکان (٣٠ ڕۆژی ڕابردوو)</option>
+                      <option value="all">هەموو بەکارهێنەران بێ جیاوازی</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div id="hoursFilterRow" class="grid-2 hidden">
+                  <div>
+                    <label>لە کاتژمێر (Start)</label>
+                    <input id="startHour" type="time" value="08:00" />
+                  </div>
+                  <div>
+                    <label>تا کاتژمێر (End)</label>
+                    <input id="endHour" type="time" value="23:00" />
+                  </div>
+                </div>
+
+                <div id="datesFilterRow" class="grid-2 hidden">
+                  <div>
+                    <label>لە بەرواری</label>
+                    <input id="policyStartDate" type="date" />
+                  </div>
+                  <div>
+                    <label>تا بەرواری</label>
+                    <input id="policyEndDate" type="date" />
+                  </div>
+                </div>
+
+                <div class="grid-2" style="margin-top:8px;">
+                  <div>
+                    <label>کاتی سفربوونەوەی ڕۆژانە</label>
+                    <input id="resetHour" type="time" value="00:00" />
+                  </div>
+                  <div>
+                    <label>پەیامی کاتی تەواوبوونی لیمیت</label>
+                    <input id="limitMessage" type="text" placeholder="بۆ بەرزکردنەوە پەیوەندی بکە..." />
+                  </div>
+                </div>
+              </div>
+
               <label class="checkbox-row">
                 <input id="preserveCustom" type="checkbox" checked />
-                <span>پاراستنی ئەکاونتە تایبەت و مانگانەکان (Pro)</span>
+                <span>پاراستنی ئەکاونتە تایبەتەکان (Custom Override)</span>
               </label>
               <button id="applyGlobalBtn" class="btn-primary">جێبەجێکردن بۆ هەموو بەکارهێنەران</button>
             </div>
@@ -428,6 +502,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=5"></script>
+  <script src="./app.js?v=6"></script>
 </body>
 </html>

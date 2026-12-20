@@ -64,6 +64,15 @@ async function fetchGlobalPolicy() {
 
     el('globalDaily').value = num('defaultDailyLimit', 4);
     el('globalTotal').value = num('defaultTotalLimit', -1);
+    el('scheduleMode').value = str('scheduleMode', 'always');
+    el('targetGroup').value = str('targetGroup', 'free');
+    el('startHour').value = str('startHour', '08:00');
+    el('endHour').value = str('endHour', '23:00');
+    el('policyStartDate').value = str('policyStartDate', '');
+    el('policyEndDate').value = str('policyEndDate', '');
+    el('resetHour').value = str('resetHour', '00:00');
+    el('limitMessage').value = str('limitMessage', '');
+    syncScheduleVisibility();
     el('supportPhone').value = str('supportPhone', '07508229696');
     el('globalNotice').value = str('globalNotice', '');
     el('maintenanceMode').checked = bool('maintenanceMode');
@@ -384,6 +393,7 @@ function renderAll() {
     : `<div class="glass-card muted">هێشتا هیچ پارەدانێک تۆمار نەکراوە</div>`;
 
   renderCharts({ freeActive, pro, expired, paused });
+  updateGlobalImpact();
 }
 
 window.openUserModal = (id) => {
@@ -522,10 +532,11 @@ document.querySelectorAll('.filter-btn').forEach((btn) => {
   };
 });
 
-document.querySelectorAll('.btn-pill[data-d]').forEach((btn) => {
+document.querySelectorAll('.btn-pill[data-d], .btn-danger[data-d]').forEach((btn) => {
   btn.onclick = () => {
     el('globalDaily').value = btn.dataset.d;
     el('globalTotal').value = btn.dataset.t;
+    updateGlobalImpact();
   };
 });
 
@@ -533,19 +544,58 @@ document.querySelectorAll('.day-preset').forEach((btn) => {
   btn.onclick = () => { el('uDays').value = btn.dataset.days; };
 });
 
+function syncScheduleVisibility() {
+  const mode = el('scheduleMode').value;
+  el('hoursFilterRow').classList.toggle('hidden', mode !== 'hours');
+  el('datesFilterRow').classList.toggle('hidden', mode !== 'dates');
+}
+
+function getGlobalTargetUsers() {
+  const target = el('targetGroup').value;
+  const preserve = el('preserveCustom').checked;
+  const now = Date.now();
+  return users.filter((u) => {
+    if (preserve && (u.isCustomOverride || (u.planExpiresAt && new Date(u.planExpiresAt).getTime() > now))) return false;
+    if (target === 'new7') return u.createdAt && (now - new Date(u.createdAt).getTime()) <= 7 * 86400000;
+    if (target === 'new30') return u.createdAt && (now - new Date(u.createdAt).getTime()) <= 30 * 86400000;
+    return true;
+  });
+}
+
+function updateGlobalImpact() {
+  const impacted = getGlobalTargetUsers().length;
+  el('globalImpactBadge').textContent = `کاریگەری: ${impacted} بەکارهێنەر`;
+}
+
+el('scheduleMode').onchange = syncScheduleVisibility;
+el('targetGroup').onchange = updateGlobalImpact;
+el('preserveCustom').onchange = updateGlobalImpact;
+
 el('applyGlobalBtn').onclick = async () => {
   const d = parseInt(el('globalDaily').value, 10);
   const t = parseInt(el('globalTotal').value, 10);
-  const preserve = el('preserveCustom').checked;
-  await patchFirestore('admin_config/global_policy', { defaultDailyLimit: d, defaultTotalLimit: t, updatedAt: new Date().toISOString() });
-  for (const u of users) {
-    if (preserve && (u.isCustomOverride || u.planExpiresAt)) continue;
+  const targets = getGlobalTargetUsers();
+  await patchFirestore('admin_config/global_policy', {
+    defaultDailyLimit: d,
+    defaultTotalLimit: t,
+    scheduleMode: el('scheduleMode').value,
+    targetGroup: el('targetGroup').value,
+    startHour: el('startHour').value,
+    endHour: el('endHour').value,
+    policyStartDate: el('policyStartDate').value,
+    policyEndDate: el('policyEndDate').value,
+    resetHour: el('resetHour').value,
+    limitMessage: el('limitMessage').value.trim(),
+    updatedAt: new Date().toISOString(),
+  });
+  for (const u of targets) {
     u.dailyLimit = d;
     u.totalLimit = t;
     await patchFirestore(`users/${u.id}`, { dailyLimit: d, totalLimit: t });
   }
   renderAll();
-  showToast('لیمیتی گشتی جێبەجێ کرا');
+  updateGlobalImpact();
+  showToast(`لیمیتی گشتی بۆ ${targets.length} بەکارهێنەر جێبەجێ کرا`);
 };
 
 el('saveSystemCfgBtn').onclick = async () => {
