@@ -1,0 +1,17 @@
+[debug] [2026-12-20T21:32:07.237Z] ----------------------------------------------------------------------
+[debug] [2026-12-20T21:32:07.239Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\Tebin_PC\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js deploy --only hosting --project jzdanakam-app-2026
+[debug] [2026-12-20T21:32:07.239Z] CLI Version:   15.32.0
+[debug] [2026-12-20T21:32:07.239Z] Platform:      win32
+[debug] [2026-12-20T21:32:07.239Z] Node Version:  v24.14.1
+[debug] [2026-12-20T21:32:07.239Z] Detected Agent: antigravity
+[debug] [2026-12-20T21:32:07.240Z] Time:          Mon Dec 21 2026 00:32:07 GMT+0300 (Arabian Standard Time)
+[debug] [2026-12-20T21:32:07.240Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-12-20T21:32:08.601Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-12-20T21:32:08.601Z] > authorizing via signed-in user (tebin.faruq@gmail.com)
+[debug] [2026-12-20T21:32:08.601Z] [iam] checking project jzdanakam-app-2026 for permissions ["firebase.projects.get","firebasehosting.sites.update"]
+[debug] [2026-12-20T21:32:08.610Z] Checked if tokens are valid: true, expires at: 1797805204789
+[debug] [2026-12-20T21:32:08.611Z] Checked if tokens are valid: true, expires at: 1797805204789
+[debug] [2026-12-20T21:32:08.611Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/jzdanakam-app-2026:testIamPermissions [none]
+[debug] [2026-12-20T21:32:08.611Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/jzdanakam-app-2026:testIamPermissions  x-goog-user-project=jzdanakam-app-2026
+[debug] [2026-12-20T21:32:08.611Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/jzdanakam-app-2026:testIamPermissions {"permissions":["firebase.projects.get","firebasehosting.sites.update"]}
