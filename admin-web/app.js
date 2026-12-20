@@ -91,7 +91,15 @@ async function fetchUsers() {
       return;
     }
     const json = await res.json();
-    users = (json.documents || []).map((d) => {
+    users = (json.documents || [])
+      .filter((d) => {
+        const f = d.fields || {};
+        const hasApp = (f.appName && f.appName.stringValue) === 'jzdanakam';
+        const hasPlatform = Boolean(f.platform && f.platform.stringValue);
+        const hasIdentity = Boolean(f.fullName && f.fullName.stringValue) && Boolean(f.username && f.username.stringValue);
+        return hasApp || hasPlatform || hasIdentity;
+      })
+      .map((d) => {
       const f = d.fields || {};
       const str = (k) => (f[k] && f[k].stringValue) || '';
       const num = (k) => Number((f[k] && (f[k].integerValue ?? f[k].doubleValue)) || 0);
