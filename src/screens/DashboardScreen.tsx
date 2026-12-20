@@ -43,7 +43,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
   const dateScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
-    const timer = setInterval(() => setNowTime(new Date()), 30000);
+    const timer = setInterval(() => setNowTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -128,7 +128,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
   const timeString = `${String(h12).padStart(2, '0')}:${String(nowTime.getMinutes()).padStart(
     2,
     '0'
-  )} ${ampm}`;
+  )}:${String(nowTime.getSeconds()).padStart(2, '0')} ${ampm}`;
   const headerDateLabel = selectedDateKey ?? new Date().toISOString().slice(0, 10);
 
   return (
