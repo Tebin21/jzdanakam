@@ -63,7 +63,6 @@ export const GlassCard: React.FC<GlassCardProps> = ({
       <BlurView
         intensity={intensity}
         tint={themeMode === 'dark' ? 'dark' : 'light'}
-        experimentalBlurMethod="dimezisBlurViewSdk31Plus"
         style={[
           styles.glassBlur,
           {
@@ -183,7 +182,6 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
           <BlurView
             intensity={75}
             tint={themeMode === 'dark' ? 'dark' : 'light'}
-            experimentalBlurMethod="dimezisBlurViewSdk31Plus"
             style={[
               styles.tabPillBlur,
               { backgroundColor: theme.glassBgStrong },

@@ -202,6 +202,10 @@ export const OnboardingScreen: React.FC = () => {
               pagingEnabled
               showsHorizontalScrollIndicator={false}
               keyExtractor={(item) => item.key}
+              getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+              initialNumToRender={1}
+              maxToRenderPerBatch={2}
+              windowSize={3}
               onMomentumScrollEnd={(e) => {
                 const nextIdx = Math.round(e.nativeEvent.contentOffset.x / width);
                 setIndex(nextIdx);
@@ -313,6 +317,10 @@ export const OnboardingScreen: React.FC = () => {
               pagingEnabled
               showsHorizontalScrollIndicator={false}
               keyExtractor={(q) => q.id}
+              getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+              initialNumToRender={1}
+              maxToRenderPerBatch={2}
+              windowSize={3}
               onMomentumScrollEnd={(e) => {
                 const next = Math.round(e.nativeEvent.contentOffset.x / width);
                 setSurveyIdx(next);
