@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Archive,
@@ -10,7 +10,9 @@ import {
   FileSpreadsheet,
   FileText,
   LayoutGrid,
+  Search,
   Table2,
+  X,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, ResponsiveContainer } from '../components/LiquidGlass';
@@ -32,6 +34,8 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
   const [sortBy, setSortBy] = useState<DebtSort>('newest');
   const [showArchived, setShowArchived] = useState(false);
   const [archivedIds, setArchivedIds] = useState<string[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const archiveKey = user ? `@jzdanakam_archived_debts_${user.id}` : '@jzdanakam_archived_debts';
 
@@ -84,10 +88,16 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
       : 'Name';
 
   const debts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     const list = transactions.filter((tx) => {
       if (tx.type !== tab) return false;
       const isArch = archivedIds.includes(tx.id);
-      return showArchived ? isArch : !isArch;
+      if (showArchived ? !isArch : isArch) return false;
+      if (q) {
+        const hay = `${tx.personName || ''} ${tx.title} ${tx.note || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
     });
     return [...list].sort((a, b) => {
       if (sortBy === 'highest') return b.amount - b.settledAmount - (a.amount - a.settledAmount);
@@ -95,7 +105,7 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
       if (sortBy === 'name') return (a.personName || a.title).localeCompare(b.personName || b.title);
       return b.createdAt.localeCompare(a.createdAt);
     });
-  }, [transactions, tab, archivedIds, showArchived, sortBy]);
+  }, [transactions, tab, archivedIds, showArchived, sortBy, searchQuery]);
 
   const openTotalIQD = useMemo(
     () =>
@@ -159,8 +169,26 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
           </View>
         </GlassCard>
 
-        {/* Tools Bar: Table/Card + Sort + Archive + Excel/PDF */}
+        {/* Tools Bar: Search + Table/Card + Sort + Archive + Excel/PDF */}
         <View style={[styles.toolsRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <Pressable
+            onPress={() => {
+              setSearchOpen((v) => {
+                if (v) setSearchQuery('');
+                return !v;
+              });
+            }}
+            style={[
+              styles.toolChip,
+              {
+                backgroundColor: searchOpen ? theme.primarySoft : theme.glassBg,
+                borderColor: searchOpen ? theme.primary : theme.glassBorder,
+              },
+            ]}
+          >
+            <Search size={14} color={searchOpen ? theme.primary : theme.text} />
+          </Pressable>
+
           <Pressable
             onPress={() => setViewMode((m) => (m === 'cards' ? 'table' : 'cards'))}
             style={[
@@ -236,6 +264,43 @@ export const DebtsScreen: React.FC<Props> = ({ onSelectTx, onOpenAdd }) => {
             <Text style={[styles.toolText, { color: theme.primary }]}>PDF</Text>
           </Pressable>
         </View>
+
+        {searchOpen && (
+          <View
+            style={[
+              styles.searchBox,
+              {
+                flexDirection: rtl ? 'row-reverse' : 'row',
+                backgroundColor: theme.glassBg,
+                borderColor: theme.primary,
+              },
+            ]}
+          >
+            <Search size={16} color={theme.primary} />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              autoFocus
+              placeholder={
+                language === 'ku'
+                  ? 'گەڕان بە ناوی کەس...'
+                  : language === 'ar'
+                  ? 'ابحث باسم الشخص...'
+                  : 'Search by person name...'
+              }
+              placeholderTextColor={theme.textMuted}
+              style={[
+                styles.searchInput,
+                { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+              ]}
+            />
+            {!!searchQuery && (
+              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+                <X size={16} color={theme.textMuted} />
+              </Pressable>
+            )}
+          </View>
+        )}
 
         {/* Summary Card */}
         <GlassCard strong style={styles.summaryCard}>
@@ -438,6 +503,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   toolText: { fontFamily: FONTS.bold, fontSize: 12 },
+  searchBox: {
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: FONTS.regular,
+    fontSize: 14,
+    paddingVertical: 2,
+  },
   summaryCard: { marginBottom: 14 },
   summaryLabel: { fontFamily: FONTS.bold, fontSize: 13 },
   summaryAmount: { fontFamily: FONTS.bold, fontSize: 28, marginTop: 4 },
