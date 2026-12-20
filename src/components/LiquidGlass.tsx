@@ -63,6 +63,7 @@ export const GlassCard: React.FC<GlassCardProps> = ({
       <BlurView
         intensity={intensity}
         tint={themeMode === 'dark' ? 'dark' : 'light'}
+        experimentalBlurMethod="dimezisBlurViewSdk31Plus"
         style={[
           styles.glassBlur,
           {
@@ -70,6 +71,17 @@ export const GlassCard: React.FC<GlassCardProps> = ({
           },
         ]}
       >
+        <LinearGradient
+          pointerEvents="none"
+          colors={
+            themeMode === 'dark'
+              ? ['rgba(255,255,255,0.09)', 'rgba(255,255,255,0.01)']
+              : ['rgba(255,255,255,0.55)', 'rgba(255,255,255,0.08)']
+          }
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
         <View
           pointerEvents="none"
           style={[styles.specularTop, { backgroundColor: theme.glassHighlight }]}
@@ -169,13 +181,25 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
           ]}
         >
           <BlurView
-            intensity={65}
+            intensity={75}
             tint={themeMode === 'dark' ? 'dark' : 'light'}
+            experimentalBlurMethod="dimezisBlurViewSdk31Plus"
             style={[
               styles.tabPillBlur,
               { backgroundColor: theme.glassBgStrong },
             ]}
           >
+            <LinearGradient
+              pointerEvents="none"
+              colors={
+                themeMode === 'dark'
+                  ? ['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.02)']
+                  : ['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.12)']
+              }
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
             <View
               pointerEvents="none"
               style={[styles.specularTop, { backgroundColor: theme.glassHighlight }]}
