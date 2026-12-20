@@ -27,8 +27,9 @@ import {
   setWalletBalance,
   toggleUserPlanCompleted,
   toggleUserReminderDone,
+  updateUserAdminSettings,
 } from '../db/database';
-import { syncUserSnapshotToFirebase } from '../services/firebaseAdmin';
+import { pullUserPolicyFromFirebase, syncUserSnapshotToFirebase } from '../services/firebaseAdmin';
 import { isRTL, TranslationKeys, translations } from '../i18n/translations';
 import { AppTheme, DARK_THEME, LIGHT_THEME } from '../theme/theme';
 import {
@@ -314,6 +315,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const checkCanAddRecord = useCallback(async (): Promise<boolean> => {
     if (!user) return false;
+    const remotePolicy = await pullUserPolicyFromFirebase(user.id);
+    if (remotePolicy) {
+      await updateUserAdminSettings(user.id, remotePolicy);
+    }
     const res = await checkUserCanAddTransaction(user.id);
     if (!res.allowed) {
       setLimitBlock(res);

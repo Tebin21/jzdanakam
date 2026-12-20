@@ -15,8 +15,6 @@ import { Eye, EyeOff, Lock, Moon, Sun, User as UserIcon, UserPlus } from 'lucide
 import { useApp } from '../context/AppContext';
 import { CircularFlag } from '../components/FlagIcons';
 import { TABLET_LOGIN_SVG } from '../constants/tabletLoginSvg';
-import { verifyAdminCredentials } from '../services/firebaseAdmin';
-import { AdminPanelScreen } from './AdminPanelScreen';
 import { FONTS } from '../theme/theme';
 import { Language } from '../types';
 
@@ -43,8 +41,6 @@ export const AuthScreen: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [adminOpen, setAdminOpen] = useState(false);
-  const [adminAuthed, setAdminAuthed] = useState(false);
 
   // KurdCut-inspired clean palette
   const bgColor = isDark ? '#0E0E12' : '#FAFBFC';
@@ -67,13 +63,6 @@ export const AuthScreen: React.FC = () => {
       if (isSignup) {
         await signUp(fullName, username, password);
       } else {
-        const isAdmin = await verifyAdminCredentials(username, password);
-        if (isAdmin) {
-          setAdminAuthed(true);
-          setAdminOpen(true);
-          setPassword('');
-          return;
-        }
         await signIn(username, password);
       }
     } catch (e) {
@@ -357,15 +346,6 @@ export const AuthScreen: React.FC = () => {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
-
-      <AdminPanelScreen
-        visible={adminOpen}
-        initialAuthed={adminAuthed}
-        onClose={() => {
-          setAdminOpen(false);
-          setAdminAuthed(false);
-        }}
-      />
     </View>
   );
 };

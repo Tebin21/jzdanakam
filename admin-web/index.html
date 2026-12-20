@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jzdanakam Admin • Firebase Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="dark">
+  <!-- Login View -->
+  <div id="loginView" class="center-screen">
+    <div class="glass-card login-card">
+      <div class="brand-badge">Jzdanakam Admin</div>
+      <h1 id="loginTitle">چوونە ژوورەوەی ئەدمین</h1>
+      <p id="loginSub" class="muted">تەنها بەڕێوەبەری سیستەم • بەستراوە بە Firebase</p>
+
+      <div class="form-group">
+        <input id="fbProjectId" type="text" placeholder="Firebase Project ID" />
+        <input id="fbApiKey" type="text" placeholder="Firebase Web API Key" />
+        <input id="adminEmail" type="email" value="admin@bexdery.com" placeholder="Admin Email" />
+        <input id="adminPass" type="password" placeholder="Password" />
+      </div>
+
+      <p id="loginError" class="error-text hidden"></p>
+      <button id="loginBtn" class="btn-primary">چوونە ژوورەوە</button>
+    </div>
+  </div>
+
+  <!-- Main Admin Dashboard -->
+  <div id="dashboardView" class="hidden">
+    <header class="topbar glass-card">
+      <div class="topbar-left">
+        <span class="brand-pill">Jzdanakam Firebase Admin</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="langBtn" class="btn-ghost">کوردی / EN</button>
+        <button id="themeBtn" class="btn-ghost">🌙 / ☀️</button>
+        <button id="refreshBtn" class="btn-ghost">↻ نوێکردنەوە</button>
+        <button id="logoutBtn" class="btn-danger">چوونە دەرەوە</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- 4 Navigation Tabs -->
+      <nav class="tabs glass-card">
+        <button class="tab-btn active" data-tab="overview">سەرەکی</button>
+        <button class="tab-btn" data-tab="global">بەڕێوەبردنی گشتی</button>
+        <button class="tab-btn" data-tab="users">بەکارهێنەران و بەرزکردنەوە</button>
+        <button class="tab-btn" data-tab="reports">حیسابات و ڕاپۆرت</button>
+      </nav>
+
+      <!-- Tab 1: Overview -->
+      <section id="tab-overview" class="tab-panel">
+        <div class="stats-grid">
+          <div class="stat-card blue"><span class="stat-num" id="statTotal">0</span><span class="stat-lbl">کۆی بەکارهێنەران</span></div>
+          <div class="stat-card green"><span class="stat-num" id="statActive">0</span><span class="stat-lbl">چالاکەکان</span></div>
+          <div class="stat-card amber"><span class="stat-num" id="statPro">0</span><span class="stat-lbl">مانگانە (Pro)</span></div>
+          <div class="stat-card red"><span class="stat-num" id="statPaused">0</span><span class="stat-lbl">ڕاگیراوەکان</span></div>
+        </div>
+        <div class="glass-card rev-card">
+          <div class="muted">کۆی داهاتی بەشداربوونەکان</div>
+          <div id="statRevenue" class="rev-val">0 IQD</div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Global Controls -->
+      <section id="tab-global" class="tab-panel hidden">
+        <div class="glass-card">
+          <h2>بەڕێوەبردنی گشتی ئەپەکە</h2>
+          <div class="preset-row">
+            <button class="btn-pill" data-d="4" data-t="-1">4 / ڕۆژ</button>
+            <button class="btn-pill" data-d="10" data-t="-1">10 / ڕۆژ</button>
+            <button class="btn-pill" data-d="-1" data-t="-1">بێ سنوور (-1)</button>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label>لیمیتی ڕۆژانە (-1 بێ سنوور)</label>
+              <input id="globalDaily" type="number" value="4" />
+            </div>
+            <div>
+              <label>لیمیتی گشتی (-1 بێ سنوور)</label>
+              <input id="globalTotal" type="number" value="-1" />
+            </div>
+          </div>
+          <label class="checkbox-row">
+            <input id="preserveCustom" type="checkbox" checked />
+            <span>پاراستنی ئەکاونتە تایبەت و مانگانەکان (Pro)</span>
+          </label>
+          <button id="applyGlobalBtn" class="btn-primary">جێبەجێکردن بۆ هەموو بەکارهێنەران</button>
+        </div>
+      </section>
+
+      <!-- Tab 3: Users & Upgrades -->
+      <section id="tab-users" class="tab-panel hidden">
+        <div class="glass-card filter-bar">
+          <input id="userSearch" type="text" placeholder="گەڕان بە ناو یان @ناوی بەکارهێنەر..." />
+          <div class="filter-pills">
+            <button class="filter-btn active" data-filter="all">هەمووی</button>
+            <button class="filter-btn" data-filter="active">چالاک</button>
+            <button class="filter-btn" data-filter="pro">مانگانە Pro</button>
+            <button class="filter-btn" data-filter="expired">بەسەرچوو</button>
+            <button class="filter-btn" data-filter="suspended">ڕاگیراو</button>
+          </div>
+        </div>
+        <div id="usersList" class="users-list"></div>
+      </section>
+
+      <!-- Tab 4: Reports & Revenue -->
+      <section id="tab-reports" class="tab-panel hidden">
+        <div class="glass-card rev-card">
+          <div class="muted">کۆی داهاتی بەشداربوونەکان</div>
+          <div id="reportRevenue" class="rev-val">0 IQD</div>
+        </div>
+        <div id="paidUsersList" class="users-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- User Upgrade & Limit Modal -->
+  <div id="userModal" class="modal-overlay hidden">
+    <div class="glass-card modal-box">
+      <div class="modal-head">
+        <h3 id="modalUserTitle">User</h3>
+        <button id="closeModalBtn" class="btn-ghost">✕</button>
+      </div>
+      <div class="form-group">
+        <label>ماوە بە ڕۆژ (30, 90, 365)</label>
+        <input id="uDays" type="number" value="30" />
+        <label>بڕی پارەی وەرگیراو (IQD)</label>
+        <input id="uPaid" type="number" placeholder="10000" />
+        <label>تێبینی ئەدمین</label>
+        <input id="uNote" type="text" placeholder="تێبینی..." />
+        <div class="grid-2">
+          <div>
+            <label>لیمیتی ڕۆژانە</label>
+            <input id="uDaily" type="number" value="-1" />
+          </div>
+          <div>
+            <label>لیمیتی گشتی</label>
+            <input id="uTotal" type="number" value="-1" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="saveUpgradeBtn" class="btn-primary">پاشەکەوت و بەرزکردنەوە</button>
+        <button id="removeProBtn" class="btn-danger">لابردنی مانگانە (Free)</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

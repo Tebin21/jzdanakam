@@ -210,3 +210,29 @@ export async function fetchFirebaseUsers(): Promise<Partial<AdminUserRecord>[]> 
     return [];
   }
 }
+
+export async function pullUserPolicyFromFirebase(userId: string): Promise<{
+  isSuspended?: boolean;
+  dailyLimit?: number;
+  totalLimit?: number;
+  planExpiresAt?: string | null;
+} | null> {
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return null;
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/users/${userId}?key=${cfg.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const doc = (await res.json()) as { fields?: Record<string, Record<string, unknown>> };
+    const f = doc.fields;
+    if (!f) return null;
+    return {
+      isSuspended: Boolean(f.isSuspended?.booleanValue ?? false),
+      dailyLimit: Number(f.dailyLimit?.integerValue ?? f.dailyLimit?.doubleValue ?? -1),
+      totalLimit: Number(f.totalLimit?.integerValue ?? f.totalLimit?.doubleValue ?? -1),
+      planExpiresAt: (f.planExpiresAt?.stringValue as string) || null,
+    };
+  } catch {
+    return null;
+  }
+}
