@@ -57,7 +57,7 @@ import {
   Zap,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
-import { GlassCard, LiquidBackground, ResponsiveContainer } from '../components/LiquidGlass';
+import { GlassCard, LiquidBackground, ModalHeaderBar, ResponsiveContainer } from '../components/LiquidGlass';
 import { InlineAmountKeypad } from '../components/InlineAmountKeypad';
 import { MONTHLY_LIMIT_CATEGORIES, MonthlyLimitCategory } from '../data/monthlyLimitCategories';
 import { FONTS } from '../theme/theme';
@@ -896,15 +896,7 @@ export const RemindersPlansScreen: React.FC = () => {
         onRequestClose={() => setRemModalOpen(false)}
       >
         <LiquidBackground>
-          <View style={[styles.modalHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>{t('addReminder')}</Text>
-            <Pressable
-              onPress={() => setRemModalOpen(false)}
-              style={[styles.closeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
-            >
-              <X size={18} color={theme.text} />
-            </Pressable>
-          </View>
+          <ModalHeaderBar title={t('addReminder')} onClose={() => setRemModalOpen(false)} />
 
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
             <GlassCard strong style={styles.formCard}>
@@ -1143,15 +1135,7 @@ export const RemindersPlansScreen: React.FC = () => {
         onRequestClose={() => setPlanModalOpen(false)}
       >
         <LiquidBackground>
-          <View style={[styles.modalHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>{t('addPlan')}</Text>
-            <Pressable
-              onPress={() => setPlanModalOpen(false)}
-              style={[styles.closeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
-            >
-              <X size={18} color={theme.text} />
-            </Pressable>
-          </View>
+          <ModalHeaderBar title={t('addPlan')} onClose={() => setPlanModalOpen(false)} />
 
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
             <GlassCard strong style={styles.formCard}>
@@ -1248,30 +1232,27 @@ export const RemindersPlansScreen: React.FC = () => {
         onRequestClose={() => setLimitsModalOpen(false)}
       >
         <LiquidBackground>
-          <View style={[styles.modalHeader, { flexDirection: rtl ? 'row-reverse' : 'row', borderBottomColor: theme.glassBorder }]}>
-            <Pressable
-              onPress={() => {
-                saveMonthlyLimits(monthlyLimits);
-                setLimitsModalOpen(false);
-              }}
-              style={[styles.closeBtn, { backgroundColor: theme.primary, borderColor: theme.primary }]}
-            >
-              <Check size={18} color="#FFFFFF" />
-            </Pressable>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>
-              {language === 'ku'
+          <ModalHeaderBar
+            title={
+              language === 'ku'
                 ? 'سنووری مانگانە'
                 : language === 'ar'
                 ? 'الحد الشهري'
-                : 'Monthly Limits'}
-            </Text>
-            <Pressable
-              onPress={() => setLimitsModalOpen(false)}
-              style={[styles.closeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
-            >
-              <X size={18} color={theme.text} />
-            </Pressable>
-          </View>
+                : 'Monthly Limits'
+            }
+            onClose={() => setLimitsModalOpen(false)}
+            leftAction={
+              <Pressable
+                onPress={() => {
+                  saveMonthlyLimits(monthlyLimits);
+                  setLimitsModalOpen(false);
+                }}
+                style={[styles.closeBtn, { backgroundColor: theme.primary, borderColor: theme.primary }]}
+              >
+                <Check size={18} color="#FFFFFF" />
+              </Pressable>
+            }
+          />
 
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
             <GlassCard style={{ padding: 0 }}>
@@ -1342,21 +1323,16 @@ export const RemindersPlansScreen: React.FC = () => {
         onRequestClose={() => setGoalModalOpen(false)}
       >
         <LiquidBackground>
-          <View style={[styles.modalHeader, { flexDirection: rtl ? 'row-reverse' : 'row', borderBottomColor: theme.glassBorder }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>
-              {language === 'ku'
+          <ModalHeaderBar
+            title={
+              language === 'ku'
                 ? 'زیادکردنی ئامانجێکی نوێ'
                 : language === 'ar'
                 ? 'إضافة هدف جديد'
-                : 'Add New Goal'}
-            </Text>
-            <Pressable
-              onPress={() => setGoalModalOpen(false)}
-              style={[styles.closeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
-            >
-              <X size={18} color={theme.text} />
-            </Pressable>
-          </View>
+                : 'Add New Goal'
+            }
+            onClose={() => setGoalModalOpen(false)}
+          />
 
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
             <GlassCard strong style={styles.formCard}>

@@ -12,7 +12,7 @@ import {
 import { CheckCircle2, Trash2, X } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { InlineAmountKeypad } from './InlineAmountKeypad';
-import { GlassCard, LiquidBackground } from './LiquidGlass';
+import { GlassCard, LiquidBackground, ModalHeaderBar } from './LiquidGlass';
 import { FONTS, WALLET_META } from '../theme/theme';
 import { Transaction } from '../types';
 
@@ -61,15 +61,7 @@ export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose }
   return (
     <Modal visible={!!transaction} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <LiquidBackground>
-        <View style={[styles.header, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>{t('details')}</Text>
-          <Pressable
-            onPress={onClose}
-            style={[styles.closeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
-          >
-            <X size={20} color={theme.text} />
-          </Pressable>
-        </View>
+        <ModalHeaderBar title={t('details')} onClose={onClose} />
 
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           <GlassCard strong>

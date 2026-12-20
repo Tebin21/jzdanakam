@@ -17,7 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Banknote, Camera, Check, ChevronDown, Delete, Image as ImageIcon, Plus, Trash2, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
-import { GlassCard, LiquidBackground } from './LiquidGlass';
+import { GlassCard, LiquidBackground, ModalHeaderBar } from './LiquidGlass';
 import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
 import { Currency, TransactionType, WalletId } from '../types';
 
@@ -191,15 +191,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{ flex: 1 }}
         >
-          <View style={[styles.header, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <Text style={[styles.headerTitle, { color: theme.text }]}>{t('addRecord')}</Text>
-            <Pressable
-              onPress={resetAndClose}
-              style={[styles.closeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
-            >
-              <X size={20} color={theme.text} />
-            </Pressable>
-          </View>
+          <ModalHeaderBar title={t('addRecord')} onClose={resetAndClose} />
 
           <ScrollView
             contentContainerStyle={styles.scroll}

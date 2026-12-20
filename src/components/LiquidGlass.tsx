@@ -15,6 +15,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { FONTS } from '../theme/theme';
@@ -144,6 +145,60 @@ export const ResponsiveContainer: React.FC<{
       ]}
     >
       {children}
+    </View>
+  );
+};
+
+interface ModalHeaderBarProps {
+  title: string;
+  onClose: () => void;
+  leftAction?: React.ReactNode;
+}
+
+export const ModalHeaderBar: React.FC<ModalHeaderBarProps> = ({
+  title,
+  onClose,
+  leftAction,
+}) => {
+  const { theme, rtl } = useApp();
+  const insets = useSafeAreaInsets();
+  const topPad = Platform.OS === 'android' ? Math.max(insets.top, 14) : 14;
+
+  return (
+    <View
+      style={[
+        styles.modalBarOuter,
+        {
+          paddingTop: topPad,
+          backgroundColor: theme.glassBgStrong,
+          borderBottomColor: theme.glassBorder,
+          flexDirection: rtl ? 'row-reverse' : 'row',
+        },
+      ]}
+    >
+      <View style={styles.modalBarSide}>
+        {leftAction ?? <View style={styles.modalBarPlaceholder} />}
+      </View>
+
+      <Text numberOfLines={1} style={[styles.modalBarTitle, { color: theme.text }]}>
+        {title}
+      </Text>
+
+      <View style={[styles.modalBarSide, { alignItems: rtl ? 'flex-start' : 'flex-end' }]}>
+        <Pressable
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => {});
+            onClose();
+          }}
+          hitSlop={10}
+          style={[
+            styles.modalBarClose,
+            { backgroundColor: theme.inputBg, borderColor: theme.glassBorder },
+          ]}
+        >
+          <X size={18} color={theme.text} />
+        </Pressable>
+      </View>
     </View>
   );
 };
@@ -462,6 +517,36 @@ const styles = StyleSheet.create({
   },
   fabGradient: {
     flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalBarOuter: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  modalBarSide: {
+    minWidth: 40,
+    justifyContent: 'center',
+  },
+  modalBarPlaceholder: {
+    width: 38,
+    height: 38,
+  },
+  modalBarTitle: {
+    flex: 1,
+    fontFamily: FONTS.bold,
+    fontSize: 18,
+    textAlign: 'center',
+  },
+  modalBarClose: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
