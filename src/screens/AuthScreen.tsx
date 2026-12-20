@@ -10,10 +10,11 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Lock, Moon, Sun, User as UserIcon, UserPlus, Wallet } from 'lucide-react-native';
+import { SvgXml } from 'react-native-svg';
+import { Eye, EyeOff, Lock, Moon, Sun, User as UserIcon, UserPlus } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
-import { GlassCard, LiquidBackground, ResponsiveContainer } from '../components/LiquidGlass';
+import { CircularFlag } from '../components/FlagIcons';
+import { TABLET_LOGIN_SVG } from '../constants/tabletLoginSvg';
 import { verifyAdminCredentials } from '../services/firebaseAdmin';
 import { AdminPanelScreen } from './AdminPanelScreen';
 import { FONTS } from '../theme/theme';
@@ -34,14 +35,26 @@ export const AuthScreen: React.FC = () => {
     quickSelectUser,
   } = useApp();
 
+  const isDark = themeMode === 'dark';
   const [isSignup, setIsSignup] = useState(savedUsers.length === 0);
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminAuthed, setAdminAuthed] = useState(false);
+
+  // KurdCut-inspired clean palette
+  const bgColor = isDark ? '#0E0E12' : '#FAFBFC';
+  const heroCardBg = isDark ? '#18181E' : '#F1F7F4';
+  const heroCardBorder = isDark ? '#2A2A33' : '#E2E8F0';
+  const inputBg = isDark ? '#18181E' : '#F8FAFC';
+  const inputBorder = isDark ? '#2A2A33' : '#E2E8F0';
+  const titleColor = isDark ? '#F4F4F5' : '#1E293B';
+  const subtitleColor = isDark ? '#9CA3AF' : '#64748B';
+  const btnBg = isDark ? theme.primary : '#263238';
 
   const handleSubmit = async () => {
     setError('');
@@ -74,8 +87,58 @@ export const AuthScreen: React.FC = () => {
   };
 
   return (
-    <LiquidBackground>
+    <View style={[styles.root, { backgroundColor: bgColor }]}>
       <SafeAreaView style={styles.safe}>
+        {/* Top Bar: Theme Circle (Left) & 3-Language Circular Flag Pill (Right) */}
+        <View style={styles.topBar}>
+          <Pressable
+            onPress={toggleTheme}
+            style={[
+              styles.themeCircle,
+              {
+                backgroundColor: isDark ? '#18181E' : '#FFFFFF',
+                borderColor: inputBorder,
+              },
+            ]}
+          >
+            {isDark ? (
+              <Sun size={20} color="#FFB81C" />
+            ) : (
+              <Moon size={20} color="#334155" />
+            )}
+          </Pressable>
+
+          <View
+            style={[
+              styles.flagPill,
+              {
+                backgroundColor: isDark ? '#18181E' : '#FFFFFF',
+                borderColor: inputBorder,
+              },
+            ]}
+          >
+            {(['en', 'ar', 'ku'] as Language[]).map((code) => {
+              const active = language === code;
+              return (
+                <Pressable
+                  key={code}
+                  onPress={() => setLanguage(code)}
+                  style={[
+                    styles.flagItem,
+                    active && {
+                      borderColor: isDark ? 'rgba(255,255,255,0.45)' : '#CBD5E1',
+                      borderWidth: 1.5,
+                    },
+                    { opacity: active ? 1 : 0.55 },
+                  ]}
+                >
+                  <CircularFlag lang={code} size={active ? 27 : 21} />
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{ flex: 1 }}
@@ -85,240 +148,216 @@ export const AuthScreen: React.FC = () => {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <ResponsiveContainer>
-              {/* Top Controls */}
-              <View style={[styles.topControls, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                <View style={styles.langRow}>
-                  {(['ku', 'ar', 'en'] as Language[]).map((lng) => {
-                    const active = language === lng;
-                    return (
-                      <Pressable
-                        key={lng}
-                        onPress={() => setLanguage(lng)}
-                        style={[
-                          styles.langPill,
-                          {
-                            backgroundColor: active ? theme.primary : theme.glassBg,
-                            borderColor: theme.glassBorder,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={{
-                            color: active ? '#FFFFFF' : theme.text,
-                            fontFamily: FONTS.bold,
-                            fontSize: 12,
-                          }}
-                        >
-                          {lng === 'ku' ? 'کوردی' : lng === 'ar' ? 'عربي' : 'EN'}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+            <View style={styles.centerBox}>
+              {/* 1. KurdCut-Style Hero Illustration Card */}
+              <View
+                style={[
+                  styles.heroCard,
+                  { backgroundColor: heroCardBg, borderColor: heroCardBorder },
+                ]}
+              >
+                <View style={styles.svgBox}>
+                  <SvgXml xml={TABLET_LOGIN_SVG} width="100%" height={195} />
                 </View>
-
-                <Pressable
-                  onPress={toggleTheme}
-                  style={[
-                    styles.themeBtn,
-                    { backgroundColor: theme.glassBg, borderColor: theme.glassBorder },
-                  ]}
-                >
-                  {themeMode === 'dark' ? (
-                    <Sun size={18} color={theme.warning} />
-                  ) : (
-                    <Moon size={18} color={theme.primary} />
-                  )}
-                </Pressable>
-              </View>
-
-              {/* Brand Header */}
-              <View style={styles.brandWrap}>
-                <LinearGradient
-                  colors={['#007AFF', '#10B981']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.logoBox}
-                >
-                  <Wallet size={36} color="#FFFFFF" />
-                </LinearGradient>
-                <Text style={[styles.appName, { color: theme.text }]}>{t('appName')}</Text>
-                <Text style={[styles.tagline, { color: theme.textSecondary }]}>
+                <Text style={[styles.heroTitle, { color: titleColor }]}>
+                  {t('appName')}
+                </Text>
+                <Text style={[styles.heroSub, { color: subtitleColor }]}>
                   {t('appTagline')}
                 </Text>
               </View>
 
-              {/* Main Auth Glass Card */}
-              <GlassCard strong style={styles.authCard}>
-                <Text style={[styles.cardTitle, { color: theme.text }]}>
-                  {isSignup ? t('createAccountTitle') : t('welcomeBack')}
-                </Text>
-                <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
-                  {isSignup ? t('signupSubtitle') : t('loginSubtitle')}
-                </Text>
+              {/* 2. Welcome Title & Subtitle */}
+              <Text
+                style={[
+                  styles.welcomeTitle,
+                  { color: titleColor, textAlign: rtl ? 'right' : 'left' },
+                ]}
+              >
+                {isSignup ? t('createAccountTitle') : t('welcomeBack')}
+              </Text>
+              <Text
+                style={[
+                  styles.welcomeSub,
+                  { color: subtitleColor, textAlign: rtl ? 'right' : 'left' },
+                ]}
+              >
+                {isSignup ? t('signupSubtitle') : t('loginSubtitle')}
+              </Text>
 
-                {isSignup && (
-                  <View
-                    style={[
-                      styles.inputWrap,
-                      {
-                        backgroundColor: theme.inputBg,
-                        borderColor: theme.glassBorder,
-                        flexDirection: rtl ? 'row-reverse' : 'row',
-                      },
-                    ]}
-                  >
-                    <UserPlus size={18} color={theme.textMuted} />
-                    <TextInput
-                      value={fullName}
-                      onChangeText={setFullName}
-                      placeholder={t('fullName')}
-                      placeholderTextColor={theme.textMuted}
-                      style={[
-                        styles.input,
-                        { color: theme.text, textAlign: rtl ? 'right' : 'left' },
-                      ]}
-                    />
-                  </View>
-                )}
-
+              {/* 3. Rounded Pill Form Input Fields */}
+              {isSignup && (
                 <View
                   style={[
-                    styles.inputWrap,
+                    styles.pillInputWrap,
                     {
-                      backgroundColor: theme.inputBg,
-                      borderColor: theme.glassBorder,
+                      backgroundColor: inputBg,
+                      borderColor: inputBorder,
                       flexDirection: rtl ? 'row-reverse' : 'row',
                     },
                   ]}
                 >
-                  <UserIcon size={18} color={theme.textMuted} />
+                  <UserPlus size={19} color={subtitleColor} />
                   <TextInput
-                    value={username}
-                    onChangeText={setUsername}
-                    autoCapitalize="none"
-                    placeholder={t('username')}
-                    placeholderTextColor={theme.textMuted}
+                    value={fullName}
+                    onChangeText={setFullName}
+                    placeholder={t('fullName')}
+                    placeholderTextColor={subtitleColor}
                     style={[
-                      styles.input,
-                      { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                      styles.pillInput,
+                      { color: titleColor, textAlign: rtl ? 'right' : 'left' },
                     ]}
                   />
                 </View>
+              )}
 
-                <View
+              <View
+                style={[
+                  styles.pillInputWrap,
+                  {
+                    backgroundColor: inputBg,
+                    borderColor: inputBorder,
+                    flexDirection: rtl ? 'row-reverse' : 'row',
+                  },
+                ]}
+              >
+                <UserIcon size={19} color={subtitleColor} />
+                <TextInput
+                  value={username}
+                  onChangeText={setUsername}
+                  autoCapitalize="none"
+                  placeholder={t('username')}
+                  placeholderTextColor={subtitleColor}
                   style={[
-                    styles.inputWrap,
-                    {
-                      backgroundColor: theme.inputBg,
-                      borderColor: theme.glassBorder,
-                      flexDirection: rtl ? 'row-reverse' : 'row',
-                    },
+                    styles.pillInput,
+                    { color: titleColor, textAlign: rtl ? 'right' : 'left' },
                   ]}
-                >
-                  <Lock size={18} color={theme.textMuted} />
-                  <TextInput
-                    value={password}
-                    onChangeText={setPassword}
-                    secureTextEntry
-                    placeholder={t('password')}
-                    placeholderTextColor={theme.textMuted}
-                    style={[
-                      styles.input,
-                      { color: theme.text, textAlign: rtl ? 'right' : 'left' },
-                    ]}
-                  />
-                </View>
+                />
+              </View>
 
-                {!!error && (
-                  <Text style={[styles.errorText, { color: theme.danger }]}>{error}</Text>
-                )}
-
-                <Pressable onPress={handleSubmit} disabled={busy} style={styles.submitWrap}>
-                  <LinearGradient
-                    colors={themeMode === 'dark' ? ['#38BDF8', '#2563EB'] : ['#007AFF', '#2563EB']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.submitBtn}
-                  >
-                    <Text style={styles.submitText}>
-                      {isSignup ? t('createAndEnter') : t('loginBtn')}
-                    </Text>
-                  </LinearGradient>
+              <View
+                style={[
+                  styles.pillInputWrap,
+                  {
+                    backgroundColor: inputBg,
+                    borderColor: inputBorder,
+                    flexDirection: rtl ? 'row-reverse' : 'row',
+                  },
+                ]}
+              >
+                <Lock size={19} color={subtitleColor} />
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  placeholder={t('password')}
+                  placeholderTextColor={subtitleColor}
+                  style={[
+                    styles.pillInput,
+                    { color: titleColor, textAlign: rtl ? 'right' : 'left' },
+                  ]}
+                />
+                <Pressable onPress={() => setShowPassword((v) => !v)} hitSlop={8}>
+                  {showPassword ? (
+                    <EyeOff size={18} color={subtitleColor} />
+                  ) : (
+                    <Eye size={18} color={subtitleColor} />
+                  )}
                 </Pressable>
+              </View>
 
-                <Pressable
-                  onPress={() => {
-                    setError('');
-                    setIsSignup((v) => !v);
-                  }}
-                  style={styles.switchModeBtn}
-                >
-                  <Text style={[styles.switchModeText, { color: theme.primary }]}>
-                    {isSignup ? t('haveAccount') : t('noAccount')}
-                  </Text>
-                </Pressable>
-              </GlassCard>
+              {!!error && (
+                <Text style={[styles.errorText, { color: theme.danger }]}>{error}</Text>
+              )}
 
-              {/* Saved Local Accounts for Instant Tap Entry */}
+              {/* Pill Submit Button */}
+              <Pressable
+                onPress={handleSubmit}
+                disabled={busy}
+                style={({ pressed }) => [
+                  styles.submitBtn,
+                  {
+                    backgroundColor: btnBg,
+                    opacity: pressed ? 0.88 : 1,
+                  },
+                ]}
+              >
+                <Text style={styles.submitText}>
+                  {isSignup ? t('createAndEnter') : t('loginBtn')}
+                </Text>
+              </Pressable>
+
+              {/* Toggle Login / Create Account */}
+              <Pressable
+                onPress={() => {
+                  setError('');
+                  setIsSignup((v) => !v);
+                }}
+                style={styles.switchModeBtn}
+              >
+                <Text style={[styles.switchModeText, { color: theme.primary }]}>
+                  {isSignup ? t('haveAccount') : t('noAccount')}
+                </Text>
+              </Pressable>
+
+              {/* Saved Local Accounts for Quick Tap Entry */}
               {savedUsers.length > 0 && (
                 <View style={styles.savedSection}>
                   <Text
                     style={[
                       styles.savedTitle,
-                      { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
+                      { color: subtitleColor, textAlign: rtl ? 'right' : 'left' },
                     ]}
                   >
                     {t('savedAccounts')}
                   </Text>
                   <View style={styles.savedList}>
                     {savedUsers.map((u) => (
-                      <GlassCard
+                      <Pressable
                         key={u.id}
                         onPress={() => quickSelectUser(u)}
-                        style={styles.savedCard}
+                        style={[
+                          styles.savedCard,
+                          {
+                            backgroundColor: inputBg,
+                            borderColor: inputBorder,
+                            flexDirection: rtl ? 'row-reverse' : 'row',
+                          },
+                        ]}
                       >
-                        <View
-                          style={[
-                            styles.savedRow,
-                            { flexDirection: rtl ? 'row-reverse' : 'row' },
-                          ]}
-                        >
-                          <View
-                            style={[styles.avatar, { backgroundColor: u.avatarColor }]}
-                          >
-                            <Text style={styles.avatarLetter}>
-                              {u.fullName.charAt(0).toUpperCase()}
-                            </Text>
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text
-                              style={[
-                                styles.savedName,
-                                { color: theme.text, textAlign: rtl ? 'right' : 'left' },
-                              ]}
-                            >
-                              {u.fullName}
-                            </Text>
-                            <Text
-                              style={[
-                                styles.savedUser,
-                                { color: theme.textMuted, textAlign: rtl ? 'right' : 'left' },
-                              ]}
-                            >
-                              @{u.username} • {t('tapToSwitch')}
-                            </Text>
-                          </View>
+                        <View style={[styles.avatar, { backgroundColor: u.avatarColor }]}>
+                          <Text style={styles.avatarLetter}>
+                            {u.fullName.charAt(0).toUpperCase()}
+                          </Text>
                         </View>
-                      </GlassCard>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={[
+                              styles.savedName,
+                              { color: titleColor, textAlign: rtl ? 'right' : 'left' },
+                            ]}
+                          >
+                            {u.fullName}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.savedUser,
+                              { color: subtitleColor, textAlign: rtl ? 'right' : 'left' },
+                            ]}
+                          >
+                            @{u.username} • {t('tapToSwitch')}
+                          </Text>
+                        </View>
+                      </Pressable>
                     ))}
                   </View>
                 </View>
               )}
-            </ResponsiveContainer>
+            </View>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
       <AdminPanelScreen
         visible={adminOpen}
         initialAuthed={adminAuthed}
@@ -327,26 +366,21 @@ export const AuthScreen: React.FC = () => {
           setAdminAuthed(false);
         }}
       />
-    </LiquidBackground>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   safe: { flex: 1 },
-  scroll: { padding: 18, paddingBottom: 40 },
-  topControls: {
+  topBar: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
   },
-  langRow: { flexDirection: 'row', gap: 6 },
-  langPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  themeBtn: {
+  themeCircle: {
     width: 38,
     height: 38,
     borderRadius: 19,
@@ -354,56 +388,82 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brandWrap: {
+  flagPill: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 20,
-  },
-  logoBox: {
-    width: 72,
-    height: 72,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-  appName: {
-    fontFamily: FONTS.bold,
-    fontSize: 26,
-  },
-  tagline: {
-    fontFamily: FONTS.regular,
-    fontSize: 13,
-    marginTop: 2,
-  },
-  authCard: {
-    marginBottom: 20,
-  },
-  cardTitle: {
-    fontFamily: FONTS.bold,
-    fontSize: 20,
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  cardSub: {
-    fontFamily: FONTS.regular,
-    fontSize: 13,
-    textAlign: 'center',
-    marginBottom: 18,
-  },
-  inputWrap: {
-    alignItems: 'center',
-    borderRadius: 16,
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 26,
     borderWidth: 1,
-    paddingHorizontal: 14,
+  },
+  flagItem: {
+    borderRadius: 99,
+    padding: 2,
+  },
+  scroll: {
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    paddingBottom: 34,
+  },
+  centerBox: {
+    maxWidth: 440,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  heroCard: {
+    borderRadius: 24,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 16,
+    marginBottom: 20,
+    alignItems: 'center',
+  },
+  svgBox: {
+    width: '100%',
+    height: 195,
+    marginBottom: 6,
+  },
+  heroTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 18,
+    textAlign: 'center',
+    lineHeight: 26,
+  },
+  heroSub: {
+    fontFamily: FONTS.regular,
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 2,
+    lineHeight: 20,
+  },
+  welcomeTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 24,
+    marginBottom: 4,
+    lineHeight: 34,
+  },
+  welcomeSub: {
+    fontFamily: FONTS.regular,
+    fontSize: 13.5,
+    marginBottom: 16,
+    lineHeight: 20,
+  },
+  pillInputWrap: {
+    alignItems: 'center',
+    borderRadius: 28,
+    borderWidth: 1,
+    paddingHorizontal: 18,
     paddingVertical: 4,
     marginBottom: 12,
     gap: 10,
   },
-  input: {
+  pillInput: {
     flex: 1,
     fontFamily: FONTS.regular,
-    fontSize: 15,
-    paddingVertical: 10,
+    fontSize: 14.5,
+    paddingVertical: 11,
   },
   errorText: {
     fontFamily: FONTS.bold,
@@ -411,15 +471,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 10,
   },
-  submitWrap: {
-    borderRadius: 18,
-    overflow: 'hidden',
-    marginTop: 4,
-  },
   submitBtn: {
+    borderRadius: 28,
     paddingVertical: 15,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 4,
   },
   submitText: {
     color: '#FFFFFF',
@@ -435,39 +492,34 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   savedSection: {
+    marginTop: 22,
     gap: 10,
   },
   savedTitle: {
     fontFamily: FONTS.bold,
-    fontSize: 14,
+    fontSize: 13,
     paddingHorizontal: 4,
   },
-  savedList: {
-    gap: 10,
-  },
-  savedCard: {},
-  savedRow: {
+  savedList: { gap: 8 },
+  savedCard: {
     alignItems: 'center',
     gap: 12,
+    padding: 12,
+    borderRadius: 20,
+    borderWidth: 1,
   },
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarLetter: {
     color: '#FFFFFF',
     fontFamily: FONTS.bold,
-    fontSize: 18,
+    fontSize: 16,
   },
-  savedName: {
-    fontFamily: FONTS.bold,
-    fontSize: 15,
-  },
-  savedUser: {
-    fontFamily: FONTS.regular,
-    fontSize: 12,
-  },
+  savedName: { fontFamily: FONTS.bold, fontSize: 15 },
+  savedUser: { fontFamily: FONTS.regular, fontSize: 12 },
 });
