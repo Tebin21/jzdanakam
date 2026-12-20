@@ -25,6 +25,7 @@ import {
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground, ResponsiveContainer } from '../components/LiquidGlass';
+import { InlineAmountKeypad } from '../components/InlineAmountKeypad';
 import { FONTS } from '../theme/theme';
 import { AlertStyle, PlanPeriod } from '../types';
 
@@ -595,16 +596,10 @@ export const RemindersPlansScreen: React.FC = () => {
                   { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' },
                 ]}
               />
-              <TextInput
+              <InlineAmountKeypad
                 value={remAmount}
-                onChangeText={setRemAmount}
-                keyboardType="numeric"
+                onChange={setRemAmount}
                 placeholder={`${t('amount')} (IQD)`}
-                placeholderTextColor={theme.textMuted}
-                style={[
-                  styles.field,
-                  { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' },
-                ]}
               />
               <TextInput
                 value={remNote}
@@ -891,16 +886,10 @@ export const RemindersPlansScreen: React.FC = () => {
                   { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' },
                 ]}
               />
-              <TextInput
+              <InlineAmountKeypad
                 value={planAmount}
-                onChangeText={setPlanAmount}
-                keyboardType="numeric"
+                onChange={setPlanAmount}
                 placeholder={t('planBudget')}
-                placeholderTextColor={theme.textMuted}
-                style={[
-                  styles.field,
-                  { color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' },
-                ]}
               />
               <TextInput
                 value={planDesc}

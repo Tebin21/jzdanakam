@@ -7,11 +7,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { CheckCircle2, Trash2, X } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
+import { InlineAmountKeypad } from './InlineAmountKeypad';
 import { GlassCard, LiquidBackground } from './LiquidGlass';
 import { FONTS, WALLET_META } from '../theme/theme';
 import { Transaction } from '../types';
@@ -142,30 +142,18 @@ export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose }
 
               {!transaction.isSettled && (
                 <View style={styles.payBox}>
-                  <View style={[styles.partialRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                    <TextInput
-                      value={partialText}
-                      onChangeText={setPartialText}
-                      keyboardType="decimal-pad"
-                      placeholder={t('payAmount')}
-                      placeholderTextColor={theme.textMuted}
-                      style={[
-                        styles.partialInput,
-                        {
-                          color: theme.text,
-                          backgroundColor: theme.inputBg,
-                          borderColor: theme.glassBorder,
-                          textAlign: rtl ? 'right' : 'left',
-                        },
-                      ]}
-                    />
-                    <Pressable
-                      onPress={handlePartialPay}
-                      style={[styles.partialBtn, { backgroundColor: theme.primary }]}
-                    >
-                      <Text style={styles.btnText}>{t('partialPay')}</Text>
-                    </Pressable>
-                  </View>
+                  <InlineAmountKeypad
+                    value={partialText}
+                    onChange={setPartialText}
+                    placeholder={t('payAmount')}
+                    currencyLabel={transaction.currency}
+                  />
+                  <Pressable
+                    onPress={handlePartialPay}
+                    style={[styles.partialBtn, { backgroundColor: theme.primary }]}
+                  >
+                    <Text style={styles.btnText}>{t('partialPay')}</Text>
+                  </Pressable>
 
                   <Pressable
                     onPress={handleSettleFull}
