@@ -90,12 +90,6 @@ export const GlassCard: React.FC<GlassCardProps> = ({
         {
           borderColor: theme.glassBorder,
           shadowColor: theme.shadowColor,
-          backgroundColor:
-            Platform.OS === 'android'
-              ? strong
-                ? theme.glassBgStrong
-                : theme.glassBg
-              : 'transparent',
         },
         style,
       ]}
@@ -377,7 +371,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   tabLabel: {
-    fontSize: 10,
+    fontSize: 11,
+    lineHeight: 16,
   },
   fabOuter: {
     width: 58,

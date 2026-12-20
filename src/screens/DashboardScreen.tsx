@@ -104,44 +104,48 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
 
           {/* Income / Expense / Debts Mini Grid */}
           <View style={styles.miniGrid}>
-            <View style={[styles.miniBox, { backgroundColor: theme.successSoft }]}>
-              <View style={[styles.miniHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                <ArrowDownLeft size={15} color={theme.success} />
-                <Text style={[styles.miniLabel, { color: theme.success }]}>{t('income')}</Text>
+            <View style={[styles.miniRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.miniBox, { backgroundColor: theme.successSoft }]}>
+                <View style={[styles.miniHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  <ArrowDownLeft size={15} color={theme.success} />
+                  <Text style={[styles.miniLabel, { color: theme.success }]}>{t('income')}</Text>
+                </View>
+                <Text style={[styles.miniVal, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                  {formatMoney(stats.incomeIQD, 'IQD')}
+                </Text>
               </View>
-              <Text style={[styles.miniVal, { color: theme.text }]}>
-                {formatMoney(stats.incomeIQD, 'IQD')}
-              </Text>
+
+              <View style={[styles.miniBox, { backgroundColor: theme.dangerSoft }]}>
+                <View style={[styles.miniHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  <ArrowUpRight size={15} color={theme.danger} />
+                  <Text style={[styles.miniLabel, { color: theme.danger }]}>{t('expense')}</Text>
+                </View>
+                <Text style={[styles.miniVal, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                  {formatMoney(stats.expenseIQD, 'IQD')}
+                </Text>
+              </View>
             </View>
 
-            <View style={[styles.miniBox, { backgroundColor: theme.dangerSoft }]}>
-              <View style={[styles.miniHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                <ArrowUpRight size={15} color={theme.danger} />
-                <Text style={[styles.miniLabel, { color: theme.danger }]}>{t('expense')}</Text>
+            <View style={[styles.miniRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.miniBox, { backgroundColor: theme.warningSoft }]}>
+                <View style={[styles.miniHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  <HandCoins size={15} color={theme.warning} />
+                  <Text style={[styles.miniLabel, { color: theme.warning }]}>{t('owedToMe')}</Text>
+                </View>
+                <Text style={[styles.miniVal, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                  {formatMoney(stats.owedToMeIQD, 'IQD')}
+                </Text>
               </View>
-              <Text style={[styles.miniVal, { color: theme.text }]}>
-                {formatMoney(stats.expenseIQD, 'IQD')}
-              </Text>
-            </View>
 
-            <View style={[styles.miniBox, { backgroundColor: theme.warningSoft }]}>
-              <View style={[styles.miniHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                <HandCoins size={15} color={theme.warning} />
-                <Text style={[styles.miniLabel, { color: theme.warning }]}>{t('owedToMe')}</Text>
+              <View style={[styles.miniBox, { backgroundColor: theme.infoSoft }]}>
+                <View style={[styles.miniHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  <HandCoins size={15} color={theme.info} />
+                  <Text style={[styles.miniLabel, { color: theme.info }]}>{t('iOwe')}</Text>
+                </View>
+                <Text style={[styles.miniVal, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                  {formatMoney(stats.iOweIQD, 'IQD')}
+                </Text>
               </View>
-              <Text style={[styles.miniVal, { color: theme.text }]}>
-                {formatMoney(stats.owedToMeIQD, 'IQD')}
-              </Text>
-            </View>
-
-            <View style={[styles.miniBox, { backgroundColor: theme.infoSoft }]}>
-              <View style={[styles.miniHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                <HandCoins size={15} color={theme.info} />
-                <Text style={[styles.miniLabel, { color: theme.info }]}>{t('iOwe')}</Text>
-              </View>
-              <Text style={[styles.miniVal, { color: theme.text }]}>
-                {formatMoney(stats.iOweIQD, 'IQD')}
-              </Text>
             </View>
           </View>
         </GlassCard>
@@ -239,20 +243,21 @@ const styles = StyleSheet.create({
   heroIQD: { fontFamily: FONTS.bold, fontSize: 30, marginTop: 2 },
   heroUSD: { fontFamily: FONTS.bold, fontSize: 15, marginTop: 2 },
   miniGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    gap: 10,
     marginTop: 14,
   },
+  miniRow: {
+    gap: 10,
+  },
   miniBox: {
-    width: '48%',
+    flex: 1,
     borderRadius: 16,
-    padding: 11,
-    gap: 4,
+    padding: 12,
+    gap: 5,
   },
   miniHeader: { alignItems: 'center', gap: 5 },
-  miniLabel: { fontFamily: FONTS.bold, fontSize: 11 },
-  miniVal: { fontFamily: FONTS.bold, fontSize: 14 },
+  miniLabel: { fontFamily: FONTS.bold, fontSize: 12, lineHeight: 18 },
+  miniVal: { fontFamily: FONTS.bold, fontSize: 15, lineHeight: 22 },
   sectionHead: {
     alignItems: 'center',
     justifyContent: 'space-between',
