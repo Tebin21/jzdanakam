@@ -547,59 +547,37 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </GlassCard>
 
-        {/* Terms, 10 FAQs & About Bexdery */}
-        <GlassCard style={styles.card}>
-          <View style={{ gap: 10 }}>
-            <Pressable
-              onPress={() => setInfoModal('terms')}
-              style={[
-                styles.menuRowBtn,
-                {
-                  flexDirection: rtl ? 'row-reverse' : 'row',
-                  backgroundColor: theme.inputBg,
-                  borderColor: theme.glassBorder,
-                },
-              ]}
-            >
+        {/* Separate Glass Cards for Terms, 10 FAQs & About Bexdery */}
+        <GlassCard onPress={() => setInfoModal('terms')} style={styles.card}>
+          <View style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
               <FileText size={18} color={theme.primary} />
-              <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-                {t('termsBtn')}
-              </Text>
-            </Pressable>
+            </View>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {t('termsBtn')}
+            </Text>
+          </View>
+        </GlassCard>
 
-            <Pressable
-              onPress={() => setInfoModal('faq')}
-              style={[
-                styles.menuRowBtn,
-                {
-                  flexDirection: rtl ? 'row-reverse' : 'row',
-                  backgroundColor: theme.inputBg,
-                  borderColor: theme.glassBorder,
-                },
-              ]}
-            >
+        <GlassCard onPress={() => setInfoModal('faq')} style={styles.card}>
+          <View style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.successSoft }]}>
               <HelpCircle size={18} color={theme.success} />
-              <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-                {t('faqBtn')}
-              </Text>
-            </Pressable>
+            </View>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {t('faqBtn')}
+            </Text>
+          </View>
+        </GlassCard>
 
-            <Pressable
-              onPress={() => setInfoModal('about')}
-              style={[
-                styles.menuRowBtn,
-                {
-                  flexDirection: rtl ? 'row-reverse' : 'row',
-                  backgroundColor: theme.inputBg,
-                  borderColor: theme.glassBorder,
-                },
-              ]}
-            >
+        <GlassCard onPress={() => setInfoModal('about')} style={styles.card}>
+          <View style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.warningSoft }]}>
               <Info size={18} color={theme.warning} />
-              <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-                {t('aboutBexderyBtn')}
-              </Text>
-            </Pressable>
+            </View>
+            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+              {t('aboutBexderyBtn')}
+            </Text>
           </View>
         </GlassCard>
 
@@ -853,13 +831,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  menuRowBtn: {
+  separateMenuRow: {
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    borderRadius: 14,
-    borderWidth: 1,
+    gap: 12,
+  },
+  menuIconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   menuRowText: {
     flex: 1,
