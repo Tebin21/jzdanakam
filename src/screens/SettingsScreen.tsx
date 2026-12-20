@@ -237,6 +237,14 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </GlassCard>
 
+        {/* Section 1: Appearance & Language */}
+        <View style={[styles.groupHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <View style={[styles.groupBar, { backgroundColor: theme.primary }]} />
+          <Text style={[styles.groupTitle, { color: theme.textSecondary }]}>
+            {t('secAppearanceLang')}
+          </Text>
+        </View>
+
         {/* Theme Mode (Collapsible) */}
         <GlassCard style={styles.card}>
           <Pressable
@@ -498,6 +506,14 @@ export const SettingsScreen: React.FC = () => {
           )}
         </GlassCard>
 
+        {/* Section 2: Data & Backup */}
+        <View style={[styles.groupHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <View style={[styles.groupBar, { backgroundColor: theme.primary }]} />
+          <Text style={[styles.groupTitle, { color: theme.textSecondary }]}>
+            {t('secDataBackup')}
+          </Text>
+        </View>
+
         {/* Google Drive Sync (Collapsible) */}
         <GlassCard style={styles.card}>
           <Pressable
@@ -629,6 +645,14 @@ export const SettingsScreen: React.FC = () => {
             </View>
           )}
         </GlassCard>
+
+        {/* Section 3: Legal & Info */}
+        <View style={[styles.groupHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <View style={[styles.groupBar, { backgroundColor: theme.primary }]} />
+          <Text style={[styles.groupTitle, { color: theme.textSecondary }]}>
+            {t('secLegalInfo')}
+          </Text>
+        </View>
 
         {/* Separate Glass Cards for Terms, 10 FAQs & About Bexdery */}
         <GlassCard onPress={() => setInfoModal('terms')} style={styles.card}>
@@ -785,6 +809,23 @@ export const SettingsScreen: React.FC = () => {
 const styles = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 120 },
   pageTitle: { fontFamily: FONTS.bold, fontSize: 24, marginBottom: 14 },
+  groupHeader: {
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+    marginBottom: 10,
+    paddingHorizontal: 4,
+  },
+  groupBar: {
+    width: 4,
+    height: 18,
+    borderRadius: 2,
+  },
+  groupTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+    lineHeight: 20,
+  },
   card: { marginBottom: 12 },
   profileRow: { alignItems: 'center', gap: 12 },
   avatar: {
