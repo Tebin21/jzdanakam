@@ -483,3 +483,31 @@ export async function incrementUserAiUsage(userId: string, nextCount: number): P
     aiUsedCount: nextCount,
   }).catch(() => {});
 }
+
+export type AlarmSoundName = 'alarm_ring.wav' | 'alarm_chime.wav' | 'alarm_classic.wav';
+const ALARM_SOUND_CACHE_KEY = '@jzdanakam_alarm_sound';
+
+export async function fetchAlarmSoundFromFirebase(): Promise<AlarmSoundName> {
+  const valid = (v: string): v is AlarmSoundName =>
+    v === 'alarm_ring.wav' || v === 'alarm_chime.wav' || v === 'alarm_classic.wav';
+
+  const cfg = await getFirebaseConfig();
+  if (cfg.projectId && cfg.apiKey) {
+    try {
+      const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/admin_config/global_policy?key=${cfg.apiKey}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const doc = (await res.json()) as { fields?: Record<string, Record<string, unknown>> };
+        const s = String(doc.fields?.alarmSound?.stringValue ?? '');
+        if (valid(s)) {
+          await AsyncStorage.setItem(ALARM_SOUND_CACHE_KEY, s).catch(() => {});
+          return s;
+        }
+      }
+    } catch {}
+  }
+
+  const cached = await AsyncStorage.getItem(ALARM_SOUND_CACHE_KEY).catch(() => null);
+  if (cached && valid(cached)) return cached;
+  return 'alarm_ring.wav';
+}

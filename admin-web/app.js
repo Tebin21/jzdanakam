@@ -78,6 +78,7 @@ async function fetchGlobalPolicy() {
     const num = (k, def) => (f[k] && (f[k].integerValue ?? f[k].doubleValue) !== undefined ? Number(f[k].integerValue ?? f[k].doubleValue) : def);
     const str = (k, def) => (f[k] && f[k].stringValue !== undefined ? f[k].stringValue : def);
     const bool = (k) => Boolean(f[k] && f[k].booleanValue);
+    if (el('alarmSoundSelect')) el('alarmSoundSelect').value = str('alarmSound', 'alarm_ring.wav') || 'alarm_ring.wav';
 
     el('globalDaily').value = num('defaultDailyLimit', 4);
     el('globalTotal').value = num('defaultTotalLimit', -1);
@@ -658,6 +659,7 @@ el('applyGlobalBtn').onclick = async () => {
     policyEndDate: el('policyEndDate').value,
     resetHour: el('resetHour').value,
     limitMessage: el('limitMessage').value.trim(),
+    alarmSound: el('alarmSoundSelect')?.value || 'alarm_ring.wav',
     updatedAt: new Date().toISOString(),
   });
   for (const u of targets) {
@@ -1307,7 +1309,24 @@ async function fetchAiConfigAdmin() {
     const url = `https://firestore.googleapis.com/v1/projects/${fbCfg.projectId}/databases/(default)/documents/admin_config/ai_config?key=${fbCfg.apiKey}`;
     const res = await fetch(url);
     if (!res.ok) {
-      renderAiModelOptions('gemini', 'auto');
+      let previewAudio = null;
+el('previewAlarmBtn').onclick = () => {
+  const s = el('alarmSoundSelect').value || 'alarm_ring.wav';
+  if (previewAudio) {
+    previewAudio.pause();
+    previewAudio = null;
+  }
+  previewAudio = new Audio(`./sounds/${s}`);
+  previewAudio.play().catch(() => showToast('نەتوانرا دەنگەکە لێبدرێت', true));
+};
+
+el('saveAlarmSoundBtn').onclick = async () => {
+  const alarmSound = el('alarmSoundSelect').value || 'alarm_ring.wav';
+  await patchFirestore('admin_config/global_policy', { alarmSound });
+  showToast('دەنگی زەنگی بیرخەرەوە پاشەکەوت کرا ✅');
+};
+
+renderAiModelOptions('gemini', 'auto');
       return;
     }
     const doc = await res.json();
@@ -1325,7 +1344,24 @@ async function fetchAiConfigAdmin() {
     el('aiSupportPhoneInput').value = str('supportPhone', '0708229696') || '0708229696';
     if (el('aiApiKeyInput').value.trim()) runLiveAiCheck(false);
   } catch {
-    renderAiModelOptions('gemini', 'auto');
+    let previewAudio = null;
+el('previewAlarmBtn').onclick = () => {
+  const s = el('alarmSoundSelect').value || 'alarm_ring.wav';
+  if (previewAudio) {
+    previewAudio.pause();
+    previewAudio = null;
+  }
+  previewAudio = new Audio(`./sounds/${s}`);
+  previewAudio.play().catch(() => showToast('نەتوانرا دەنگەکە لێبدرێت', true));
+};
+
+el('saveAlarmSoundBtn').onclick = async () => {
+  const alarmSound = el('alarmSoundSelect').value || 'alarm_ring.wav';
+  await patchFirestore('admin_config/global_policy', { alarmSound });
+  showToast('دەنگی زەنگی بیرخەرەوە پاشەکەوت کرا ✅');
+};
+
+renderAiModelOptions('gemini', 'auto');
   }
 }
 
@@ -1482,6 +1518,23 @@ el('saveAiConfigBtn').onclick = async () => {
   } else {
     showToast('ڕێکخستنی زیرەکی دەستکرد پاشەکەوت کرا ✅');
   }
+};
+
+let previewAudio = null;
+el('previewAlarmBtn').onclick = () => {
+  const s = el('alarmSoundSelect').value || 'alarm_ring.wav';
+  if (previewAudio) {
+    previewAudio.pause();
+    previewAudio = null;
+  }
+  previewAudio = new Audio(`./sounds/${s}`);
+  previewAudio.play().catch(() => showToast('نەتوانرا دەنگەکە لێبدرێت', true));
+};
+
+el('saveAlarmSoundBtn').onclick = async () => {
+  const alarmSound = el('alarmSoundSelect').value || 'alarm_ring.wav';
+  await patchFirestore('admin_config/global_policy', { alarmSound });
+  showToast('دەنگی زەنگی بیرخەرەوە پاشەکەوت کرا ✅');
 };
 
 renderAiModelOptions('gemini', 'auto');

@@ -265,6 +265,20 @@
                 </div>
               </div>
 
+              <!-- Alarm Sound Selector -->
+              <div class="sub-panel" style="margin-bottom:12px;">
+                <div class="sub-panel-title">🔔 دەنگی زەنگی بیرخەرەوە (Alarm Sound)</div>
+                <div class="ai-model-row" style="margin-top:8px;">
+                  <select id="alarmSoundSelect" class="select-input">
+                    <option value="alarm_ring.wav">🎵 زەنگی ناسکی مۆسیقی (Gentle Chime)</option>
+                    <option value="alarm_chime.wav">✨ زەنگی کریستاڵی هێمن (Crystal Harp)</option>
+                    <option value="alarm_classic.wav">🔔 زەنگی مۆدێرنی نەرم (Soft Marimba)</option>
+                  </select>
+                  <button type="button" id="previewAlarmBtn" class="btn-ghost">🔊 تاقیکردنەوە</button>
+                  <button type="button" id="saveAlarmSoundBtn" class="btn-pill">پاشەکەوتی دەنگ</button>
+                </div>
+              </div>
+
               <!-- Time & Target Filters -->
               <div class="sub-panel">
                 <div class="sub-panel-title">فلتەری کاتی و ئامانجی جێبەجێکردن (کەستەم)</div>
@@ -739,6 +753,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=16"></script>
+  <script src="./app.js?v=17"></script>
 </body>
 </html>

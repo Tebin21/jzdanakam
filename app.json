@@ -48,7 +48,11 @@
       [
         "expo-notifications",
         {
-          "sounds": ["./assets/sounds/alarm_ring.wav"]
+          "sounds": [
+            "./assets/sounds/alarm_ring.wav",
+            "./assets/sounds/alarm_chime.wav",
+            "./assets/sounds/alarm_classic.wav"
+          ]
         }
       ],
       "expo-audio",

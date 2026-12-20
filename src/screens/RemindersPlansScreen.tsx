@@ -61,6 +61,7 @@ import { GlassCard, LiquidBackground, ModalHeaderBar, ResponsiveContainer } from
 import { InlineAmountKeypad } from '../components/InlineAmountKeypad';
 import { MONTHLY_LIMIT_CATEGORIES, MonthlyLimitCategory } from '../data/monthlyLimitCategories';
 import { FONTS } from '../theme/theme';
+import { fetchAlarmSoundFromFirebase } from '../services/firebaseAdmin';
 import { getNotificationsSafe } from '../services/nativeModules';
 import { AlertStyle, PlanPeriod } from '../types';
 
@@ -100,8 +101,23 @@ async function scheduleReminderNotifications(
     });
     if (!perms.granted) return;
 
-    const channelId = alertStyle === 'alarm' ? 'jzdanakam-alarms-v3' : 'jzdanakam-reminders';
-    const alarmSound = alertStyle === 'alarm' ? 'alarm_ring.wav' : 'default';
+    const alarmSound =
+      alertStyle === 'alarm' ? await fetchAlarmSoundFromFirebase() : 'default';
+    const channelId =
+      alertStyle === 'alarm'
+        ? `jzdanakam-alarms-${alarmSound.replace('.wav', '')}`
+        : 'jzdanakam-reminders';
+
+    if (alertStyle === 'alarm') {
+      await Notifications.setNotificationCategoryAsync('alarm_category', [
+        {
+          identifier: 'STOP_ALARM',
+          buttonTitle: 'ڕاگرتن / Stop',
+          options: { opensAppToForeground: false },
+        },
+      ]).catch(() => {});
+    }
+
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(channelId, {
         name: alertStyle === 'alarm' ? 'Alarms (زەنگی بیرخەرەوە)' : 'Reminders',
@@ -110,7 +126,7 @@ async function scheduleReminderNotifications(
         enableVibrate: true,
         vibrationPattern:
           alertStyle === 'alarm'
-            ? [0, 700, 300, 700, 300, 700, 300, 700]
+            ? [0, 500, 250, 500]
             : [0, 250, 150, 250],
         sound: alarmSound,
         audioAttributes:
@@ -128,35 +144,31 @@ async function scheduleReminderNotifications(
       .filter(Boolean)
       .join(' • ');
 
-    const totalBursts = alertStyle === 'alarm' ? Math.max(repeatCount, 5) : Math.min(repeatCount, 10);
-    const intervalSec = alertStyle === 'alarm' ? 30 : 60;
-
-    for (let i = 0; i < Math.min(totalBursts, 10); i++) {
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: alertStyle === 'alarm' ? `⏰ ${title}` : `🔔 ${title}`,
-          body: bodyText || title,
-          sound: alarmSound,
-          sticky: alertStyle === 'alarm',
-          autoDismiss: alertStyle !== 'alarm',
-          interruptionLevel: alertStyle === 'alarm' ? 'timeSensitive' : 'active',
-          priority:
-            alertStyle === 'alarm'
-              ? Notifications.AndroidNotificationPriority.MAX
-              : Notifications.AndroidNotificationPriority.HIGH,
-          data: {
-            isAlarm: alertStyle === 'alarm',
-            title,
-            note: bodyText,
-          },
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: alertStyle === 'alarm' ? `⏰ ${title}` : `🔔 ${title}`,
+        body: bodyText || title,
+        sound: alarmSound,
+        sticky: false,
+        autoDismiss: true,
+        categoryIdentifier: alertStyle === 'alarm' ? 'alarm_category' : undefined,
+        interruptionLevel: alertStyle === 'alarm' ? 'timeSensitive' : 'active',
+        priority:
+          alertStyle === 'alarm'
+            ? Notifications.AndroidNotificationPriority.MAX
+            : Notifications.AndroidNotificationPriority.HIGH,
+        data: {
+          isAlarm: alertStyle === 'alarm',
+          title,
+          note: bodyText,
         },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-          seconds: baseSeconds + i * intervalSec,
-          channelId: Platform.OS === 'android' ? channelId : undefined,
-        },
-      });
-    }
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: baseSeconds,
+        channelId: Platform.OS === 'android' ? channelId : undefined,
+      },
+    });
   } catch {
     // Graceful fallback if notifications are unavailable
   }
