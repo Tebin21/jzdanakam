@@ -1,9 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
   ArrowDownLeft,
   ArrowUpRight,
   Banknote,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   HandCoins,
   Moon,
   Sun,
@@ -21,10 +24,54 @@ interface Props {
 }
 
 export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoToTab }) => {
-  const { user, theme, themeMode, toggleTheme, rtl, t, wallets, transactions, formatMoney } =
+  const { user, theme, themeMode, toggleTheme, rtl, language, t, wallets, transactions, formatMoney } =
     useApp();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
+
+  const [dayOffset, setDayOffset] = useState(0); // shifts the 5-day window left/right
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
+  const [nowTime, setNowTime] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowTime(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const dayNames = useMemo(() => {
+    if (language === 'ku') {
+      return ['١ شەممە', '٢ شەممە', '٣ شەممە', '٤ شەممە', '٥ شەممە', 'هەینی', 'شەممە'];
+    }
+    if (language === 'ar') {
+      return ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    }
+    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  }, [language]);
+
+  const fiveDays = useMemo(() => {
+    const base = new Date();
+    base.setDate(base.getDate() + dayOffset);
+    // Center the 5-day window around base (-2 .. +2)
+    const list: { key: string; dayNum: number; dayName: string; isToday: boolean }[] = [];
+    const todayKey = new Date().toISOString().slice(0, 10);
+    for (let i = -2; i <= 2; i++) {
+      const d = new Date(base);
+      d.setDate(base.getDate() + i);
+      const key = d.toISOString().slice(0, 10);
+      list.push({
+        key,
+        dayNum: d.getDate(),
+        dayName: dayNames[d.getDay()],
+        isToday: key === todayKey,
+      });
+    }
+    return rtl ? [...list].reverse() : list;
+  }, [dayOffset, dayNames, rtl]);
+
+  const filteredTransactions = useMemo(() => {
+    if (!selectedDateKey) return transactions;
+    return transactions.filter((tx) => tx.createdAt.slice(0, 10) === selectedDateKey);
+  }, [transactions, selectedDateKey]);
 
   const stats = useMemo(() => {
     let totalIQD = 0;
@@ -39,7 +86,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
     let owedToMeIQD = 0;
     let iOweIQD = 0;
 
-    for (const tx of transactions) {
+    for (const tx of filteredTransactions) {
       if (tx.currency !== 'IQD') continue;
       if (tx.type === 'income') incomeIQD += tx.amount;
       else if (tx.type === 'expense') expenseIQD += tx.amount;
@@ -51,7 +98,12 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
     }
 
     return { totalIQD, totalUSD, incomeIQD, expenseIQD, owedToMeIQD, iOweIQD };
-  }, [wallets, transactions]);
+  }, [wallets, filteredTransactions]);
+
+  const timeString = `${String(nowTime.getHours()).padStart(2, '0')}:${String(
+    nowTime.getMinutes()
+  ).padStart(2, '0')}`;
+  const headerDateLabel = selectedDateKey ?? new Date().toISOString().slice(0, 10);
 
   return (
     <ScrollView
@@ -88,6 +140,84 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
             )}
           </Pressable>
         </View>
+
+        {/* 5-Day Date Filter Bar with Time & Left/Right Navigation */}
+        <GlassCard style={styles.dateFilterCard}>
+          <View style={[styles.dateTopBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <View style={[styles.timeBadgeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <Clock size={14} color={theme.primary} />
+              <Text style={[styles.timeText, { color: theme.text }]}>
+                {timeString} • {headerDateLabel}
+              </Text>
+            </View>
+
+            <View style={[styles.dateNavGroup, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              {selectedDateKey && (
+                <Pressable
+                  onPress={() => setSelectedDateKey(null)}
+                  style={[styles.allDaysBtn, { backgroundColor: theme.primarySoft }]}
+                >
+                  <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 11 }}>
+                    {t('filterAll')}
+                  </Text>
+                </Pressable>
+              )}
+              <Pressable
+                onPress={() => setDayOffset((d) => d + (rtl ? 5 : -5))}
+                style={[styles.navArrowBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
+              >
+                {rtl ? <ChevronRight size={16} color={theme.text} /> : <ChevronLeft size={16} color={theme.text} />}
+              </Pressable>
+              <Pressable
+                onPress={() => setDayOffset((d) => d + (rtl ? -5 : 5))}
+                style={[styles.navArrowBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder }]}
+              >
+                {rtl ? <ChevronLeft size={16} color={theme.text} /> : <ChevronRight size={16} color={theme.text} />}
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={styles.fiveDayRow}>
+            {fiveDays.map((day) => {
+              const active = selectedDateKey === day.key;
+              return (
+                <Pressable
+                  key={day.key}
+                  onPress={() => setSelectedDateKey(active ? null : day.key)}
+                  style={[
+                    styles.daySquare,
+                    {
+                      backgroundColor: active
+                        ? theme.primary
+                        : day.isToday
+                        ? theme.primarySoft
+                        : theme.inputBg,
+                      borderColor: active || day.isToday ? theme.primary : theme.glassBorder,
+                    },
+                  ]}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.dayNameText,
+                      { color: active ? '#FFFFFF' : theme.textSecondary },
+                    ]}
+                  >
+                    {day.dayName}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.dayNumText,
+                      { color: active ? '#FFFFFF' : theme.text },
+                    ]}
+                  >
+                    {day.dayNum}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </GlassCard>
 
         {/* Total Balance Liquid Glass Hero Card */}
         <GlassCard strong style={styles.heroCard}>
@@ -250,7 +380,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
           </Pressable>
         </View>
 
-        {transactions.length === 0 ? (
+        {filteredTransactions.length === 0 ? (
           <GlassCard style={styles.emptyCard}>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('noTransactions')}</Text>
             <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
@@ -258,7 +388,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
             </Text>
           </GlassCard>
         ) : (
-          transactions.slice(0, 6).map((tx) => (
+          filteredTransactions.slice(0, 6).map((tx) => (
             <TransactionRow key={tx.id} item={tx} onPress={() => onSelectTx(tx)} />
           ))
         )}
@@ -292,6 +422,64 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  dateFilterCard: {
+    marginBottom: 14,
+  },
+  dateTopBar: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  timeBadgeRow: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  timeText: {
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  dateNavGroup: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  allDaysBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  navArrowBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fiveDayRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  daySquare: {
+    flex: 1,
+    borderRadius: 15,
+    borderWidth: 1,
+    paddingVertical: 9,
+    paddingHorizontal: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  dayNameText: {
+    fontFamily: FONTS.bold,
+    fontSize: 10,
+    lineHeight: 15,
+  },
+  dayNumText: {
+    fontFamily: FONTS.bold,
+    fontSize: 16,
+    lineHeight: 22,
   },
   heroCard: { marginBottom: 18 },
   heroLabel: { fontFamily: FONTS.bold, fontSize: 13, lineHeight: 20 },
