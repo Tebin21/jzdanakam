@@ -1,0 +1,171 @@
+import React, { useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  Clock,
+  HandCoins,
+  Home,
+  Plus,
+  Settings,
+  Wallet,
+} from 'lucide-react-native';
+import { AppProvider, useApp } from './src/context/AppContext';
+import { GlassTabBar, LiquidBackground, TabItem } from './src/components/LiquidGlass';
+import { TransactionModal } from './src/components/TransactionModal';
+import { TransactionDetailModal } from './src/components/TransactionDetailModal';
+import { OnboardingScreen } from './src/screens/OnboardingScreen';
+import { AuthScreen } from './src/screens/AuthScreen';
+import { DashboardScreen } from './src/screens/DashboardScreen';
+import { HistoryScreen } from './src/screens/HistoryScreen';
+import { DebtsScreen } from './src/screens/DebtsScreen';
+import { WalletsScreen } from './src/screens/WalletsScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
+import { Transaction, TransactionType, WalletId } from './src/types';
+
+const MainAppShell: React.FC = () => {
+  const { ready, theme, themeMode, hasSeenOnboarding, user, t } = useApp();
+  const [activeTab, setActiveTab] = useState('home');
+  const [addOpen, setAddOpen] = useState(false);
+  const [addType, setAddType] = useState<TransactionType>('expense');
+  const [addWallet, setAddWallet] = useState<WalletId>('fib');
+  const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+
+  if (!ready) {
+    return (
+      <LiquidBackground>
+        <View style={styles.loader}>
+          <ActivityIndicator size="large" color={theme.primary} />
+        </View>
+      </LiquidBackground>
+    );
+  }
+
+  if (!hasSeenOnboarding) {
+    return (
+      <>
+        <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+        <OnboardingScreen />
+      </>
+    );
+  }
+
+  if (!user) {
+    return (
+      <>
+        <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+        <AuthScreen />
+      </>
+    );
+  }
+
+  const openAddModal = (type: TransactionType = 'expense', wallet: WalletId = 'fib') => {
+    setAddType(type);
+    setAddWallet(wallet);
+    setAddOpen(true);
+  };
+
+  const tabs: TabItem[] = [
+    {
+      key: 'home',
+      label: t('tabHome'),
+      icon: (color) => <Home size={20} color={color} />,
+    },
+    {
+      key: 'history',
+      label: t('tabHistory'),
+      icon: (color) => <Clock size={20} color={color} />,
+    },
+    {
+      key: 'debts',
+      label: t('tabDebts'),
+      icon: (color) => <HandCoins size={20} color={color} />,
+    },
+    {
+      key: 'wallets',
+      label: t('tabWallets'),
+      icon: (color) => <Wallet size={20} color={color} />,
+    },
+    {
+      key: 'settings',
+      label: t('tabSettings'),
+      icon: (color) => <Settings size={20} color={color} />,
+    },
+  ];
+
+  return (
+    <LiquidBackground>
+      <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        {activeTab === 'home' && (
+          <DashboardScreen
+            onOpenAdd={openAddModal}
+            onSelectTx={setSelectedTx}
+            onGoToTab={setActiveTab}
+          />
+        )}
+        {activeTab === 'history' && <HistoryScreen onSelectTx={setSelectedTx} />}
+        {activeTab === 'debts' && (
+          <DebtsScreen onSelectTx={setSelectedTx} onOpenAdd={(tp) => openAddModal(tp)} />
+        )}
+        {activeTab === 'wallets' && (
+          <WalletsScreen onOpenAdd={openAddModal} onSelectTx={setSelectedTx} />
+        )}
+        {activeTab === 'settings' && <SettingsScreen />}
+      </SafeAreaView>
+
+      <GlassTabBar
+        tabs={tabs}
+        activeTab={activeTab}
+        onSelect={setActiveTab}
+        onPressAdd={() => openAddModal('expense', 'fib')}
+        addIcon={<Plus size={26} color="#FFFFFF" strokeWidth={2.4} />}
+      />
+
+      <TransactionModal
+        visible={addOpen}
+        initialType={addType}
+        initialWallet={addWallet}
+        onClose={() => setAddOpen(false)}
+      />
+
+      <TransactionDetailModal
+        transaction={selectedTx}
+        onClose={() => setSelectedTx(null)}
+      />
+    </LiquidBackground>
+  );
+};
+
+export default function App() {
+  const [fontsLoaded] = useFonts({
+    'Bahij-Regular': require('./assets/fonts/Bahij-Regular.ttf'),
+    'Bahij-Bold': require('./assets/fonts/Bahij-Bold.ttf'),
+  });
+
+  if (!fontsLoaded) {
+    return (
+      <View style={styles.loader}>
+        <ActivityIndicator size="large" color="#007AFF" />
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaProvider>
+      <AppProvider>
+        <MainAppShell />
+      </AppProvider>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  loader: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#070B14',
+  },
+});

@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "جزدانەکەم • Jzdanakam",
+    "slug": "jzdanakam",
+    "scheme": "jzdanakam",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.jzdanakam.app",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Allow Jzdanakam to access your photos to attach receipts and notes.",
+        "NSCameraUsageDescription": "Allow Jzdanakam to take photos of receipts and payment proofs."
+      }
+    },
+    "android": {
+      "package": "com.jzdanakam.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0A192F",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Jzdanakam to attach receipt photos.",
+          "cameraPermission": "Allow Jzdanakam to capture receipt photos."
+        }
+      ],
+      "expo-web-browser"
+    ],
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

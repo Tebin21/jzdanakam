@@ -1,0 +1,362 @@
+import * as SQLite from 'expo-sqlite';
+import * as Crypto from 'expo-crypto';
+import {
+  BackupPayload,
+  Currency,
+  Transaction,
+  TransactionType,
+  User,
+  WalletBalance,
+  WalletId,
+} from '../types';
+
+const DB_NAME = 'jzdanakam_v1.db';
+let dbInstance: SQLite.SQLiteDatabase | null = null;
+
+export async function getDb(): Promise<SQLite.SQLiteDatabase> {
+  if (dbInstance) return dbInstance;
+  dbInstance = await SQLite.openDatabaseAsync(DB_NAME);
+  await dbInstance.execAsync(`
+    PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY NOT NULL,
+      fullName TEXT NOT NULL,
+      username TEXT UNIQUE NOT NULL,
+      passwordHash TEXT NOT NULL,
+      avatarColor TEXT NOT NULL,
+      createdAt TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS wallets (
+      userId TEXT NOT NULL,
+      walletId TEXT NOT NULL,
+      balanceIQD REAL NOT NULL DEFAULT 0,
+      balanceUSD REAL NOT NULL DEFAULT 0,
+      PRIMARY KEY (userId, walletId)
+    );
+    CREATE TABLE IF NOT EXISTS transactions (
+      id TEXT PRIMARY KEY NOT NULL,
+      userId TEXT NOT NULL,
+      type TEXT NOT NULL,
+      amount REAL NOT NULL,
+      currency TEXT NOT NULL,
+      walletId TEXT NOT NULL,
+      toWalletId TEXT,
+      category TEXT NOT NULL,
+      title TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      personName TEXT NOT NULL DEFAULT '',
+      photoUri TEXT,
+      isSettled INTEGER NOT NULL DEFAULT 0,
+      settledAmount REAL NOT NULL DEFAULT 0,
+      dueDate TEXT,
+      createdAt TEXT NOT NULL
+    );
+  `);
+  return dbInstance;
+}
+
+const AVATAR_COLORS = ['#007AFF', '#10B981', '#F43F5E', '#F59E0B', '#6366F1', '#8B5CF6'];
+
+function generateId(prefix: string): string {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, password);
+}
+
+export async function listUsers(): Promise<User[]> {
+  const db = await getDb();
+  return db.getAllAsync<User>('SELECT * FROM users ORDER BY createdAt DESC');
+}
+
+export async function createUserAccount(
+  fullName: string,
+  username: string,
+  password: string
+): Promise<User> {
+  const db = await getDb();
+  const cleanUsername = username.trim().toLowerCase();
+  const existing = await db.getFirstAsync<User>(
+    'SELECT * FROM users WHERE username = ?',
+    [cleanUsername]
+  );
+  if (existing) {
+    throw new Error('USER_EXISTS');
+  }
+
+  const id = generateId('usr');
+  const passwordHash = await hashPassword(password);
+  const avatarColor = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
+  const createdAt = new Date().toISOString();
+
+  await db.runAsync(
+    'INSERT INTO users (id, fullName, username, passwordHash, avatarColor, createdAt) VALUES (?, ?, ?, ?, ?, ?)',
+    [id, fullName.trim(), cleanUsername, passwordHash, avatarColor, createdAt]
+  );
+
+  const defaultWallets: WalletId[] = ['fib', 'fastpay', 'qi', 'cash'];
+  for (const w of defaultWallets) {
+    await db.runAsync(
+      'INSERT INTO wallets (userId, walletId, balanceIQD, balanceUSD) VALUES (?, ?, 0, 0)',
+      [id, w]
+    );
+  }
+
+  return { id, fullName: fullName.trim(), username: cleanUsername, passwordHash, avatarColor, createdAt };
+}
+
+export async function authenticateUser(username: string, password: string): Promise<User> {
+  const db = await getDb();
+  const cleanUsername = username.trim().toLowerCase();
+  const passwordHash = await hashPassword(password);
+  const user = await db.getFirstAsync<User>(
+    'SELECT * FROM users WHERE username = ? AND passwordHash = ?',
+    [cleanUsername, passwordHash]
+  );
+  if (!user) {
+    throw new Error('INVALID_CREDS');
+  }
+  return user;
+}
+
+export async function getUserById(userId: string): Promise<User | null> {
+  const db = await getDb();
+  return db.getFirstAsync<User>('SELECT * FROM users WHERE id = ?', [userId]);
+}
+
+export async function getUserWallets(userId: string): Promise<WalletBalance[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<WalletBalance>(
+    'SELECT walletId, balanceIQD, balanceUSD FROM wallets WHERE userId = ?',
+    [userId]
+  );
+  const order: WalletId[] = ['fib', 'fastpay', 'qi', 'cash'];
+  return order.map((wid) => {
+    const found = rows.find((r) => r.walletId === wid);
+    return found ?? { walletId: wid, balanceIQD: 0, balanceUSD: 0 };
+  });
+}
+
+async function adjustWalletBalance(
+  userId: string,
+  walletId: WalletId,
+  currency: Currency,
+  delta: number
+): Promise<void> {
+  const db = await getDb();
+  const col = currency === 'IQD' ? 'balanceIQD' : 'balanceUSD';
+  await db.runAsync(
+    `INSERT INTO wallets (userId, walletId, balanceIQD, balanceUSD) VALUES (?, ?, 0, 0)
+     ON CONFLICT(userId, walletId) DO NOTHING`,
+    [userId, walletId]
+  );
+  await db.runAsync(
+    `UPDATE wallets SET ${col} = ${col} + ? WHERE userId = ? AND walletId = ?`,
+    [delta, userId, walletId]
+  );
+}
+
+export async function setWalletBalance(
+  userId: string,
+  walletId: WalletId,
+  balanceIQD: number,
+  balanceUSD: number
+): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT INTO wallets (userId, walletId, balanceIQD, balanceUSD) VALUES (?, ?, ?, ?)
+     ON CONFLICT(userId, walletId) DO UPDATE SET balanceIQD = excluded.balanceIQD, balanceUSD = excluded.balanceUSD`,
+    [userId, walletId, balanceIQD, balanceUSD]
+  );
+}
+
+export async function getUserTransactions(userId: string): Promise<Transaction[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<Omit<Transaction, 'isSettled'> & { isSettled: number }>(
+    'SELECT * FROM transactions WHERE userId = ? ORDER BY createdAt DESC',
+    [userId]
+  );
+  return rows.map((r) => ({ ...r, isSettled: r.isSettled === 1 }));
+}
+
+export interface CreateTransactionInput {
+  userId: string;
+  type: TransactionType;
+  amount: number;
+  currency: Currency;
+  walletId: WalletId;
+  toWalletId?: WalletId | null;
+  category: string;
+  title: string;
+  note: string;
+  personName: string;
+  photoUri?: string | null;
+  dueDate?: string | null;
+}
+
+export async function addTransaction(input: CreateTransactionInput): Promise<Transaction> {
+  const db = await getDb();
+  const id = generateId('tx');
+  const createdAt = new Date().toISOString();
+
+  await db.runAsync(
+    `INSERT INTO transactions (
+      id, userId, type, amount, currency, walletId, toWalletId,
+      category, title, note, personName, photoUri, isSettled, settledAmount, dueDate, createdAt
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+    [
+      id,
+      input.userId,
+      input.type,
+      input.amount,
+      input.currency,
+      input.walletId,
+      input.toWalletId ?? null,
+      input.category,
+      input.title,
+      input.note,
+      input.personName,
+      input.photoUri ?? null,
+      input.dueDate ?? null,
+      createdAt,
+    ]
+  );
+
+  // Update wallet balances based on transaction type
+  if (input.type === 'income' || input.type === 'debt_taken') {
+    await adjustWalletBalance(input.userId, input.walletId, input.currency, input.amount);
+  } else if (input.type === 'expense' || input.type === 'debt_given') {
+    await adjustWalletBalance(input.userId, input.walletId, input.currency, -input.amount);
+  } else if (input.type === 'transfer' && input.toWalletId) {
+    await adjustWalletBalance(input.userId, input.walletId, input.currency, -input.amount);
+    await adjustWalletBalance(input.userId, input.toWalletId, input.currency, input.amount);
+  }
+
+  return {
+    id,
+    userId: input.userId,
+    type: input.type,
+    amount: input.amount,
+    currency: input.currency,
+    walletId: input.walletId,
+    toWalletId: input.toWalletId ?? null,
+    category: input.category,
+    title: input.title,
+    note: input.note,
+    personName: input.personName,
+    photoUri: input.photoUri ?? null,
+    isSettled: false,
+    settledAmount: 0,
+    dueDate: input.dueDate ?? null,
+    createdAt,
+  };
+}
+
+export async function recordDebtPayment(
+  userId: string,
+  transactionId: string,
+  payAmount: number
+): Promise<void> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<Omit<Transaction, 'isSettled'> & { isSettled: number }>(
+    'SELECT * FROM transactions WHERE id = ? AND userId = ?',
+    [transactionId, userId]
+  );
+  if (!row) return;
+
+  const remaining = Math.max(0, row.amount - row.settledAmount);
+  const applied = Math.min(remaining, Math.max(0, payAmount));
+  if (applied <= 0) return;
+
+  const newSettledAmount = row.settledAmount + applied;
+  const isSettled = newSettledAmount >= row.amount ? 1 : 0;
+
+  await db.runAsync(
+    'UPDATE transactions SET settledAmount = ?, isSettled = ? WHERE id = ? AND userId = ?',
+    [newSettledAmount, isSettled, transactionId, userId]
+  );
+
+  // If someone paid back debt_given -> wallet increases; if I paid back debt_taken -> wallet decreases
+  if (row.type === 'debt_given') {
+    await adjustWalletBalance(userId, row.walletId, row.currency, applied);
+  } else if (row.type === 'debt_taken') {
+    await adjustWalletBalance(userId, row.walletId, row.currency, -applied);
+  }
+}
+
+export async function deleteTransaction(userId: string, transactionId: string): Promise<void> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<Omit<Transaction, 'isSettled'> & { isSettled: number }>(
+    'SELECT * FROM transactions WHERE id = ? AND userId = ?',
+    [transactionId, userId]
+  );
+  if (!row) return;
+
+  // Reverse wallet impact
+  if (row.type === 'income') {
+    await adjustWalletBalance(userId, row.walletId, row.currency, -row.amount);
+  } else if (row.type === 'expense') {
+    await adjustWalletBalance(userId, row.walletId, row.currency, row.amount);
+  } else if (row.type === 'debt_given') {
+    const netOut = row.amount - row.settledAmount;
+    await adjustWalletBalance(userId, row.walletId, row.currency, netOut);
+  } else if (row.type === 'debt_taken') {
+    const netIn = row.amount - row.settledAmount;
+    await adjustWalletBalance(userId, row.walletId, row.currency, -netIn);
+  } else if (row.type === 'transfer' && row.toWalletId) {
+    await adjustWalletBalance(userId, row.walletId, row.currency, row.amount);
+    await adjustWalletBalance(userId, row.toWalletId, row.currency, -row.amount);
+  }
+
+  await db.runAsync('DELETE FROM transactions WHERE id = ? AND userId = ?', [transactionId, userId]);
+}
+
+export async function exportUserBackup(userId: string): Promise<BackupPayload> {
+  const user = await getUserById(userId);
+  if (!user) throw new Error('USER_NOT_FOUND');
+  const wallets = await getUserWallets(userId);
+  const transactions = await getUserTransactions(userId);
+  const { passwordHash: _ignored, ...safeUser } = user;
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    user: safeUser,
+    wallets,
+    transactions,
+  };
+}
+
+export async function importUserBackup(userId: string, payload: BackupPayload): Promise<void> {
+  const db = await getDb();
+  for (const w of payload.wallets) {
+    await setWalletBalance(userId, w.walletId, w.balanceIQD, w.balanceUSD);
+  }
+  await db.runAsync('DELETE FROM transactions WHERE userId = ?', [userId]);
+  for (const tx of payload.transactions) {
+    await db.runAsync(
+      `INSERT INTO transactions (
+        id, userId, type, amount, currency, walletId, toWalletId,
+        category, title, note, personName, photoUri, isSettled, settledAmount, dueDate, createdAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        tx.id,
+        userId,
+        tx.type,
+        tx.amount,
+        tx.currency,
+        tx.walletId,
+        tx.toWalletId ?? null,
+        tx.category,
+        tx.title,
+        tx.note ?? '',
+        tx.personName ?? '',
+        tx.photoUri ?? null,
+        tx.isSettled ? 1 : 0,
+        tx.settledAmount ?? 0,
+        tx.dueDate ?? null,
+        tx.createdAt,
+      ]
+    );
+  }
+}

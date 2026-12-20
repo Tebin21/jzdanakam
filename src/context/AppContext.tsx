@@ -1,0 +1,310 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  addTransaction,
+  authenticateUser,
+  createUserAccount,
+  CreateTransactionInput,
+  deleteTransaction,
+  getUserById,
+  getUserTransactions,
+  getUserWallets,
+  listUsers,
+  recordDebtPayment,
+  setWalletBalance,
+} from '../db/database';
+import { isRTL, TranslationKeys, translations } from '../i18n/translations';
+import { AppTheme, DARK_THEME, LIGHT_THEME } from '../theme/theme';
+import {
+  Currency,
+  Language,
+  ThemeMode,
+  Transaction,
+  User,
+  WalletBalance,
+  WalletId,
+} from '../types';
+
+const KEYS = {
+  theme: '@jzdanakam_theme',
+  lang: '@jzdanakam_lang',
+  onboarded: '@jzdanakam_onboarded',
+  activeUser: '@jzdanakam_active_user',
+  driveToken: '@jzdanakam_drive_token',
+  driveEmail: '@jzdanakam_drive_email',
+  googleClientId: '@jzdanakam_google_client_id',
+};
+
+interface AppContextValue {
+  ready: boolean;
+  theme: AppTheme;
+  themeMode: ThemeMode;
+  toggleTheme: () => void;
+  setThemeMode: (mode: ThemeMode) => void;
+  language: Language;
+  setLanguage: (lang: Language) => void;
+  rtl: boolean;
+  t: (key: TranslationKeys) => string;
+  hasSeenOnboarding: boolean;
+  completeOnboarding: () => void;
+  user: User | null;
+  savedUsers: User[];
+  wallets: WalletBalance[];
+  transactions: Transaction[];
+  signIn: (username: string, password: string) => Promise<void>;
+  signUp: (fullName: string, username: string, password: string) => Promise<void>;
+  quickSelectUser: (user: User) => Promise<void>;
+  signOut: () => Promise<void>;
+  refreshData: () => Promise<void>;
+  createRecord: (input: Omit<CreateTransactionInput, 'userId'>) => Promise<void>;
+  payDebt: (transactionId: string, amount: number) => Promise<void>;
+  removeTransaction: (transactionId: string) => Promise<void>;
+  updateWallet: (walletId: WalletId, balanceIQD: number, balanceUSD: number) => Promise<void>;
+  driveToken: string | null;
+  driveEmail: string | null;
+  googleClientId: string;
+  setGoogleClientId: (id: string) => void;
+  setDriveAuth: (token: string | null, email: string | null) => void;
+  formatMoney: (amount: number, currency: Currency) => string;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [ready, setReady] = useState(false);
+  const [themeMode, setThemeModeState] = useState<ThemeMode>('dark');
+  const [language, setLanguageState] = useState<Language>('ku');
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [savedUsers, setSavedUsers] = useState<User[]>([]);
+  const [wallets, setWallets] = useState<WalletBalance[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [driveToken, setDriveToken] = useState<string | null>(null);
+  const [driveEmail, setDriveEmail] = useState<string | null>(null);
+  const [googleClientId, setGoogleClientIdState] = useState('');
+
+  const loadUserData = useCallback(async (userId: string) => {
+    const [w, tx] = await Promise.all([getUserWallets(userId), getUserTransactions(userId)]);
+    setWallets(w);
+    setTransactions(tx);
+  }, []);
+
+  const refreshSavedUsers = useCallback(async () => {
+    const all = await listUsers();
+    setSavedUsers(all);
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [savedTheme, savedLang, savedOnboard, savedUserId, dToken, dEmail, clientId] =
+          await Promise.all([
+            AsyncStorage.getItem(KEYS.theme),
+            AsyncStorage.getItem(KEYS.lang),
+            AsyncStorage.getItem(KEYS.onboarded),
+            AsyncStorage.getItem(KEYS.activeUser),
+            AsyncStorage.getItem(KEYS.driveToken),
+            AsyncStorage.getItem(KEYS.driveEmail),
+            AsyncStorage.getItem(KEYS.googleClientId),
+          ]);
+
+        if (savedTheme === 'light' || savedTheme === 'dark') setThemeModeState(savedTheme);
+        if (savedLang === 'ku' || savedLang === 'ar' || savedLang === 'en') {
+          setLanguageState(savedLang);
+        }
+        if (savedOnboard === 'true') setHasSeenOnboarding(true);
+        if (dToken) setDriveToken(dToken);
+        if (dEmail) setDriveEmail(dEmail);
+        if (clientId) setGoogleClientIdState(clientId);
+
+        await refreshSavedUsers();
+
+        if (savedUserId) {
+          const found = await getUserById(savedUserId);
+          if (found) {
+            setUser(found);
+            await loadUserData(found.id);
+          }
+        }
+      } finally {
+        setReady(true);
+      }
+    })();
+  }, [loadUserData, refreshSavedUsers]);
+
+  const setThemeMode = useCallback((mode: ThemeMode) => {
+    setThemeModeState(mode);
+    AsyncStorage.setItem(KEYS.theme, mode);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeMode(themeMode === 'dark' ? 'light' : 'dark');
+  }, [themeMode, setThemeMode]);
+
+  const setLanguage = useCallback((lang: Language) => {
+    setLanguageState(lang);
+    AsyncStorage.setItem(KEYS.lang, lang);
+  }, []);
+
+  const completeOnboarding = useCallback(() => {
+    setHasSeenOnboarding(true);
+    AsyncStorage.setItem(KEYS.onboarded, 'true');
+  }, []);
+
+  const signIn = useCallback(
+    async (username: string, password: string) => {
+      const loggedIn = await authenticateUser(username, password);
+      setUser(loggedIn);
+      await AsyncStorage.setItem(KEYS.activeUser, loggedIn.id);
+      await loadUserData(loggedIn.id);
+    },
+    [loadUserData]
+  );
+
+  const signUp = useCallback(
+    async (fullName: string, username: string, password: string) => {
+      const created = await createUserAccount(fullName, username, password);
+      setUser(created);
+      await AsyncStorage.setItem(KEYS.activeUser, created.id);
+      await refreshSavedUsers();
+      await loadUserData(created.id);
+    },
+    [loadUserData, refreshSavedUsers]
+  );
+
+  const quickSelectUser = useCallback(
+    async (selected: User) => {
+      setUser(selected);
+      await AsyncStorage.setItem(KEYS.activeUser, selected.id);
+      await loadUserData(selected.id);
+    },
+    [loadUserData]
+  );
+
+  const signOut = useCallback(async () => {
+    setUser(null);
+    setWallets([]);
+    setTransactions([]);
+    await AsyncStorage.removeItem(KEYS.activeUser);
+  }, []);
+
+  const refreshData = useCallback(async () => {
+    if (!user) return;
+    await loadUserData(user.id);
+  }, [user, loadUserData]);
+
+  const createRecord = useCallback(
+    async (input: Omit<CreateTransactionInput, 'userId'>) => {
+      if (!user) return;
+      await addTransaction({ ...input, userId: user.id });
+      await loadUserData(user.id);
+    },
+    [user, loadUserData]
+  );
+
+  const payDebt = useCallback(
+    async (transactionId: string, amount: number) => {
+      if (!user) return;
+      await recordDebtPayment(user.id, transactionId, amount);
+      await loadUserData(user.id);
+    },
+    [user, loadUserData]
+  );
+
+  const removeTransaction = useCallback(
+    async (transactionId: string) => {
+      if (!user) return;
+      await deleteTransaction(user.id, transactionId);
+      await loadUserData(user.id);
+    },
+    [user, loadUserData]
+  );
+
+  const updateWallet = useCallback(
+    async (walletId: WalletId, balanceIQD: number, balanceUSD: number) => {
+      if (!user) return;
+      await setWalletBalance(user.id, walletId, balanceIQD, balanceUSD);
+      await loadUserData(user.id);
+    },
+    [user, loadUserData]
+  );
+
+  const setGoogleClientId = useCallback((id: string) => {
+    setGoogleClientIdState(id);
+    AsyncStorage.setItem(KEYS.googleClientId, id);
+  }, []);
+
+  const setDriveAuth = useCallback((token: string | null, email: string | null) => {
+    setDriveToken(token);
+    setDriveEmail(email);
+    if (token) AsyncStorage.setItem(KEYS.driveToken, token);
+    else AsyncStorage.removeItem(KEYS.driveToken);
+    if (email) AsyncStorage.setItem(KEYS.driveEmail, email);
+    else AsyncStorage.removeItem(KEYS.driveEmail);
+  }, []);
+
+  const t = useCallback(
+    (key: TranslationKeys): string => {
+      return translations[language][key] ?? translations.en[key];
+    },
+    [language]
+  );
+
+  const formatMoney = useCallback((amount: number, currency: Currency): string => {
+    const abs = Math.abs(amount);
+    const formatted =
+      currency === 'IQD'
+        ? Math.round(abs).toLocaleString('en-US')
+        : abs.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    const sign = amount < 0 ? '-' : '';
+    return currency === 'IQD' ? `${sign}${formatted} IQD` : `${sign}$${formatted}`;
+  }, []);
+
+  const theme = themeMode === 'dark' ? DARK_THEME : LIGHT_THEME;
+  const rtl = isRTL(language);
+
+  return (
+    <AppContext.Provider
+      value={{
+        ready,
+        theme,
+        themeMode,
+        toggleTheme,
+        setThemeMode,
+        language,
+        setLanguage,
+        rtl,
+        t,
+        hasSeenOnboarding,
+        completeOnboarding,
+        user,
+        savedUsers,
+        wallets,
+        transactions,
+        signIn,
+        signUp,
+        quickSelectUser,
+        signOut,
+        refreshData,
+        createRecord,
+        payDebt,
+        removeTransaction,
+        updateWallet,
+        driveToken,
+        driveEmail,
+        googleClientId,
+        setGoogleClientId,
+        setDriveAuth,
+        formatMoney,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+}
