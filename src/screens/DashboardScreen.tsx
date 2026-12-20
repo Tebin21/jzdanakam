@@ -99,12 +99,14 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
   }, [dayOffset, dayNames, rtl]);
 
   useEffect(() => {
+    if (!showDateFilter) return;
     const centerIndex = 13; // centers the 5-day window around today
     const x = centerIndex * (dayItemWidth + 6);
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       dateScrollRef.current?.scrollTo({ x, animated: false });
-    }, 50);
-  }, [dayItemWidth, dayOffset, rtl]);
+    }, 40);
+    return () => clearTimeout(timer);
+  }, [dayItemWidth, dayOffset, rtl, showDateFilter]);
 
   const filteredTransactions = useMemo(() => {
     if (!selectedDateKey) return transactions;
@@ -260,6 +262,13 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
               showsHorizontalScrollIndicator={false}
               snapToInterval={dayItemWidth + 6}
               decelerationRate="fast"
+              onLayout={() => {
+                const centerIndex = 13;
+                dateScrollRef.current?.scrollTo({
+                  x: centerIndex * (dayItemWidth + 6),
+                  animated: false,
+                });
+              }}
               contentContainerStyle={styles.fiveDayRow}
             >
               {calendarDays.map((day) => {
