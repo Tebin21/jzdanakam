@@ -390,7 +390,10 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
     return Math.max(0, effectiveLimit - userQuota.aiUsedCount);
   }, [effectiveLimit, userQuota.aiUsedCount]);
 
-  const isGloballyEnabled = Boolean(aiConfig?.aiEnabled && aiConfig?.apiKey && userQuota.aiEnabled);
+  const hasUnlimitedAi = userQuota.aiLimit === -1;
+  const isGloballyEnabled = Boolean(
+    aiConfig?.aiEnabled && aiConfig?.apiKey && (userQuota.aiEnabled || hasUnlimitedAi)
+  );
   const isLimitReached = isGloballyEnabled && remaining <= 0;
   const supportPhone = aiConfig?.supportPhone || '0708229696';
 
