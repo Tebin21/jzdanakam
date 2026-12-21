@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -60,53 +59,67 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [showDateFilter, setShowDateFilter] = useState(false);
   const [nowTime, setNowTime] = useState(() => new Date());
-  const [showBexdreSplash, setShowBexdreSplash] = useState(false);
+  const [bexdreExpanded, setBexdreExpanded] = useState(false);
   const dateScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [splashOpacity] = useState(() => new Animated.Value(0));
-  const [splashScale] = useState(() => new Animated.Value(0.86));
+  const pillWidth = useState(() => new Animated.Value(40))[0];
+  const wordmarkOpacity = useState(() => new Animated.Value(0))[0];
+  const iconOpacity = useState(() => new Animated.Value(1))[0];
   const splashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const closeBexdreSplash = () => {
+  const collapseBexdrePill = () => {
     if (splashTimerRef.current) {
       clearTimeout(splashTimerRef.current);
       splashTimerRef.current = null;
     }
+    setBexdreExpanded(false);
     Animated.parallel([
-      Animated.timing(splashOpacity, {
+      Animated.timing(wordmarkOpacity, {
         toValue: 0,
-        duration: 280,
-        useNativeDriver: true,
+        duration: 160,
+        useNativeDriver: false,
       }),
-      Animated.timing(splashScale, {
-        toValue: 0.92,
-        duration: 280,
-        useNativeDriver: true,
+      Animated.timing(pillWidth, {
+        toValue: 40,
+        duration: 240,
+        useNativeDriver: false,
       }),
-    ]).start(() => setShowBexdreSplash(false));
+      Animated.timing(iconOpacity, {
+        toValue: 1,
+        duration: 240,
+        useNativeDriver: false,
+      }),
+    ]).start();
   };
 
-  const openBexdreSplash = () => {
+  const toggleBexdrePill = () => {
+    if (bexdreExpanded) {
+      collapseBexdrePill();
+      return;
+    }
     if (splashTimerRef.current) {
       clearTimeout(splashTimerRef.current);
     }
-    splashOpacity.setValue(0);
-    splashScale.setValue(0.86);
-    setShowBexdreSplash(true);
+    setBexdreExpanded(true);
     Animated.parallel([
-      Animated.timing(splashOpacity, {
+      Animated.timing(iconOpacity, {
+        toValue: 0,
+        duration: 140,
+        useNativeDriver: false,
+      }),
+      Animated.spring(pillWidth, {
+        toValue: 148,
+        friction: 8,
+        tension: 70,
+        useNativeDriver: false,
+      }),
+      Animated.timing(wordmarkOpacity, {
         toValue: 1,
         duration: 260,
-        useNativeDriver: true,
-      }),
-      Animated.spring(splashScale, {
-        toValue: 1,
-        friction: 7,
-        tension: 65,
-        useNativeDriver: true,
+        useNativeDriver: false,
       }),
     ]).start();
     splashTimerRef.current = setTimeout(() => {
-      closeBexdreSplash();
+      collapseBexdrePill();
     }, 5000);
   };
 
@@ -225,15 +238,36 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
           </View>
 
           <View style={[styles.headerActionsRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <Pressable
-              onPress={openBexdreSplash}
-              style={[styles.themeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
-            >
-              <Image
-                source={require('../../assets/greenlogo.png')}
-                style={{ width: 22, height: 22 }}
-                resizeMode="contain"
-              />
+            <Pressable onPress={toggleBexdrePill}>
+              <Animated.View
+                style={[
+                  styles.bexdreInlinePill,
+                  {
+                    width: pillWidth,
+                    backgroundColor: theme.glassBg,
+                    borderColor: bexdreExpanded ? theme.primary : theme.glassBorder,
+                  },
+                ]}
+              >
+                <Animated.View style={[styles.bexdrePillCenter, { opacity: iconOpacity }]}>
+                  <Image
+                    source={require('../../assets/greenlogo.png')}
+                    style={{ width: 22, height: 22 }}
+                    resizeMode="contain"
+                  />
+                </Animated.View>
+                <Animated.View style={[styles.bexdrePillCenter, { opacity: wordmarkOpacity }]}>
+                  <Image
+                    source={
+                      themeMode === 'dark'
+                        ? require('../../assets/bexdrelogo-light.png')
+                        : require('../../assets/bexdrelogo-dark.png')
+                    }
+                    style={{ width: 118, height: 26 }}
+                    resizeMode="contain"
+                  />
+                </Animated.View>
+              </Animated.View>
             </Pressable>
 
             <Pressable
@@ -568,39 +602,6 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
           ))
         )}
       </ResponsiveContainer>
-
-      <Modal
-        visible={showBexdreSplash}
-        transparent
-        animationType="none"
-        statusBarTranslucent
-        onRequestClose={closeBexdreSplash}
-      >
-        <Pressable onPress={closeBexdreSplash} style={styles.splashBackdropPressable}>
-          <Animated.View
-            style={[
-              styles.splashOverlay,
-              {
-                opacity: splashOpacity,
-                backgroundColor:
-                  themeMode === 'dark' ? 'rgba(6, 10, 18, 0.94)' : 'rgba(248, 250, 252, 0.95)',
-              },
-            ]}
-          >
-            <Animated.View style={{ transform: [{ scale: splashScale }], alignItems: 'center' }}>
-              <Image
-                source={
-                  themeMode === 'dark'
-                    ? require('../../assets/bexdrelogo-light.png')
-                    : require('../../assets/bexdrelogo-dark.png')
-                }
-                style={styles.splashLogo}
-                resizeMode="contain"
-              />
-            </Animated.View>
-          </Animated.View>
-        </Pressable>
-      </Modal>
     </ScrollView>
   );
 };
@@ -640,18 +641,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  splashBackdropPressable: {
-    flex: 1,
+  bexdreInlinePill: {
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  splashOverlay: {
-    flex: 1,
+  bexdrePillCenter: {
+    position: 'absolute',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 28,
-  },
-  splashLogo: {
-    width: 280,
-    height: 68,
   },
   dateFilterCard: {
     marginBottom: 14,
