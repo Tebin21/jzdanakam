@@ -17,7 +17,6 @@ import * as AuthSession from 'expo-auth-session';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import {
-  Banknote,
   Check,
   ChevronDown,
   ChevronUp,
@@ -25,23 +24,27 @@ import {
   CloudDownload,
   CloudUpload,
   Download,
-  FileJson,
-  FileText,
-  Globe,
-  HelpCircle,
-  LogOut,
-  MessageSquarePlus,
-  Moon,
-  Palette,
   Play,
-  PlayCircle,
   Send,
-  Smartphone,
-  Sun,
-  LifeBuoy,
-  Trash2,
   Upload,
 } from 'lucide-react-native';
+import {
+  MxCurrency,
+  MxFaq,
+  MxFeedback,
+  MxGlobe,
+  MxJsonFile,
+  MxLogout,
+  MxMobile,
+  MxMoon,
+  MxPalette,
+  MxSun,
+  MxSupport,
+  MxTerms,
+  MxTrash,
+  MxVideoPlay,
+  MxWallet,
+} from '../components/MxIcons';
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground, ResponsiveContainer } from '../components/LiquidGlass';
 import {
@@ -466,9 +469,9 @@ export const SettingsScreen: React.FC = () => {
           >
             <View style={[styles.menuIconBadge, { backgroundColor: theme.warningSoft }]}>
               {themeMode === 'dark' ? (
-                <Moon size={18} color={theme.warning} />
+                <MxMoon size={18} color={theme.warning} />
               ) : (
-                <Sun size={18} color={theme.warning} />
+                <MxSun size={18} color={theme.warning} />
               )}
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
@@ -493,7 +496,7 @@ export const SettingsScreen: React.FC = () => {
                   },
                 ]}
               >
-                <Sun size={16} color={themeMode === 'light' ? '#FFFFFF' : theme.text} />
+                <MxSun size={16} color={themeMode === 'light' ? '#FFFFFF' : theme.text} />
                 <Text
                   style={{
                     color: themeMode === 'light' ? '#FFFFFF' : theme.text,
@@ -515,7 +518,7 @@ export const SettingsScreen: React.FC = () => {
                   },
                 ]}
               >
-                <Moon size={16} color={themeMode === 'dark' ? '#FFFFFF' : theme.text} />
+                <MxMoon size={16} color={themeMode === 'dark' ? '#FFFFFF' : theme.text} />
                 <Text style={{ color: themeMode === 'dark' ? '#FFFFFF' : theme.text, fontFamily: FONTS.bold, fontSize: 13 }}>
                   {t('darkMode')}
                 </Text>
@@ -531,7 +534,7 @@ export const SettingsScreen: React.FC = () => {
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
             <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
-              <Palette size={18} color={theme.primary} />
+              <MxPalette size={18} color={theme.primary} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('themeColorsTitle')}
@@ -669,7 +672,7 @@ export const SettingsScreen: React.FC = () => {
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
             <View style={[styles.menuIconBadge, { backgroundColor: theme.infoSoft }]}>
-              <Globe size={18} color={theme.info} />
+              <MxGlobe size={18} color={theme.info} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('language')}
@@ -726,7 +729,7 @@ export const SettingsScreen: React.FC = () => {
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
             <View style={[styles.menuIconBadge, { backgroundColor: theme.successSoft }]}>
-              <Banknote size={18} color={theme.success} />
+              <MxCurrency size={18} color={theme.success} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {language === 'ar' ? 'عملة النظام' : language === 'en' ? 'System Currency' : 'دراوی سیستەم'}
@@ -805,7 +808,7 @@ export const SettingsScreen: React.FC = () => {
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
             <View style={[styles.menuIconBadge, { backgroundColor: '#6366F128' }]}>
-              <Banknote size={19} color="#818CF8" />
+              <MxWallet size={19} color="#818CF8" />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('managePayments')}
@@ -826,7 +829,7 @@ export const SettingsScreen: React.FC = () => {
                   { backgroundColor: theme.primarySoft, borderColor: theme.primary },
                 ]}
               >
-                <Banknote size={16} color={theme.primary} />
+                <MxCurrency size={16} color={theme.primary} />
                 <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 13 }}>
                   {t('onlyCashBtn')}
                 </Text>
@@ -852,7 +855,7 @@ export const SettingsScreen: React.FC = () => {
                       <Image source={logoSource} style={styles.settingPayLogo} resizeMode="cover" />
                     ) : (
                       <View style={[styles.settingCashBadge, { backgroundColor: `${meta.accent}24` }]}>
-                        <Banknote size={18} color={meta.accent} />
+                        <MxCurrency size={18} color={meta.accent} />
                       </View>
                     )}
                     <Text
@@ -1009,7 +1012,7 @@ export const SettingsScreen: React.FC = () => {
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
             <View style={[styles.menuIconBadge, { backgroundColor: '#10B98126' }]}>
-              <FileJson size={19} color="#34D399" />
+              <MxJsonFile size={19} color="#34D399" />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('localBackup')}
@@ -1062,7 +1065,7 @@ export const SettingsScreen: React.FC = () => {
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
             <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
-              <PlayCircle size={18} color={theme.primary} />
+              <MxVideoPlay size={18} color={theme.primary} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {language === 'ku' ? 'ڤیدیۆی فێرکاری' : language === 'ar' ? 'فيديوهات تعليمية' : 'Tutorial Videos'}
@@ -1160,7 +1163,7 @@ export const SettingsScreen: React.FC = () => {
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
             <View style={[styles.menuIconBadge, { backgroundColor: theme.successSoft }]}>
-              <LifeBuoy size={18} color={theme.success} />
+              <MxSupport size={18} color={theme.success} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {language === 'ku' ? 'یارمەتی و پشتگیری' : language === 'ar' ? 'المساعدة والدعم' : 'Help & Support'}
@@ -1241,7 +1244,7 @@ export const SettingsScreen: React.FC = () => {
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
             <View style={[styles.menuIconBadge, { backgroundColor: theme.infoSoft }]}>
-              <MessageSquarePlus size={18} color={theme.info} />
+              <MxFeedback size={18} color={theme.info} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {language === 'ku' ? 'پێشنیار و فیدباک' : language === 'ar' ? 'الاقتراحات والملاحظات' : 'Feedback & Suggestions'}
@@ -1322,7 +1325,7 @@ export const SettingsScreen: React.FC = () => {
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
             <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
-              <FileText size={18} color={theme.primary} />
+              <MxTerms size={18} color={theme.primary} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('termsBtn')}
@@ -1350,7 +1353,7 @@ export const SettingsScreen: React.FC = () => {
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
             <View style={[styles.menuIconBadge, { backgroundColor: theme.successSoft }]}>
-              <HelpCircle size={18} color={theme.success} />
+              <MxFaq size={18} color={theme.success} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('faqBtn')}
@@ -1478,7 +1481,7 @@ export const SettingsScreen: React.FC = () => {
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
             <View style={[styles.menuIconBadge, { backgroundColor: theme.infoSoft }]}>
-              <Smartphone size={18} color={theme.info} />
+              <MxMobile size={18} color={theme.info} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('aboutAppBtn')}
@@ -1528,7 +1531,7 @@ export const SettingsScreen: React.FC = () => {
           onPress={signOut}
           style={[styles.logoutBtn, { backgroundColor: theme.dangerSoft, borderColor: theme.danger }]}
         >
-          <LogOut size={18} color={theme.danger} />
+          <MxLogout size={18} color={theme.danger} />
           <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 15 }}>
             {t('logout')}
           </Text>
@@ -1549,7 +1552,7 @@ export const SettingsScreen: React.FC = () => {
           }}
           style={[styles.logoutBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder, marginTop: 10 }]}
         >
-          <Trash2 size={18} color={theme.textSecondary} />
+          <MxTrash size={18} color={theme.textSecondary} />
           <Text style={{ color: theme.textSecondary, fontFamily: FONTS.bold, fontSize: 15 }}>
             {t('deleteAccount')}
           </Text>
