@@ -318,10 +318,10 @@ export async function addTransaction(input: CreateTransactionInput): Promise<Tra
     ]
   );
 
-  // Update wallet balances based on transaction type
-  if (input.type === 'income' || input.type === 'debt_taken') {
+  // Update wallet balances based on transaction type (debts are kept separate from Cash until settled/paid)
+  if (input.type === 'income') {
     await adjustWalletBalance(input.userId, input.walletId, input.currency, input.amount);
-  } else if (input.type === 'expense' || input.type === 'debt_given') {
+  } else if (input.type === 'expense') {
     await adjustWalletBalance(input.userId, input.walletId, input.currency, -input.amount);
   } else if (input.type === 'transfer' && input.toWalletId) {
     await adjustWalletBalance(input.userId, input.walletId, input.currency, -input.amount);
@@ -388,17 +388,19 @@ export async function deleteTransaction(userId: string, transactionId: string): 
   );
   if (!row) return;
 
-  // Reverse wallet impact
+  // Reverse wallet impact (for debts, only settled payments affected the wallet)
   if (row.type === 'income') {
     await adjustWalletBalance(userId, row.walletId, row.currency, -row.amount);
   } else if (row.type === 'expense') {
     await adjustWalletBalance(userId, row.walletId, row.currency, row.amount);
   } else if (row.type === 'debt_given') {
-    const netOut = row.amount - row.settledAmount;
-    await adjustWalletBalance(userId, row.walletId, row.currency, netOut);
+    if (row.settledAmount > 0) {
+      await adjustWalletBalance(userId, row.walletId, row.currency, -row.settledAmount);
+    }
   } else if (row.type === 'debt_taken') {
-    const netIn = row.amount - row.settledAmount;
-    await adjustWalletBalance(userId, row.walletId, row.currency, -netIn);
+    if (row.settledAmount > 0) {
+      await adjustWalletBalance(userId, row.walletId, row.currency, row.settledAmount);
+    }
   } else if (row.type === 'transfer' && row.toWalletId) {
     await adjustWalletBalance(userId, row.walletId, row.currency, row.amount);
     await adjustWalletBalance(userId, row.toWalletId, row.currency, -row.amount);
@@ -419,17 +421,19 @@ export async function updateTransaction(
   );
   if (!row) return;
 
-  // 1. Reverse previous wallet impact
+  // 1. Reverse previous wallet impact (for debts, only settled payments affected the wallet)
   if (row.type === 'income') {
     await adjustWalletBalance(userId, row.walletId, row.currency, -row.amount);
   } else if (row.type === 'expense') {
     await adjustWalletBalance(userId, row.walletId, row.currency, row.amount);
   } else if (row.type === 'debt_given') {
-    const netOut = row.amount - row.settledAmount;
-    await adjustWalletBalance(userId, row.walletId, row.currency, netOut);
+    if (row.settledAmount > 0) {
+      await adjustWalletBalance(userId, row.walletId, row.currency, -row.settledAmount);
+    }
   } else if (row.type === 'debt_taken') {
-    const netIn = row.amount - row.settledAmount;
-    await adjustWalletBalance(userId, row.walletId, row.currency, -netIn);
+    if (row.settledAmount > 0) {
+      await adjustWalletBalance(userId, row.walletId, row.currency, row.settledAmount);
+    }
   } else if (row.type === 'transfer' && row.toWalletId) {
     await adjustWalletBalance(userId, row.walletId, row.currency, row.amount);
     await adjustWalletBalance(userId, row.toWalletId, row.currency, -row.amount);
@@ -447,9 +451,13 @@ export async function updateTransaction(
   } else if (updates.type === 'expense') {
     await adjustWalletBalance(userId, updates.walletId, updates.currency, -updates.amount);
   } else if (updates.type === 'debt_given') {
-    await adjustWalletBalance(userId, updates.walletId, updates.currency, -(updates.amount - nextSettled));
+    if (nextSettled > 0) {
+      await adjustWalletBalance(userId, updates.walletId, updates.currency, nextSettled);
+    }
   } else if (updates.type === 'debt_taken') {
-    await adjustWalletBalance(userId, updates.walletId, updates.currency, updates.amount - nextSettled);
+    if (nextSettled > 0) {
+      await adjustWalletBalance(userId, updates.walletId, updates.currency, -nextSettled);
+    }
   } else if (updates.type === 'transfer' && updates.toWalletId) {
     await adjustWalletBalance(userId, updates.walletId, updates.currency, -updates.amount);
     await adjustWalletBalance(userId, updates.toWalletId, updates.currency, updates.amount);
