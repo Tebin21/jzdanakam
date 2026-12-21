@@ -340,6 +340,9 @@
       color: var(--muted);
     }
     footer a { color: var(--primary); text-decoration: none; font-weight: 700; }
+    .bex-logo { height: 40px; width: auto; object-fit: contain; display: block; }
+    body.light .bex-logo-dark { display: none; }
+    body:not(.light) .bex-logo-light { display: none; }
 
     @media (max-width: 820px) {
       .hero { grid-template-columns: 1fr; padding: 24px 20px; text-align: center; }
@@ -458,7 +461,11 @@
     </section>
 
     <footer class="liquid-glass">
-      <span>© 2026 BexDre • Jzdanakam (جزدانەکەم)</span>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <img class="bex-logo bex-logo-dark" src="./bexdrelogo-dark.png" alt="BexDre" />
+        <img class="bex-logo bex-logo-light" src="./bexdrelogo-light.png" alt="BexDre" />
+        <span>© 2026 BexDre • Jzdanakam (جزدانەکەم)</span>
+      </div>
       <span><a href="./privacy.html" data-i18n="navPrivacy">مەرج و سیاسەتی پاراستنی نهێنی</a></span>
     </footer>
   </div>

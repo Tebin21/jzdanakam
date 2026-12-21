@@ -1229,13 +1229,17 @@ export const SettingsScreen: React.FC = () => {
           {openSection === 'about' && (
             <View style={styles.aboutInlineWrap}>
               <Image
-                source={require('../../assets/icon-ios.png')}
-                style={styles.aboutLogo}
-                resizeMode="cover"
+                source={
+                  themeMode === 'dark'
+                    ? require('../../assets/bexdrelogo-dark.png')
+                    : require('../../assets/bexdrelogo-light.png')
+                }
+                style={styles.bexdreLogoWide}
+                resizeMode="contain"
               />
               <View style={[styles.bexderyBadge, { backgroundColor: theme.primarySoft }]}>
                 <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 14 }}>
-                  Bexdery
+                  BexDre
                 </Text>
               </View>
               <Text style={[styles.aboutTitle, { color: theme.text }]}>
@@ -1339,6 +1343,18 @@ export const SettingsScreen: React.FC = () => {
             {t('deleteAccount')}
           </Text>
         </Pressable>
+
+        <View style={styles.bexdreFooterWrap}>
+          <Image
+            source={
+              themeMode === 'dark'
+                ? require('../../assets/bexdrelogo-dark.png')
+                : require('../../assets/bexdrelogo-light.png')
+            }
+            style={styles.bexdreFooterLogo}
+            resizeMode="contain"
+          />
+        </View>
       </ResponsiveContainer>
     </ScrollView>
   );
@@ -1577,6 +1593,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   aboutLogo: { width: 84, height: 84, borderRadius: 22, marginBottom: 12 },
+  bexdreLogoWide: { width: 190, height: 68, marginBottom: 10 },
+  bexdreFooterWrap: { alignItems: 'center', justifyContent: 'center', marginTop: 20, opacity: 0.9 },
+  bexdreFooterLogo: { width: 140, height: 48 },
   bexderyBadge: { paddingHorizontal: 14, paddingVertical: 5, borderRadius: 14, marginBottom: 10 },
   aboutTitle: { fontFamily: FONTS.bold, fontSize: 20, marginBottom: 4 },
   aboutSub: { fontFamily: FONTS.bold, fontSize: 13, marginBottom: 14, textAlign: 'center' },
