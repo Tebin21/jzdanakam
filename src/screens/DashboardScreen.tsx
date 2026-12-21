@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -58,7 +60,63 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [showDateFilter, setShowDateFilter] = useState(false);
   const [nowTime, setNowTime] = useState(() => new Date());
+  const [showBexdreSplash, setShowBexdreSplash] = useState(false);
   const dateScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [splashOpacity] = useState(() => new Animated.Value(0));
+  const [splashScale] = useState(() => new Animated.Value(0.86));
+  const splashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const closeBexdreSplash = () => {
+    if (splashTimerRef.current) {
+      clearTimeout(splashTimerRef.current);
+      splashTimerRef.current = null;
+    }
+    Animated.parallel([
+      Animated.timing(splashOpacity, {
+        toValue: 0,
+        duration: 280,
+        useNativeDriver: true,
+      }),
+      Animated.timing(splashScale, {
+        toValue: 0.92,
+        duration: 280,
+        useNativeDriver: true,
+      }),
+    ]).start(() => setShowBexdreSplash(false));
+  };
+
+  const openBexdreSplash = () => {
+    if (splashTimerRef.current) {
+      clearTimeout(splashTimerRef.current);
+    }
+    splashOpacity.setValue(0);
+    splashScale.setValue(0.86);
+    setShowBexdreSplash(true);
+    Animated.parallel([
+      Animated.timing(splashOpacity, {
+        toValue: 1,
+        duration: 260,
+        useNativeDriver: true,
+      }),
+      Animated.spring(splashScale, {
+        toValue: 1,
+        friction: 7,
+        tension: 65,
+        useNativeDriver: true,
+      }),
+    ]).start();
+    splashTimerRef.current = setTimeout(() => {
+      closeBexdreSplash();
+    }, 5000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (splashTimerRef.current) {
+        clearTimeout(splashTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => setNowTime(new Date()), 1000);
@@ -166,16 +224,29 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
             </Text>
           </View>
 
-          <Pressable
-            onPress={toggleTheme}
-            style={[styles.themeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
-          >
-            {themeMode === 'dark' ? (
-              <Sun size={18} color={theme.warning} />
-            ) : (
-              <Moon size={18} color={theme.primary} />
-            )}
-          </Pressable>
+          <View style={[styles.headerActionsRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <Pressable
+              onPress={openBexdreSplash}
+              style={[styles.themeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
+            >
+              <Image
+                source={require('../../assets/greenlogo.png')}
+                style={{ width: 22, height: 22 }}
+                resizeMode="contain"
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={toggleTheme}
+              style={[styles.themeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
+            >
+              {themeMode === 'dark' ? (
+                <Sun size={18} color={theme.warning} />
+              ) : (
+                <Moon size={18} color={theme.primary} />
+              )}
+            </Pressable>
+          </View>
         </View>
 
         {/* 5-Day Date Filter Bar (Shown only when Calendar icon is tapped) */}
@@ -497,6 +568,39 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
           ))
         )}
       </ResponsiveContainer>
+
+      <Modal
+        visible={showBexdreSplash}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        onRequestClose={closeBexdreSplash}
+      >
+        <Pressable onPress={closeBexdreSplash} style={styles.splashBackdropPressable}>
+          <Animated.View
+            style={[
+              styles.splashOverlay,
+              {
+                opacity: splashOpacity,
+                backgroundColor:
+                  themeMode === 'dark' ? 'rgba(6, 10, 18, 0.94)' : 'rgba(248, 250, 252, 0.95)',
+              },
+            ]}
+          >
+            <Animated.View style={{ transform: [{ scale: splashScale }], alignItems: 'center' }}>
+              <Image
+                source={
+                  themeMode === 'dark'
+                    ? require('../../assets/bexdrelogo-light.png')
+                    : require('../../assets/bexdrelogo-dark.png')
+                }
+                style={styles.splashLogo}
+                resizeMode="contain"
+              />
+            </Animated.View>
+          </Animated.View>
+        </Pressable>
+      </Modal>
     </ScrollView>
   );
 };
@@ -524,6 +628,10 @@ const styles = StyleSheet.create({
   },
   helloText: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 24 },
   userName: { fontFamily: FONTS.bold, fontSize: 17, lineHeight: 24 },
+  headerActionsRow: {
+    alignItems: 'center',
+    gap: 8,
+  },
   themeBtn: {
     width: 40,
     height: 40,
@@ -531,6 +639,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  splashBackdropPressable: {
+    flex: 1,
+  },
+  splashOverlay: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+  },
+  splashLogo: {
+    width: 280,
+    height: 68,
   },
   dateFilterCard: {
     marginBottom: 14,
