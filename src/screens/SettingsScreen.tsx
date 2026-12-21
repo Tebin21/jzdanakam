@@ -467,11 +467,11 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('appearance')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.warningSoft }]}>
+            <View style={styles.menuIconBadge}>
               {themeMode === 'dark' ? (
-                <MxMoon size={18} color={theme.warning} />
+                <MxMoon size={25} color={theme.warning} />
               ) : (
-                <MxSun size={18} color={theme.warning} />
+                <MxSun size={25} color={theme.warning} />
               )}
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
@@ -533,8 +533,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('colors')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
-              <MxPalette size={18} color={theme.primary} />
+            <View style={styles.menuIconBadge}>
+              <MxPalette size={25} color={theme.primary} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('themeColorsTitle')}
@@ -671,8 +671,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('language')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.infoSoft }]}>
-              <MxGlobe size={18} color={theme.info} />
+            <View style={styles.menuIconBadge}>
+              <MxGlobe size={25} color={theme.info} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('language')}
@@ -728,8 +728,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('currency')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.successSoft }]}>
-              <MxCurrency size={18} color={theme.success} />
+            <View style={styles.menuIconBadge}>
+              <MxCurrency size={25} color={theme.success} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {language === 'ar' ? 'عملة النظام' : language === 'en' ? 'System Currency' : 'دراوی سیستەم'}
@@ -807,8 +807,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('payments')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: '#6366F128' }]}>
-              <MxWallet size={19} color="#818CF8" />
+            <View style={styles.menuIconBadge}>
+              <MxWallet size={25} color="#818CF8" />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('managePayments')}
@@ -888,8 +888,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('drive')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.mode === 'dark' ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.06)' }]}>
-              <GoogleDriveIcon size={20} />
+            <View style={styles.menuIconBadge}>
+              <GoogleDriveIcon size={26} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('googleDriveSync')}
@@ -1011,8 +1011,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('local')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: '#10B98126' }]}>
-              <MxJsonFile size={19} color="#34D399" />
+            <View style={styles.menuIconBadge}>
+              <MxJsonFile size={25} color="#34D399" />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('localBackup')}
@@ -1064,8 +1064,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('tutorials')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
-              <MxVideoPlay size={18} color={theme.primary} />
+            <View style={styles.menuIconBadge}>
+              <MxVideoPlay size={25} color={theme.primary} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {language === 'ku' ? 'ڤیدیۆی فێرکاری' : language === 'ar' ? 'فيديوهات تعليمية' : 'Tutorial Videos'}
@@ -1162,8 +1162,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('help')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.successSoft }]}>
-              <MxSupport size={18} color={theme.success} />
+            <View style={styles.menuIconBadge}>
+              <MxSupport size={25} color={theme.success} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {language === 'ku' ? 'یارمەتی و پشتگیری' : language === 'ar' ? 'المساعدة والدعم' : 'Help & Support'}
@@ -1243,8 +1243,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('feedback')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.infoSoft }]}>
-              <MxFeedback size={18} color={theme.info} />
+            <View style={styles.menuIconBadge}>
+              <MxFeedback size={25} color={theme.info} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {language === 'ku' ? 'پێشنیار و فیدباک' : language === 'ar' ? 'الاقتراحات والملاحظات' : 'Feedback & Suggestions'}
@@ -1324,8 +1324,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('terms')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
-              <MxTerms size={18} color={theme.primary} />
+            <View style={styles.menuIconBadge}>
+              <MxTerms size={25} color={theme.primary} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('termsBtn')}
@@ -1352,8 +1352,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('faq')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.successSoft }]}>
-              <MxFaq size={18} color={theme.success} />
+            <View style={styles.menuIconBadge}>
+              <MxFaq size={25} color={theme.success} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('faqBtn')}
@@ -1416,17 +1416,10 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('about')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View
-              style={[
-                styles.menuIconBadge,
-                {
-                  backgroundColor: '#10B98122',
-                },
-              ]}
-            >
+            <View style={styles.menuIconBadge}>
               <Image
                 source={require('../../assets/greenlogo.png')}
-                style={{ width: 24, height: 24 }}
+                style={{ width: 28, height: 28 }}
                 resizeMode="contain"
               />
             </View>
@@ -1480,8 +1473,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('aboutApp')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.infoSoft }]}>
-              <MxMobile size={18} color={theme.info} />
+            <View style={styles.menuIconBadge}>
+              <MxMobile size={25} color={theme.info} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('aboutAppBtn')}
@@ -1531,7 +1524,7 @@ export const SettingsScreen: React.FC = () => {
           onPress={signOut}
           style={[styles.logoutBtn, { backgroundColor: theme.dangerSoft, borderColor: theme.danger }]}
         >
-          <MxLogout size={18} color={theme.danger} />
+          <MxLogout size={21} color={theme.danger} />
           <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 15 }}>
             {t('logout')}
           </Text>
@@ -1552,7 +1545,7 @@ export const SettingsScreen: React.FC = () => {
           }}
           style={[styles.logoutBtn, { backgroundColor: theme.inputBg, borderColor: theme.glassBorder, marginTop: 10 }]}
         >
-          <MxTrash size={18} color={theme.textSecondary} />
+          <MxTrash size={21} color={theme.textSecondary} />
           <Text style={{ color: theme.textSecondary, fontFamily: FONTS.bold, fontSize: 15 }}>
             {t('deleteAccount')}
           </Text>
