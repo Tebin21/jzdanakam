@@ -273,12 +273,58 @@ input:focus, textarea:focus, select:focus, .select-input:focus { border-color: v
 
 .user-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .badge { padding: 4px 10px; border-radius: 10px; font-size: 11px; font-weight: 800; }
-.badge.pro { background: rgba(252,211,77,0.18); color: var(--warning); }
+.badge.pro { background: rgba(252,211,77,0.22); color: var(--warning); border: 1px solid rgba(252,211,77,0.45); }
+.badge.ai-unlim { background: rgba(16,185,129,0.18); color: #34d399; border: 1px solid rgba(52,211,153,0.35); }
 .badge.active { background: rgba(74,222,128,0.18); color: var(--success); }
 .badge.suspended { background: rgba(251,113,133,0.18); color: var(--danger); }
 .badge.expired { background: rgba(148,163,184,0.2); color: var(--muted); }
 .badge.android { background: rgba(74,222,128,0.16); color: #4ade80; }
 .badge.ios { background: rgba(56,189,248,0.16); color: #38bdf8; }
+.user-card.pro-card {
+  border: 1.5px solid rgba(252, 211, 77, 0.5);
+  background: linear-gradient(135deg, rgba(252, 211, 77, 0.08), rgba(16, 185, 129, 0.04));
+  box-shadow: 0 8px 24px rgba(252, 211, 77, 0.08);
+}
+.user-card.expired-card {
+  border: 1.5px solid rgba(251, 113, 133, 0.45);
+}
+.upgrade-status-banner {
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.upgrade-status-banner.is-pro {
+  background: rgba(252, 211, 77, 0.14);
+  border: 1px solid rgba(252, 211, 77, 0.4);
+  color: var(--warning);
+}
+.upgrade-status-banner.is-exp {
+  background: rgba(251, 113, 133, 0.14);
+  border: 1px solid rgba(251, 113, 133, 0.4);
+  color: var(--danger);
+}
+.upgrade-status-banner.is-free {
+  background: var(--input);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.btn-notify {
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.14);
+  color: var(--warning);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
 
 /* Tutorial Video Frame */
 .tut-frame {

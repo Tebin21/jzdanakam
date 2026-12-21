@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   addTransaction,
@@ -44,6 +44,7 @@ import {
   refreshGoogleAccessToken,
   uploadBackupToDrive,
 } from '../services/googleDrive';
+import { getNotificationsSafe } from '../services/nativeModules';
 import { isRTL, TranslationKeys, translations } from '../i18n/translations';
 import { AppTheme, DARK_THEME, LIGHT_THEME } from '../theme/theme';
 import {
@@ -180,20 +181,108 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [systemCurrency, setSystemCurrencyState] = useState<Currency>('IQD');
   const [limitBlock, setLimitBlock] = useState<Extract<LimitCheckResult, { allowed: false }> | null>(null);
 
-  const loadUserData = useCallback(async (userId: string) => {
-    const [w, tx, cats, rems, plns] = await Promise.all([
-      getUserWallets(userId),
-      getUserTransactions(userId),
-      getUserCategories(userId),
-      getUserReminders(userId),
-      getUserPlans(userId),
-    ]);
-    setWallets(w);
-    setTransactions(tx);
-    setCategories(cats);
-    setReminders(rems);
-    setPlans(plns);
+  const syncRemoteNotificationsAndPolicy = useCallback(async (userId: string) => {
+    try {
+      const remotePolicy = await pullUserPolicyFromFirebase(userId);
+      if (!remotePolicy) return;
+      await updateUserAdminSettings(userId, {
+        isSuspended: remotePolicy.isSuspended,
+        dailyLimit: remotePolicy.dailyLimit,
+        totalLimit: remotePolicy.totalLimit,
+        planExpiresAt: remotePolicy.planExpiresAt,
+      });
+
+      const Notifications = getNotificationsSafe();
+
+      // 1. Instant admin notification (sent from Admin Panel)
+      if (remotePolicy.adminNotifId && remotePolicy.adminNotifBody) {
+        const seenKey = `last_admin_notif_${userId}`;
+        const lastSeen = await AsyncStorage.getItem(seenKey);
+        if (lastSeen !== remotePolicy.adminNotifId) {
+          await AsyncStorage.setItem(seenKey, remotePolicy.adminNotifId);
+          const title = remotePolicy.adminNotifTitle || 'ئاگاداری';
+          const body = remotePolicy.adminNotifBody;
+          if (Notifications) {
+            await Notifications.scheduleNotificationAsync({
+              content: { title: `🔔 ${title}`, body, sound: true },
+              trigger: null,
+            }).catch(() => {});
+          }
+          Alert.alert(title, body);
+        }
+      }
+
+      // 2. Automatic approaching-expiry notification
+      if (Notifications) {
+        const notifId = `plan-expiry-${userId}`;
+        await Notifications.cancelScheduledNotificationAsync(notifId).catch(() => {});
+        const notifyDays = remotePolicy.notifyBeforeDays ?? 3;
+        if (remotePolicy.planExpiresAt && notifyDays > 0) {
+          const expiryMs = new Date(remotePolicy.planExpiresAt).getTime();
+          const nowMs = Date.now();
+          if (!Number.isNaN(expiryMs) && expiryMs > nowMs) {
+            const daysLeft = Math.ceil((expiryMs - nowMs) / 86400000);
+            const msg =
+              remotePolicy.expiryNotifyMessage?.trim() ||
+              `ئاگاداری: تەنها ${daysLeft} ڕۆژ ماوە بۆ تەواوبوونی وادەی بەشداریکردنەکەت، تکایە نوێی بکەرەوە.`;
+            const triggerMs = expiryMs - notifyDays * 86400000;
+            if (triggerMs > nowMs + 60000) {
+              await Notifications.scheduleNotificationAsync({
+                identifier: notifId,
+                content: {
+                  title: '🔔 ئاگاداری بەسەرچوونی بەشداریکردن',
+                  body:
+                    remotePolicy.expiryNotifyMessage?.trim() ||
+                    `ئاگاداری: ${notifyDays} ڕۆژ ماوە بۆ تەواوبوونی وادەی بەشداریکردنەکەت.`,
+                  sound: true,
+                },
+                trigger: {
+                  type: Notifications.SchedulableTriggerInputTypes.DATE,
+                  date: new Date(triggerMs),
+                },
+              }).catch(() => {});
+            } else if (daysLeft <= notifyDays) {
+              const todayStr = new Date().toISOString().slice(0, 10);
+              const dailyKey = `expiry_warn_${userId}_${todayStr}`;
+              const alreadyWarned = await AsyncStorage.getItem(dailyKey);
+              if (!alreadyWarned) {
+                await AsyncStorage.setItem(dailyKey, '1');
+                await Notifications.scheduleNotificationAsync({
+                  content: {
+                    title: '🔔 ئاگاداری بەسەرچوونی بەشداریکردن',
+                    body: msg,
+                    sound: true,
+                  },
+                  trigger: null,
+                }).catch(() => {});
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // ignore background sync errors
+    }
   }, []);
+
+  const loadUserData = useCallback(
+    async (userId: string) => {
+      const [w, tx, cats, rems, plns] = await Promise.all([
+        getUserWallets(userId),
+        getUserTransactions(userId),
+        getUserCategories(userId),
+        getUserReminders(userId),
+        getUserPlans(userId),
+      ]);
+      setWallets(w);
+      setTransactions(tx);
+      setCategories(cats);
+      setReminders(rems);
+      setPlans(plns);
+      void syncRemoteNotificationsAndPolicy(userId);
+    },
+    [syncRemoteNotificationsAndPolicy]
+  );
 
   const refreshSavedUsers = useCallback(async () => {
     const all = await listUsers();

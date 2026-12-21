@@ -235,6 +235,12 @@ export async function pullUserPolicyFromFirebase(userId: string): Promise<{
   dailyLimit?: number;
   totalLimit?: number;
   planExpiresAt?: string | null;
+  notifyBeforeDays?: number;
+  expiryNotifyMessage?: string;
+  adminNotifId?: string;
+  adminNotifTitle?: string;
+  adminNotifBody?: string;
+  adminNotifAt?: string;
 } | null> {
   const cfg = await getFirebaseConfig();
   if (!cfg.projectId || !cfg.apiKey) return null;
@@ -250,6 +256,15 @@ export async function pullUserPolicyFromFirebase(userId: string): Promise<{
       dailyLimit: Number(f.dailyLimit?.integerValue ?? f.dailyLimit?.doubleValue ?? -1),
       totalLimit: Number(f.totalLimit?.integerValue ?? f.totalLimit?.doubleValue ?? -1),
       planExpiresAt: (f.planExpiresAt?.stringValue as string) || null,
+      notifyBeforeDays:
+        f.notifyBeforeDays?.integerValue !== undefined || f.notifyBeforeDays?.doubleValue !== undefined
+          ? Number(f.notifyBeforeDays?.integerValue ?? f.notifyBeforeDays?.doubleValue ?? 3)
+          : 3,
+      expiryNotifyMessage: (f.expiryNotifyMessage?.stringValue as string) || '',
+      adminNotifId: (f.adminNotifId?.stringValue as string) || '',
+      adminNotifTitle: (f.adminNotifTitle?.stringValue as string) || '',
+      adminNotifBody: (f.adminNotifBody?.stringValue as string) || '',
+      adminNotifAt: (f.adminNotifAt?.stringValue as string) || '',
     };
   } catch {
     return null;

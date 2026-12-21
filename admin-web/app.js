@@ -161,6 +161,9 @@ async function fetchUsers() {
         aiEnabled: f.aiEnabled?.booleanValue !== undefined ? Boolean(f.aiEnabled.booleanValue) : true,
         aiLimit: num('aiLimit'),
         aiUsedCount: num('aiUsedCount'),
+        notifyBeforeDays: f.notifyBeforeDays?.integerValue !== undefined || f.notifyBeforeDays?.doubleValue !== undefined ? num('notifyBeforeDays', 3) : 3,
+        expiryNotifyMessage: str('expiryNotifyMessage'),
+        adminNotifAt: str('adminNotifAt'),
         wallets,
         surveyAnswers,
       };
@@ -350,7 +353,15 @@ function renderAll() {
   });
   el('expiringCount').textContent = expiring.length;
   el('expiringList').innerHTML = expiring.length
-    ? expiring.map((u) => `<div class="mini-item"><span><strong>${esc(u.fullName)}</strong> (@${esc(u.username)})</span><span class="badge pro">${getDaysLeft(u.planExpiresAt)} ڕۆژ ماوە</span></div>`).join('')
+    ? expiring.map((u) => `
+        <div class="mini-item">
+          <span><strong>${esc(u.fullName)}</strong> (@${esc(u.username)})</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="badge pro">${getDaysLeft(u.planExpiresAt)} ڕۆژ ماوە</span>
+            <button type="button" class="btn-notify" onclick="sendUserExpiryNotification('${esc(u.id)}')">🔔 ناردن</button>
+          </div>
+        </div>
+      `).join('')
     : `<div class="muted">هیچ ئەکاونتێک لە ٧ ڕۆژی داهاتوودا بەسەرناچێت</div>`;
 
   const recent = [...users].sort((a, b) => (b.lastLoginAt || '').localeCompare(a.lastLoginAt || '')).slice(0, 8);
@@ -397,7 +408,14 @@ function renderAll() {
         const isExp = u.planExpiresAt && new Date(u.planExpiresAt).getTime() <= now;
         const daysLeft = getDaysLeft(u.planExpiresAt);
         const badgeCls = u.isSuspended ? 'suspended' : isPro ? 'pro' : isExp ? 'expired' : 'active';
-        const badgeTxt = u.isSuspended ? 'ڕاگیراو' : isPro ? `Pro (${daysLeft}ڕ)` : isExp ? 'بەسەرچوو' : 'چالاک';
+        const badgeTxt = u.isSuspended
+          ? 'ڕاگیراو'
+          : isPro
+          ? `👑 بەرزکراوەتەوە (${daysLeft} ڕۆژ)`
+          : isExp
+          ? '⏰ بەسەرچوو'
+          : 'خۆڕایی (چالاک)';
+        const cardExtraCls = !u.isSuspended && isPro ? 'pro-card' : !u.isSuspended && isExp ? 'expired-card' : '';
         const usagePct = u.dailyLimit > 0 ? Math.min(100, Math.round((u.todayCount / u.dailyLimit) * 100)) : 20;
 
         const wChips = Object.entries(u.wallets || {})
@@ -412,15 +430,22 @@ function renderAll() {
             ? `<span class="badge ios">🍎 iOS${u.osVersion ? ' ' + esc(u.osVersion) : ''}</span>`
             : `<span class="badge expired">📱 نادیار</span>`;
 
+        const aiUnlimBadge = u.aiLimit === -1 ? `<span class="badge ai-unlim">✨ AI بێسنوور</span>` : '';
+
         return `
-          <div class="glass-card user-card">
+          <div class="glass-card user-card ${cardExtraCls}">
             <div class="user-head">
               <div class="user-meta">
                 <strong>${esc(u.fullName)} <span class="muted">@${esc(u.username)}</span></strong>
-                <span class="muted small-txt">${u.planExpiresAt ? 'بەسەرچوون: ' + u.planExpiresAt.slice(0, 10) : 'پلان: خۆڕایی'} ${u.adminNote ? '• ' + esc(u.adminNote) : ''}</span>
+                <span class="muted small-txt">${
+                  u.planExpiresAt
+                    ? `بەسەرچوون: ${u.planExpiresAt.slice(0, 10)}${u.paidAmount ? ` • پارە: ${Number(u.paidAmount).toLocaleString('en-US')} IQD` : ''}${u.notifyBeforeDays > 0 ? ` • 🔔 ${u.notifyBeforeDays} ڕۆژ پێشتر` : ''}`
+                    : 'پلان: خۆڕایی'
+                } ${u.adminNote ? '• ' + esc(u.adminNote) : ''}</span>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 ${osBadge}
+                ${aiUnlimBadge}
                 <span class="badge ${badgeCls}">${badgeTxt}</span>
               </div>
             </div>
@@ -437,6 +462,7 @@ function renderAll() {
             <div class="user-actions">
               <button class="btn-pill" onclick="openUserModal('${esc(u.id)}')">بەرزکردنەوە / دەستکاری</button>
               <button class="btn-ghost" onclick="quickRenew('${esc(u.id)}', 30)">+30 ڕۆژ</button>
+              ${u.planExpiresAt ? `<button class="btn-notify" onclick="sendUserExpiryNotification('${esc(u.id)}')">🔔 نۆتیفیکەیشن</button>` : ''}
               <button class="btn-danger" onclick="toggleSuspend('${esc(u.id)}')">${u.isSuspended ? 'چالاککردن' : 'ڕاگرتن'}</button>
               <button class="btn-ghost" onclick="removeUser('${esc(u.id)}')" title="سڕینەوە">🗑️</button>
             </div>
@@ -470,6 +496,19 @@ window.openUserModal = (id) => {
   editingUser = users.find((u) => u.id === id);
   if (!editingUser) return;
   el('modalUserTitle').textContent = `${editingUser.fullName} (@${editingUser.username})`;
+  const now = Date.now();
+  const isPro = editingUser.planExpiresAt && new Date(editingUser.planExpiresAt).getTime() > now;
+  const isExp = editingUser.planExpiresAt && new Date(editingUser.planExpiresAt).getTime() <= now;
+  const daysLeft = getDaysLeft(editingUser.planExpiresAt);
+  const statusEl = el('modalUpgradeStatus');
+  if (statusEl) {
+    statusEl.className = `upgrade-status-banner ${isPro ? 'is-pro' : isExp ? 'is-exp' : 'is-free'}`;
+    statusEl.innerHTML = isPro
+      ? `<span>👑 ئەم ئەکاونتە بەرزکراوەتەوە (Pro)</span><span>تا: ${editingUser.planExpiresAt.slice(0, 10)} (${daysLeft} ڕۆژ ماوە)</span>`
+      : isExp
+      ? `<span>⏰ وادەی بەرزکردنەوە بەسەرچووە</span><span>بەروار: ${editingUser.planExpiresAt.slice(0, 10)}</span>`
+      : `<span>پلانی ئێستا: خۆڕایی (Free)</span><span>بەرزنەکراوەتەوە</span>`;
+  }
   el('uDays').value = '30';
   el('uPaid').value = editingUser.paidAmount || '';
   el('uNote').value = editingUser.adminNote || '';
@@ -478,6 +517,13 @@ window.openUserModal = (id) => {
   el('uAiEnabled').checked = editingUser.aiEnabled !== false;
   el('uAiLimit').value = editingUser.aiLimit ?? 0;
   el('uAiUsed').value = editingUser.aiUsedCount ?? 0;
+  el('uNotifyBeforeDays').value = editingUser.notifyBeforeDays ?? 3;
+  el('uExpiryNotifyMsg').value =
+    editingUser.expiryNotifyMessage ||
+    'ئاگاداری: وادەی بەشداریکردنەکەت نزیک بووەتەوە لە تەواوبوون، تکایە نوێی بکەرەوە.';
+  el('uLastNotifAt').value = editingUser.adminNotifAt
+    ? editingUser.adminNotifAt.slice(0, 16).replace('T', ' ')
+    : 'هێشتا نەنێردراوە';
   el('userModal').classList.remove('hidden');
 };
 
@@ -724,6 +770,8 @@ el('saveUpgradeBtn').onclick = async () => {
   editingUser.aiEnabled = Boolean(el('uAiEnabled').checked);
   editingUser.aiLimit = parseInt(el('uAiLimit').value, 10) || 0;
   editingUser.aiUsedCount = Math.max(0, parseInt(el('uAiUsed').value, 10) || 0);
+  editingUser.notifyBeforeDays = Math.max(0, parseInt(el('uNotifyBeforeDays').value, 10) || 0);
+  editingUser.expiryNotifyMessage = el('uExpiryNotifyMsg').value.trim();
   editingUser.isCustomOverride = true;
   editingUser.isSuspended = false;
 
@@ -736,6 +784,8 @@ el('saveUpgradeBtn').onclick = async () => {
     aiEnabled: editingUser.aiEnabled,
     aiLimit: editingUser.aiLimit,
     aiUsedCount: editingUser.aiUsedCount,
+    notifyBeforeDays: editingUser.notifyBeforeDays,
+    expiryNotifyMessage: editingUser.expiryNotifyMessage,
     ...(editingUser.aiUsedCount === 0 ? { aiWindowStartAt: '' } : {}),
     isCustomOverride: true,
     isSuspended: false,
@@ -744,6 +794,47 @@ el('saveUpgradeBtn').onclick = async () => {
   renderAll();
   showToast('هەژمار بە سەرکەوتوویی بەرز کرایەوە');
 };
+
+window.sendUserExpiryNotification = async (id, customBody) => {
+  const u = users.find((x) => x.id === id);
+  if (!u) return;
+  const daysLeft = getDaysLeft(u.planExpiresAt);
+  const defaultBody =
+    daysLeft !== null && daysLeft >= 0
+      ? `ئاگاداری: تەنها ${daysLeft} ڕۆژ ماوە بۆ تەواوبوونی وادەی بەشداریکردنەکەت، تکایە نوێی بکەرەوە.`
+      : 'ئاگاداری: وادەی بەشداریکردنەکەت نزیک بووەتەوە لە تەواوبوون، تکایە نوێی بکەرەوە.';
+  const body = (customBody || u.expiryNotifyMessage || '').trim() || defaultBody;
+  const nowIso = new Date().toISOString();
+  const notifId = `notif_${Date.now()}`;
+  const title = 'ئاگاداری بەسەرچوونی بەشداریکردن';
+
+  await patchFirestore(`users/${u.id}`, {
+    adminNotifId: notifId,
+    adminNotifTitle: title,
+    adminNotifBody: body,
+    adminNotifAt: nowIso,
+  });
+  u.adminNotifAt = nowIso;
+  if (editingUser && editingUser.id === u.id && el('uLastNotifAt')) {
+    el('uLastNotifAt').value = nowIso.slice(0, 16).replace('T', ' ');
+  }
+  showToast(`🔔 نۆتیفیکەیشن نێردرا بۆ ${u.fullName}`);
+};
+
+if (el('sendUserNotifyBtn')) {
+  el('sendUserNotifyBtn').onclick = async () => {
+    if (!editingUser) return;
+    const msg = el('uExpiryNotifyMsg').value.trim();
+    const notifyDays = Math.max(0, parseInt(el('uNotifyBeforeDays').value, 10) || 0);
+    editingUser.notifyBeforeDays = notifyDays;
+    editingUser.expiryNotifyMessage = msg;
+    await patchFirestore(`users/${editingUser.id}`, {
+      notifyBeforeDays: notifyDays,
+      expiryNotifyMessage: msg,
+    });
+    await window.sendUserExpiryNotification(editingUser.id, msg);
+  };
+}
 
 el('removeProBtn').onclick = async () => {
   if (!editingUser) return;

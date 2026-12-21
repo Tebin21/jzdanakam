@@ -679,6 +679,7 @@
         <h3 id="modalUserTitle">بەرزکردنەوەی هەژمار</h3>
         <button id="closeModalBtn" class="btn-ghost">✕</button>
       </div>
+      <div id="modalUpgradeStatus" class="upgrade-status-banner is-free">پلانی خۆڕایی</div>
       <div class="preset-row">
         <button type="button" class="btn-pill day-preset" data-days="7">٧ ڕۆژ</button>
         <button type="button" class="btn-pill day-preset" data-days="30">٣٠ ڕۆژ</button>
@@ -716,9 +717,22 @@
           <input id="uAiEnabled" type="checkbox" checked style="width:16px;height:16px;" />
           <span>زیرەکی دەستکرد بۆ ئەم بەکارهێنەرە چالاک بێت</span>
         </label>
+        <div class="grid-2" style="margin-top:10px;">
+          <div>
+            <label>نۆتیفیکەیشن پێش بەسەرچوون (ڕۆژ)</label>
+            <input id="uNotifyBeforeDays" type="number" min="0" value="3" />
+          </div>
+          <div>
+            <label>دواین نۆتیفیکەیشنی نێردراو</label>
+            <input id="uLastNotifAt" type="text" readonly placeholder="هێشتا نەنێردراوە" />
+          </div>
+        </div>
+        <label style="margin-top:6px;">پەیامی نۆتیفیکەیشنی نزیکبوونەوەی وادە</label>
+        <input id="uExpiryNotifyMsg" type="text" placeholder="ئاگاداری: وادەی بەشداریکردنەکەت نزیک بووەتەوە لە تەواوبوون، تکایە نوێی بکەرەوە." />
       </div>
       <div class="modal-actions">
         <button id="saveUpgradeBtn" class="btn-primary">پاشەکەوت و بەرزکردنەوە</button>
+        <button id="sendUserNotifyBtn" type="button" class="btn-notify">🔔 ناردنی نۆتیفیکەیشنی ئاگادارکردنەوە ئێستا</button>
         <button id="removeProBtn" class="btn-danger">لابردنی مانگانە (Free)</button>
       </div>
     </div>
