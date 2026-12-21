@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { CheckCircle2, Trash2, X } from 'lucide-react-native';
+import { CheckCircle2, Pencil, Trash2 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { InlineAmountKeypad } from './InlineAmountKeypad';
 import { GlassCard, LiquidBackground, ModalHeaderBar } from './LiquidGlass';
@@ -19,10 +19,11 @@ import { Transaction } from '../types';
 interface Props {
   transaction: Transaction | null;
   onClose: () => void;
+  onEdit?: (tx: Transaction) => void;
 }
 
-export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose }) => {
-  const { theme, rtl, t, formatMoney, payDebt, removeTransaction } = useApp();
+export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose, onEdit }) => {
+  const { theme, rtl, language, t, formatMoney, payDebt, removeTransaction } = useApp();
   const [partialText, setPartialText] = useState('');
 
   if (!transaction) return null;
@@ -79,9 +80,27 @@ export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose }
                   {t(transaction.walletId)}
                 </Text>
               </View>
-              <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 12 }}>
+            </View>
+
+            <View style={styles.timeBox}>
+              <Text style={[styles.timeText, { color: theme.textMuted, textAlign: rtl ? 'right' : 'left' }]}>
+                {language === 'ar'
+                  ? 'وقت الإدخال: '
+                  : language === 'en'
+                  ? 'Created: '
+                  : 'کاتی داخڵکردن: '}
                 {new Date(transaction.createdAt).toLocaleString()}
               </Text>
+              {!!transaction.updatedAt && (
+                <Text style={[styles.timeText, { color: theme.primary, textAlign: rtl ? 'right' : 'left' }]}>
+                  {language === 'ar'
+                    ? 'آخر تعديل: '
+                    : language === 'en'
+                    ? 'Last edited: '
+                    : 'کاتی دەستکاریکردن: '}
+                  {new Date(transaction.updatedAt).toLocaleString()}
+                </Text>
+              )}
             </View>
 
             {!!transaction.personName && (
@@ -160,15 +179,34 @@ export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose }
             </GlassCard>
           )}
 
-          <Pressable
-            onPress={handleDelete}
-            style={[styles.deleteBtn, { backgroundColor: theme.dangerSoft, borderColor: theme.danger }]}
-          >
-            <Trash2 size={18} color={theme.danger} />
-            <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 15 }}>
-              {t('delete')}
-            </Text>
-          </Pressable>
+          <View style={[styles.actionRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            {onEdit && (
+              <Pressable
+                onPress={() => onEdit(transaction)}
+                style={[
+                  styles.editBtn,
+                  { backgroundColor: theme.primarySoft, borderColor: theme.primary },
+                ]}
+              >
+                <Pencil size={17} color={theme.primary} />
+                <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 15 }}>
+                  {language === 'ar' ? 'تعديل' : language === 'en' ? 'Edit' : 'دەستکاریکردن'}
+                </Text>
+              </Pressable>
+            )}
+            <Pressable
+              onPress={handleDelete}
+              style={[
+                styles.deleteBtn,
+                { flex: 1, backgroundColor: theme.dangerSoft, borderColor: theme.danger },
+              ]}
+            >
+              <Trash2 size={18} color={theme.danger} />
+              <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 15 }}>
+                {t('delete')}
+              </Text>
+            </Pressable>
+          </View>
         </ScrollView>
       </LiquidBackground>
     </Modal>
@@ -197,6 +235,19 @@ const styles = StyleSheet.create({
   amount: { fontFamily: FONTS.bold, fontSize: 30, marginBottom: 10 },
   metaRow: { alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  timeBox: { gap: 3, marginBottom: 6 },
+  timeText: { fontFamily: FONTS.regular, fontSize: 12 },
+  actionRow: { gap: 10 },
+  editBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
   infoBlock: { marginTop: 12 },
   infoLabel: { fontFamily: FONTS.bold, fontSize: 12, marginBottom: 4 },
   infoVal: { fontFamily: FONTS.bold, fontSize: 16 },

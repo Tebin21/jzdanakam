@@ -36,6 +36,7 @@ const MainAppShell: React.FC = () => {
   const [addType, setAddType] = useState<TransactionType>('expense');
   const [addWallet, setAddWallet] = useState<WalletId>('fib');
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
 
   if (!ready) {
@@ -154,12 +155,21 @@ const MainAppShell: React.FC = () => {
         visible={addOpen}
         initialType={addType}
         initialWallet={addWallet}
-        onClose={() => setAddOpen(false)}
+        editTransaction={editingTx}
+        onClose={() => {
+          setAddOpen(false);
+          setEditingTx(null);
+        }}
       />
 
       <TransactionDetailModal
         transaction={selectedTx}
         onClose={() => setSelectedTx(null)}
+        onEdit={(tx) => {
+          setSelectedTx(null);
+          setEditingTx(tx);
+          setAddOpen(true);
+        }}
       />
 
       <UpgradeLimitModal />

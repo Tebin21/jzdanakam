@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -19,12 +19,13 @@ import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground, ModalHeaderBar } from './LiquidGlass';
 import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
-import { Currency, TransactionType, WalletId } from '../types';
+import { Currency, Transaction, TransactionType, WalletId } from '../types';
 
 interface TransactionModalProps {
   visible: boolean;
   initialType?: TransactionType;
   initialWallet?: WalletId;
+  editTransaction?: Transaction | null;
   onClose: () => void;
 }
 
@@ -32,14 +33,17 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   visible,
   initialType = 'expense',
   initialWallet = 'fib',
+  editTransaction = null,
   onClose,
 }) => {
   const {
     theme,
     themeMode,
     rtl,
+    language,
     t,
     createRecord,
+    editRecord,
     categories,
     addCategory,
     removeCategory,
@@ -73,6 +77,32 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [note, setNote] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    const timer = setTimeout(() => {
+      if (editTransaction) {
+        setType(editTransaction.type);
+        setAmountText(String(editTransaction.amount));
+        setWalletId(editTransaction.walletId);
+        if (editTransaction.toWalletId) setToWalletId(editTransaction.toWalletId);
+        setCategory(editTransaction.category || 'catShopping');
+        setTitle(editTransaction.title || '');
+        setPersonName(editTransaction.personName || '');
+        setNote(editTransaction.note || '');
+        setPhotoUri(editTransaction.photoUri ?? null);
+      } else {
+        setType(!hasMultipleWallets && initialType === 'transfer' ? 'expense' : initialType);
+        setWalletId(enabledWallets.includes(initialWallet) ? initialWallet : enabledWallets[0] ?? 'cash');
+        setAmountText('');
+        setTitle('');
+        setPersonName('');
+        setNote('');
+        setPhotoUri(null);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [visible, editTransaction, initialType, initialWallet, hasMultipleWallets, enabledWallets]);
 
   const resetAndClose = () => {
     setAmountText('');
@@ -130,10 +160,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
     setSaving(true);
     try {
-      await createRecord({
+      const payload = {
         type,
         amount: parsedAmount,
-        currency,
+        currency: editTransaction ? editTransaction.currency : currency,
         walletId,
         toWalletId: type === 'transfer' ? toWalletId : null,
         category,
@@ -141,7 +171,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         note: note.trim(),
         personName: personName.trim(),
         photoUri,
-      });
+      };
+      if (editTransaction) {
+        await editRecord(editTransaction.id, payload);
+      } else {
+        await createRecord(payload);
+      }
       resetAndClose();
     } finally {
       setSaving(false);
@@ -199,7 +234,18 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             showsVerticalScrollIndicator={false}
           >
             <View style={{ marginHorizontal: -16 }}>
-              <ModalHeaderBar title={t('addRecord')} onClose={resetAndClose} />
+              <ModalHeaderBar
+                title={
+                  editTransaction
+                    ? language === 'ar'
+                      ? 'تعديل السجل'
+                      : language === 'en'
+                      ? 'Edit Record'
+                      : 'دەستکاریکردنی تۆمار'
+                    : t('addRecord')
+                }
+                onClose={resetAndClose}
+              />
             </View>
             {/* Transaction Type Chips: Row 1 (Expense/Income/Transfer) + Row 2 (Debts equally) */}
             <View style={{ gap: 8 }}>

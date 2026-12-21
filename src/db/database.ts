@@ -55,7 +55,8 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
       isSettled INTEGER NOT NULL DEFAULT 0,
       settledAmount REAL NOT NULL DEFAULT 0,
       dueDate TEXT,
-      createdAt TEXT NOT NULL
+      createdAt TEXT NOT NULL,
+      updatedAt TEXT
     );
     CREATE TABLE IF NOT EXISTS categories (
       id TEXT PRIMARY KEY NOT NULL,
@@ -99,6 +100,7 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
     'ALTER TABLE users ADD COLUMN adminNote TEXT NOT NULL DEFAULT ""',
     'ALTER TABLE users ADD COLUMN isCustomOverride INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE users ADD COLUMN recoveryEmail TEXT',
+    'ALTER TABLE transactions ADD COLUMN updatedAt TEXT',
   ];
   for (const sql of alterCols) {
     try {
@@ -403,6 +405,82 @@ export async function deleteTransaction(userId: string, transactionId: string): 
   }
 
   await db.runAsync('DELETE FROM transactions WHERE id = ? AND userId = ?', [transactionId, userId]);
+}
+
+export async function updateTransaction(
+  userId: string,
+  transactionId: string,
+  updates: Omit<CreateTransactionInput, 'userId'>
+): Promise<void> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<Omit<Transaction, 'isSettled'> & { isSettled: number }>(
+    'SELECT * FROM transactions WHERE id = ? AND userId = ?',
+    [transactionId, userId]
+  );
+  if (!row) return;
+
+  // 1. Reverse previous wallet impact
+  if (row.type === 'income') {
+    await adjustWalletBalance(userId, row.walletId, row.currency, -row.amount);
+  } else if (row.type === 'expense') {
+    await adjustWalletBalance(userId, row.walletId, row.currency, row.amount);
+  } else if (row.type === 'debt_given') {
+    const netOut = row.amount - row.settledAmount;
+    await adjustWalletBalance(userId, row.walletId, row.currency, netOut);
+  } else if (row.type === 'debt_taken') {
+    const netIn = row.amount - row.settledAmount;
+    await adjustWalletBalance(userId, row.walletId, row.currency, -netIn);
+  } else if (row.type === 'transfer' && row.toWalletId) {
+    await adjustWalletBalance(userId, row.walletId, row.currency, row.amount);
+    await adjustWalletBalance(userId, row.toWalletId, row.currency, -row.amount);
+  }
+
+  // 2. Apply updated wallet impact
+  const nextSettled = Math.min(row.settledAmount, updates.amount);
+  const nextIsSettled =
+    (updates.type === 'debt_given' || updates.type === 'debt_taken') && nextSettled >= updates.amount
+      ? 1
+      : 0;
+
+  if (updates.type === 'income') {
+    await adjustWalletBalance(userId, updates.walletId, updates.currency, updates.amount);
+  } else if (updates.type === 'expense') {
+    await adjustWalletBalance(userId, updates.walletId, updates.currency, -updates.amount);
+  } else if (updates.type === 'debt_given') {
+    await adjustWalletBalance(userId, updates.walletId, updates.currency, -(updates.amount - nextSettled));
+  } else if (updates.type === 'debt_taken') {
+    await adjustWalletBalance(userId, updates.walletId, updates.currency, updates.amount - nextSettled);
+  } else if (updates.type === 'transfer' && updates.toWalletId) {
+    await adjustWalletBalance(userId, updates.walletId, updates.currency, -updates.amount);
+    await adjustWalletBalance(userId, updates.toWalletId, updates.currency, updates.amount);
+  }
+
+  const updatedAt = new Date().toISOString();
+  await db.runAsync(
+    `UPDATE transactions SET
+      type = ?, amount = ?, currency = ?, walletId = ?, toWalletId = ?,
+      category = ?, title = ?, note = ?, personName = ?, photoUri = ?,
+      settledAmount = ?, isSettled = ?, dueDate = ?, updatedAt = ?
+     WHERE id = ? AND userId = ?`,
+    [
+      updates.type,
+      updates.amount,
+      updates.currency,
+      updates.walletId,
+      updates.toWalletId ?? null,
+      updates.category,
+      updates.title,
+      updates.note,
+      updates.personName,
+      updates.photoUri ?? null,
+      nextSettled,
+      nextIsSettled,
+      updates.dueDate ?? null,
+      updatedAt,
+      transactionId,
+      userId,
+    ]
+  );
 }
 
 const DEFAULT_CATEGORY_KEYS = [

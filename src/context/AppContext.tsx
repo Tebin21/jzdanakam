@@ -28,6 +28,7 @@ import {
   setWalletBalance,
   toggleUserPlanCompleted,
   toggleUserReminderDone,
+  updateTransaction,
   updateUserAdminSettings,
 } from '../db/database';
 import {
@@ -94,6 +95,7 @@ interface AppContextValue {
   deleteAccount: () => Promise<void>;
   refreshData: () => Promise<void>;
   createRecord: (input: Omit<CreateTransactionInput, 'userId'>) => Promise<void>;
+  editRecord: (transactionId: string, input: Omit<CreateTransactionInput, 'userId'>) => Promise<void>;
   payDebt: (transactionId: string, amount: number) => Promise<void>;
   removeTransaction: (transactionId: string) => Promise<void>;
   updateWallet: (walletId: WalletId, balanceIQD: number, balanceUSD: number) => Promise<void>;
@@ -380,6 +382,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [user, loadUserData]
   );
 
+  const editRecord = useCallback(
+    async (transactionId: string, input: Omit<CreateTransactionInput, 'userId'>) => {
+      if (!user) return;
+      await updateTransaction(user.id, transactionId, input);
+      await loadUserData(user.id);
+      syncCurrentUserToCloud(user.id);
+    },
+    [user, loadUserData, syncCurrentUserToCloud]
+  );
+
   const updateWallet = useCallback(
     async (walletId: WalletId, balanceIQD: number, balanceUSD: number) => {
       if (!user) return;
@@ -604,6 +616,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteAccount,
         refreshData,
         createRecord,
+        editRecord,
         payDebt,
         removeTransaction,
         updateWallet,

@@ -77,6 +77,7 @@ export interface Transaction {
   settledAmount: number;
   dueDate?: string | null;
   createdAt: string;
+  updatedAt?: string | null;
 }
 
 export interface CategoryItem {
