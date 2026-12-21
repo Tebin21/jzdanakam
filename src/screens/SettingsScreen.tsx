@@ -1417,18 +1417,13 @@ export const SettingsScreen: React.FC = () => {
               style={[
                 styles.menuIconBadge,
                 {
-                  backgroundColor:
-                    themeMode === 'dark' ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.06)',
+                  backgroundColor: '#10B98122',
                 },
               ]}
             >
               <Image
-                source={
-                  themeMode === 'dark'
-                    ? require('../../assets/bexdrelogo-light.png')
-                    : require('../../assets/bexdrelogo-dark.png')
-                }
-                style={{ width: 28, height: 28 }}
+                source={require('../../assets/greenlogo.png')}
+                style={{ width: 24, height: 24 }}
                 resizeMode="contain"
               />
             </View>
