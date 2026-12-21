@@ -32,7 +32,7 @@ interface TransactionModalProps {
 export const TransactionModal: React.FC<TransactionModalProps> = ({
   visible,
   initialType = 'expense',
-  initialWallet = 'fib',
+  initialWallet = 'cash',
   editTransaction = null,
   onClose,
 }) => {
