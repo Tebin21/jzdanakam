@@ -29,7 +29,6 @@ import {
   FileText,
   Globe,
   HelpCircle,
-  Info,
   LogOut,
   MessageSquarePlus,
   Moon,
@@ -1414,8 +1413,24 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('about')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.warningSoft }]}>
-              <Info size={18} color={theme.warning} />
+            <View
+              style={[
+                styles.menuIconBadge,
+                {
+                  backgroundColor:
+                    themeMode === 'dark' ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.06)',
+                },
+              ]}
+            >
+              <Image
+                source={
+                  themeMode === 'dark'
+                    ? require('../../assets/bexdrelogo-dark.png')
+                    : require('../../assets/bexdrelogo-light.png')
+                }
+                style={{ width: 24, height: 24 }}
+                resizeMode="contain"
+              />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('aboutBexderyBtn')}
