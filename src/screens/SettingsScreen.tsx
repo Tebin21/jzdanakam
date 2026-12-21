@@ -1425,10 +1425,10 @@ export const SettingsScreen: React.FC = () => {
               <Image
                 source={
                   themeMode === 'dark'
-                    ? require('../../assets/bexdrelogo-dark.png')
-                    : require('../../assets/bexdrelogo-light.png')
+                    ? require('../../assets/bexdrelogo-light.png')
+                    : require('../../assets/bexdrelogo-dark.png')
                 }
-                style={{ width: 24, height: 24 }}
+                style={{ width: 28, height: 28 }}
                 resizeMode="contain"
               />
             </View>
@@ -1447,8 +1447,8 @@ export const SettingsScreen: React.FC = () => {
               <Image
                 source={
                   themeMode === 'dark'
-                    ? require('../../assets/bexdrelogo-dark.png')
-                    : require('../../assets/bexdrelogo-light.png')
+                    ? require('../../assets/bexdrelogo-light.png')
+                    : require('../../assets/bexdrelogo-dark.png')
                 }
                 style={styles.bexdreLogoWide}
                 resizeMode="contain"
@@ -1564,8 +1564,8 @@ export const SettingsScreen: React.FC = () => {
           <Image
             source={
               themeMode === 'dark'
-                ? require('../../assets/bexdrelogo-dark.png')
-                : require('../../assets/bexdrelogo-light.png')
+                ? require('../../assets/bexdrelogo-light.png')
+                : require('../../assets/bexdrelogo-dark.png')
             }
             style={styles.bexdreFooterLogo}
             resizeMode="contain"
@@ -1809,9 +1809,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   aboutLogo: { width: 84, height: 84, borderRadius: 22, marginBottom: 12 },
-  bexdreLogoWide: { width: 190, height: 68, marginBottom: 10 },
-  bexdreFooterWrap: { alignItems: 'center', justifyContent: 'center', marginTop: 20, opacity: 0.9 },
-  bexdreFooterLogo: { width: 140, height: 48 },
+  bexdreLogoWide: { width: 260, height: 105, marginBottom: 10 },
+  bexdreFooterWrap: { alignItems: 'center', justifyContent: 'center', marginTop: 20, opacity: 0.92 },
+  bexdreFooterLogo: { width: 180, height: 64 },
   bexderyBadge: { paddingHorizontal: 14, paddingVertical: 5, borderRadius: 14, marginBottom: 10 },
   aboutTitle: { fontFamily: FONTS.bold, fontSize: 20, marginBottom: 4 },
   aboutSub: { fontFamily: FONTS.bold, fontSize: 13, marginBottom: 14, textAlign: 'center' },

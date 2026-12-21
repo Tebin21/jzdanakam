@@ -230,19 +230,19 @@ This app is not intended for children under 13. Please create a JSON or Google D
 
 export const ABOUT_BEXDERY: Record<Language, { title: string; subtitle: string; body: string }> = {
   ku: {
-    title: 'دەربارەی Bexdery',
-    subtitle: 'پەرەپێدانی ئەپلیکەیشن و چارەسەری دیجیتاڵی مۆدێرن',
-    body: 'ئەپلیکەیشنی جزدانەکەم (Jzdanakam) بە ستانداردێکی بەرز و دیزاینی مۆدێرنی Liquid Glass لەلایەن Bexdery پەرەی پێدراوە بۆ ڕێکخستنی حیساباتی کەسی، جزدانە ئەلیکترۆنییەکان (FIB, FastPay, Qi, AsiaPay)، قەرز، بیرخەرەوە، ڕاپۆرت و پلان دانان.\n\nوەشان: 1.0.0\nئامانجمان سادەیی، خێرایی و پاراستنی تەواوی نهێنی بەکارهێنەرانە.',
+    title: 'دەربارەی BexDre',
+    subtitle: 'ئەجێنسیی تەکنەلۆجیا، سیستەم و دیزاینی مۆدێرن',
+    body: 'BexDre ئەجێنسی و کۆمپانیایەکی تەکنەلۆجیی پێشەنگە کە بە ستافێکی تەواو بەهێز و پرۆفیشناڵ لە بواری ئەندازیاریی نەرمەکاڵا و دیزایندا خزمەتگوزارییە دیجیتاڵییە پێشکەوتووەکان پێشکەش دەکات:\n\n• پەرەپێدانی ئەپلیکەیشنی مۆبایل (iOS و Android) بە دیزاینی مۆدێرن و خێرایی بەرز\n• دروستکردنی سیستەمە پێشکەوتووەکانی بەڕێوەبردن، حیسابات و خاڵی فرۆشتن (POS)\n• دیزاین و پەرەپێدانی فرۆشگای ئەلیکترۆنی (E-Commerce) و وێبسایتی پرۆفیشناڵ\n• چارەسەر و پەیوەندییە تەکنەلۆجییەکان و ڕاوێژکاریی دیجیتاڵی\n• ئەجێنسیی تایبەت بە گرافیک دیزاین، براندینگ و ناسنامەی بینراو\n\nئەپلیکەیشنی جزدانەکەم (Jzdanakam • وەشانی 1.0.0) یەکێکە لە بەرهەمە تایبەتەکانی BexDre بۆ ئاسانکاری و پاراستنی نهێنی دارایی بەکارهێنەران.',
   },
   ar: {
-    title: 'حول Bexdery',
-    subtitle: 'تطوير التطبيقات والحلول الرقمية الحديثة',
-    body: 'تم تطوير تطبيق جزدانكم (Jzdanakam) بواسطة Bexdery بتصميم Liquid Glass العصري لإدارة الحسابات الشخصية والمحافظ الإلكترونية والديون والتقارير والتخطيط.\n\nالإصدار: 1.0.0',
+    title: 'حول BexDre',
+    subtitle: 'وكالة تقنية متكاملة للتطبيقات والأنظمة والتصميم',
+    body: 'BexDre وكالة تقنية متخصصة تضم فريقاً قوياً ومحترفاً في تطوير البرمجيات والتصميم الإبداعي لتقديم أحدث الحلول الرقمية:\n\n• تطوير تطبيقات الهواتف الذكية (iOS و Android) بأعلى معايير الأداء\n• أنظمة الإدارة والمحاسبة ونقاط البيع (POS)\n• منصات التجارة الإلكترونية (E-Commerce) والمواقع الاحترافية\n• الحلول التقنية والاستشارات التكنولوجية\n• وكالة متخصصة في التصميم الجرافيكي وبناء الهوية البصرية\n\nتطبيق جزداناكەم (Jzdanakam • الإصدار 1.0.0) هو أحد منتجات BexDre المصممة بعناية لخصوصية وسهولة إدارة أموالك.',
   },
   en: {
-    title: 'About Bexdery',
-    subtitle: 'Modern Mobile Apps & Digital Solutions',
-    body: 'Jzdanakam is crafted by Bexdery with a modern Apple Liquid Glass architecture for managing personal finances, digital wallets (FIB, FastPay, Qi, AsiaPay), debts, reminders, charts, and planning.\n\nVersion: 1.0.0\nBuilt for speed, clarity, and privacy.',
+    title: 'About BexDre',
+    subtitle: 'Full-Stack Tech Agency, Systems & Creative Design',
+    body: 'BexDre is a modern technology and creative agency powered by a strong, dedicated team of engineers and designers delivering end-to-end digital solutions:\n\n• Mobile App Development (iOS & Android) with fluid, high-speed interfaces\n• Enterprise Management, Accounting & Point-of-Sale (POS) Systems\n• E-Commerce Platforms & Custom Modern Websites\n• Technology Consulting, Integrations & Digital Infrastructure\n• Specialized Graphic Design, Branding & Visual Identity Agency\n\nJzdanakam (v1.0.0) is crafted by BexDre for clarity, speed, and complete financial privacy.',
   },
 };
 
