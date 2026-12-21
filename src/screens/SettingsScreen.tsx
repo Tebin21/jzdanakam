@@ -15,6 +15,7 @@ import {
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path } from 'react-native-svg';
 import {
   Banknote,
   Check,
@@ -23,8 +24,8 @@ import {
   Cloud,
   CloudDownload,
   CloudUpload,
-  CreditCard,
   Download,
+  FileJson,
   FileText,
   Globe,
   HelpCircle,
@@ -68,6 +69,17 @@ import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
 import { Language, WalletId } from '../types';
 
 WebBrowser.maybeCompleteAuthSession();
+
+const GoogleDriveIcon: React.FC<{ size?: number }> = ({ size = 20 }) => (
+  <Svg width={size} height={size} viewBox="0 0 87.3 78">
+    <Path d="M6.6 66.85l3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8H0c0 1.55.4 3.1 1.2 4.5l5.4 9.35z" fill="#0066DA" />
+    <Path d="M43.65 25L29.9 1.2C28.55 2 27.4 3.1 26.6 4.5L1.2 48.5C.4 49.9 0 51.45 0 53h27.5l16.15-28z" fill="#00AC47" />
+    <Path d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5H59.8l5.85 11.5 7.9 12.3z" fill="#EA4335" />
+    <Path d="M43.65 25L57.4 1.2C56.05.4 54.5 0 52.9 0H34.4c-1.6 0-3.15.45-4.5 1.2L43.65 25z" fill="#00832D" />
+    <Path d="M59.8 53H27.5L13.75 76.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2L59.8 53z" fill="#2684FC" />
+    <Path d="M73.4 26.5l-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3L43.65 25 59.8 53h27.45c0-1.55-.4-3.1-1.2-4.5L73.4 26.5z" fill="#FFBA00" />
+  </Svg>
+);
 
 export const SettingsScreen: React.FC = () => {
   const {
@@ -793,8 +805,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('payments')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
-              <CreditCard size={18} color={theme.primary} />
+            <View style={[styles.menuIconBadge, { backgroundColor: '#6366F128' }]}>
+              <Banknote size={19} color="#818CF8" />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('managePayments')}
@@ -874,8 +886,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('drive')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.primarySoft }]}>
-              <Cloud size={18} color={theme.primary} />
+            <View style={[styles.menuIconBadge, { backgroundColor: theme.mode === 'dark' ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.06)' }]}>
+              <GoogleDriveIcon size={20} />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('googleDriveSync')}
@@ -997,8 +1009,8 @@ export const SettingsScreen: React.FC = () => {
             onPress={() => toggleSection('local')}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
-            <View style={[styles.menuIconBadge, { backgroundColor: theme.successSoft }]}>
-              <Upload size={18} color={theme.success} />
+            <View style={[styles.menuIconBadge, { backgroundColor: '#10B98126' }]}>
+              <FileJson size={19} color="#34D399" />
             </View>
             <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
               {t('localBackup')}
