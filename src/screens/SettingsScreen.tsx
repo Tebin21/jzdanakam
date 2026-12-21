@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -1435,20 +1436,31 @@ export const SettingsScreen: React.FC = () => {
 
           {openSection === 'about' && (
             <View style={styles.aboutInlineWrap}>
-              <Image
-                source={
-                  themeMode === 'dark'
-                    ? require('../../assets/bexdrelogo-light.png')
-                    : require('../../assets/bexdrelogo-dark.png')
-                }
-                style={styles.bexdreLogoWide}
-                resizeMode="contain"
-              />
-              <View style={[styles.bexderyBadge, { backgroundColor: theme.primarySoft }]}>
-                <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 14 }}>
-                  BexDre
+              <Pressable
+                onPress={() => Linking.openURL('https://www.bexdre.com')}
+                style={({ pressed }) => ({ opacity: pressed ? 0.72 : 1, alignItems: 'center' })}
+              >
+                <Image
+                  source={
+                    themeMode === 'dark'
+                      ? require('../../assets/bexdrelogo-light.png')
+                      : require('../../assets/bexdrelogo-dark.png')
+                  }
+                  style={styles.bexdreLogoWide}
+                  resizeMode="contain"
+                />
+              </Pressable>
+              <Pressable
+                onPress={() => Linking.openURL('https://www.bexdre.com')}
+                style={({ pressed }) => [
+                  styles.bexderyBadge,
+                  { backgroundColor: theme.primarySoft, opacity: pressed ? 0.72 : 1 },
+                ]}
+              >
+                <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 13 }}>
+                  www.bexdre.com
                 </Text>
-              </View>
+              </Pressable>
               <Text style={[styles.aboutTitle, { color: theme.text }]}>
                 {ABOUT_BEXDERY[language].title}
               </Text>
@@ -1551,7 +1563,10 @@ export const SettingsScreen: React.FC = () => {
           </Text>
         </Pressable>
 
-        <View style={styles.bexdreFooterWrap}>
+        <Pressable
+          onPress={() => Linking.openURL('https://www.bexdre.com')}
+          style={({ pressed }) => [styles.bexdreFooterWrap, { opacity: pressed ? 0.7 : 0.92 }]}
+        >
           <Image
             source={
               themeMode === 'dark'
@@ -1561,7 +1576,10 @@ export const SettingsScreen: React.FC = () => {
             style={styles.bexdreFooterLogo}
             resizeMode="contain"
           />
-        </View>
+          <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 12, marginTop: 6 }}>
+            www.bexdre.com
+          </Text>
+        </Pressable>
       </ResponsiveContainer>
     </ScrollView>
   );
