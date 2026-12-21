@@ -82,6 +82,7 @@ export const SettingsScreen: React.FC = () => {
     signOut,
     deleteAccount,
     refreshData,
+    updateProfile,
     driveToken,
     driveEmail,
     driveLastSync,
@@ -98,8 +99,11 @@ export const SettingsScreen: React.FC = () => {
 
   const [busy, setBusy] = useState(false);
   const [openSection, setOpenSection] = useState<
-    'appearance' | 'colors' | 'language' | 'currency' | 'payments' | 'drive' | 'local' | 'tutorials' | 'help' | 'feedback' | 'terms' | 'faq' | 'about' | 'aboutApp' | null
+    'profile' | 'appearance' | 'colors' | 'language' | 'currency' | 'payments' | 'drive' | 'local' | 'tutorials' | 'help' | 'feedback' | 'terms' | 'faq' | 'about' | 'aboutApp' | null
   >(null);
+  const [profileName, setProfileName] = useState(() => user?.fullName ?? '');
+  const [profilePass, setProfilePass] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
   const [tutorials, setTutorials] = useState<TutorialVideo[]>([]);
   const [loadingTutorials, setLoadingTutorials] = useState(false);
   const [helpName, setHelpName] = useState('');
@@ -113,10 +117,14 @@ export const SettingsScreen: React.FC = () => {
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   const toggleSection = (
-    key: 'appearance' | 'colors' | 'language' | 'currency' | 'payments' | 'drive' | 'local' | 'tutorials' | 'help' | 'feedback' | 'terms' | 'faq' | 'about' | 'aboutApp'
+    key: 'profile' | 'appearance' | 'colors' | 'language' | 'currency' | 'payments' | 'drive' | 'local' | 'tutorials' | 'help' | 'feedback' | 'terms' | 'faq' | 'about' | 'aboutApp'
   ) => {
     setOpenSection((prev) => {
       const next = prev === key ? null : key;
+      if (next === 'profile') {
+        setProfileName(user?.fullName ?? '');
+        setProfilePass('');
+      }
       if (next === 'tutorials') {
         setLoadingTutorials(true);
         fetchTutorialVideos()
@@ -306,7 +314,10 @@ export const SettingsScreen: React.FC = () => {
 
         {/* User Profile */}
         <GlassCard strong style={styles.card}>
-          <View style={[styles.profileRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <Pressable
+            onPress={() => toggleSection('profile')}
+            style={[styles.profileRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
             <View style={[styles.avatar, { backgroundColor: user?.avatarColor ?? theme.primary }]}>
               <Text style={styles.avatarLetter}>
                 {(user?.fullName ?? 'U').charAt(0).toUpperCase()}
@@ -320,7 +331,112 @@ export const SettingsScreen: React.FC = () => {
                 @{user?.username}
               </Text>
             </View>
-          </View>
+            {openSection === 'profile' ? (
+              <ChevronUp size={18} color={theme.primary} />
+            ) : (
+              <ChevronDown size={18} color={theme.textMuted} />
+            )}
+          </Pressable>
+
+          {openSection === 'profile' && (
+            <View style={{ marginTop: 14, gap: 10 }}>
+              <TextInput
+                value={profileName}
+                onChangeText={setProfileName}
+                placeholder={
+                  language === 'ar'
+                    ? 'الاسم الكامل'
+                    : language === 'en'
+                    ? 'Full name'
+                    : 'ناوی تەواو'
+                }
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.clientInput,
+                  {
+                    color: theme.text,
+                    backgroundColor: theme.inputBg,
+                    borderColor: theme.glassBorder,
+                    textAlign: rtl ? 'right' : 'left',
+                  },
+                ]}
+              />
+              <TextInput
+                value={profilePass}
+                onChangeText={setProfilePass}
+                secureTextEntry
+                placeholder={
+                  language === 'ar'
+                    ? 'كلمة مرور جديدة (اختياري)'
+                    : language === 'en'
+                    ? 'New password (optional)'
+                    : 'وشەی نهێنی نوێ (ئیختیاری)'
+                }
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.clientInput,
+                  {
+                    color: theme.text,
+                    backgroundColor: theme.inputBg,
+                    borderColor: theme.glassBorder,
+                    textAlign: rtl ? 'right' : 'left',
+                  },
+                ]}
+              />
+              <Pressable
+                disabled={savingProfile}
+                onPress={async () => {
+                  const cleanName = profileName.trim();
+                  if (!cleanName) {
+                    Alert.alert(t('fillAllFields'));
+                    return;
+                  }
+                  if (profilePass.trim().length > 0 && profilePass.trim().length < 4) {
+                    Alert.alert(
+                      language === 'ku'
+                        ? 'وشەی نهێنی دەبێت لانیکەم ٤ پیت بێت'
+                        : language === 'ar'
+                        ? 'يجب أن تكون كلمة المرور 4 أحرف على الأقل'
+                        : 'Password must be at least 4 characters'
+                    );
+                    return;
+                  }
+                  setSavingProfile(true);
+                  try {
+                    await updateProfile(cleanName, profilePass.trim() || undefined);
+                    setProfilePass('');
+                    setOpenSection(null);
+                    Alert.alert(
+                      language === 'ku'
+                        ? 'سەرکەوتوو بوو'
+                        : language === 'ar'
+                        ? 'تم الحفظ'
+                        : 'Saved',
+                      language === 'ku'
+                        ? 'پرۆفایلەکەت بە سەرکەوتوویی نوێ کرایەوە'
+                        : language === 'ar'
+                        ? 'تم تحديث ملفك الشخصي بنجاح'
+                        : 'Profile updated successfully'
+                    );
+                  } finally {
+                    setSavingProfile(false);
+                  }
+                }}
+                style={[styles.actionBtn, { backgroundColor: theme.primary }]}
+              >
+                <Check size={16} color="#FFFFFF" />
+                <Text style={styles.actionText}>
+                  {savingProfile
+                    ? '...'
+                    : language === 'ar'
+                    ? 'حفظ التغييرات'
+                    : language === 'en'
+                    ? 'Save Changes'
+                    : 'پاشەکەوتکردنی گۆڕانکارییەکان'}
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </GlassCard>
 
         {/* Section 1: Appearance & Language */}

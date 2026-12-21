@@ -32,6 +32,7 @@ import {
   toggleUserReminderDone,
   updateTransaction,
   updateUserAdminSettings,
+  updateUserProfile,
 } from '../db/database';
 import {
   isUsernameTakenInFirebase,
@@ -100,6 +101,7 @@ interface AppContextValue {
   signIn: (username: string, password: string) => Promise<void>;
   signUp: (fullName: string, username: string, password: string) => Promise<void>;
   quickSelectUser: (user: User) => Promise<void>;
+  updateProfile: (fullName: string, newPassword?: string) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   refreshData: () => Promise<void>;
@@ -319,6 +321,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       syncCurrentUserToCloud(selected.id);
     },
     [loadUserData, syncCurrentUserToCloud]
+  );
+
+  const updateProfile = useCallback(
+    async (fullName: string, newPassword?: string) => {
+      if (!user) return;
+      const updated = await updateUserProfile(user.id, fullName, newPassword);
+      if (updated) {
+        setUser(updated);
+        await refreshSavedUsers();
+        syncCurrentUserToCloud(updated.id);
+      }
+    },
+    [user, refreshSavedUsers, syncCurrentUserToCloud]
   );
 
   const signOut = useCallback(async () => {
@@ -697,6 +712,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         signIn,
         signUp,
         quickSelectUser,
+        updateProfile,
         signOut,
         deleteAccount,
         refreshData,

@@ -220,6 +220,23 @@ export async function resetUserPasswordById(userId: string, newPassword: string)
   await db.runAsync('UPDATE users SET passwordHash = ? WHERE id = ?', [newHash, userId]);
 }
 
+export async function updateUserProfile(
+  userId: string,
+  fullName: string,
+  newPassword?: string
+): Promise<User | null> {
+  const db = await getDb();
+  const cleanName = fullName.trim();
+  if (cleanName) {
+    await db.runAsync('UPDATE users SET fullName = ? WHERE id = ?', [cleanName, userId]);
+  }
+  if (newPassword && newPassword.trim().length > 0) {
+    const newHash = await hashPassword(newPassword.trim());
+    await db.runAsync('UPDATE users SET passwordHash = ? WHERE id = ?', [newHash, userId]);
+  }
+  return getUserById(userId);
+}
+
 export async function getUserWallets(userId: string): Promise<WalletBalance[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<WalletBalance>(
