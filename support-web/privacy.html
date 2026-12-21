@@ -1,59 +1,94 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ku" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Privacy Policy • Jzdanakam (BexDre)</title>
+  <link rel="icon" type="image/png" href="./logo.png" />
   <style>
+    @font-face {
+      font-family: 'Bahij';
+      src: url('./fonts/Bahij-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Bahij';
+      src: url('./fonts/Bahij-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-display: swap;
+    }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Tahoma, Arial, sans-serif;
-      background: #0b0e14;
-      color: #f1f5f9;
-      line-height: 1.7;
+      min-height: 100vh;
+      font-family: 'Bahij', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #07090e;
+      color: #f8fafc;
+      line-height: 1.75;
     }
-    .wrap { max-width: 820px; margin: 0 auto; padding: 28px 18px 60px; }
+    .ambient {
+      position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+    }
+    .orb { position: absolute; border-radius: 50%; filter: blur(90px); }
+    .orb-1 { width: 420px; height: 420px; top: -120px; right: -80px; background: rgba(14,165,233,0.22); }
+    .orb-2 { width: 380px; height: 380px; bottom: -120px; left: -80px; background: rgba(34,197,94,0.16); }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 28px 18px 64px; }
     .card {
-      padding: 26px; border-radius: 18px;
-      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+      padding: 28px;
+      border-radius: 26px;
+      background: rgba(255, 255, 255, 0.065);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    .back {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: 999px;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
+      color: #38bdf8; text-decoration: none; font-weight: 700; font-size: 13.5px; margin-bottom: 16px;
     }
     h1 { margin: 0 0 6px; font-size: 26px; color: #38bdf8; }
-    h2 { margin: 22px 0 8px; font-size: 18px; color: #e2e8f0; }
-    p, li { color: #cbd5e1; font-size: 14.5px; }
-    a { color: #38bdf8; }
+    h2 { margin: 22px 0 8px; font-size: 18px; color: #f1f5f9; }
+    p { color: #cbd5e1; font-size: 14.5px; margin: 0 0 10px; }
+    code { background: rgba(255,255,255,0.1); padding: 2px 7px; border-radius: 6px; font-size: 12.5px; }
   </style>
 </head>
 <body>
+  <div class="ambient">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+  </div>
   <div class="wrap">
-    <p><a href="./index.html">← Back to Jzdanakam Support</a></p>
+    <a class="back" href="./index.html">← گەڕانەوە بۆ پەڕەی سەرەکی / Back to Support</a>
     <div class="card">
-      <h1>Privacy Policy & Terms of Service</h1>
-      <p><strong>App:</strong> Jzdanakam (جزدانەکەم) • <strong>Developer:</strong> BexDre • <strong>Updated:</strong> December 2026</p>
+      <h1>سیاسەتی پاراستنی نهێنی • Privacy Policy</h1>
+      <p><strong>App:</strong> Jzdanakam (جزدانەکەم) &nbsp;•&nbsp; <strong>Developer:</strong> BexDre &nbsp;•&nbsp; <strong>Updated:</strong> December 2026</p>
 
-      <h2>1. Data Storage & Privacy</h2>
+      <h2>1. Data Storage & Privacy (پاراستنی زانیاری)</h2>
       <p>
-        Jzdanakam stores your financial records (income, expenses, wallets, debts, reminders, and plans) locally on your device using an on-device SQLite database. We do not sell, rent, or trade your personal or financial data with third parties.
+        Jzdanakam stores your financial records (income, expenses, wallets, debts, reminders, and plans) locally on your device using an on-device SQLite database. BexDre does not sell, rent, or trade your personal or financial data with any third party.
       </p>
 
       <h2>2. Optional Google Drive Backup</h2>
       <p>
-        If you choose to connect Google Drive, Jzdanakam requests access only to your hidden application folder (<code>drive.appdata</code>) and email address (<code>userinfo.email</code>) solely to save and restore your own encrypted/JSON backup file. You can disconnect Google Drive at any time from Settings.
+        If you connect Google Drive, Jzdanakam accesses only your private app folder (<code>drive.appdata</code>) and email address (<code>userinfo.email</code>) solely to back up and restore your own data. You may disconnect Google Drive anytime in Settings.
       </p>
 
-      <h2>3. Optional AI Financial Assistant</h2>
+      <h2>3. Optional AI Assistant</h2>
       <p>
-        When you use the AI Assistant feature, your prompt (and optional attached receipt image or voice recording) is sent to the configured AI provider solely to generate your financial response or record your requested transaction.
+        When you use the AI Assistant, your text prompt (and optional receipt photo or voice recording) is processed solely to answer your financial question or record your requested transaction.
       </p>
 
       <h2>4. Account Deletion</h2>
       <p>
-        You can delete your account and all locally stored data at any time directly inside the app via <strong>Settings → Delete Account</strong>.
+        You can permanently delete your account and all local data anytime inside the app under <strong>Settings → Delete Account</strong>.
       </p>
 
-      <h2>5. Contact Us</h2>
+      <h2>5. Contact BexDre</h2>
       <p>
-        If you have questions about this Privacy Policy, contact BexDre at <strong>tebin.faruq@gmail.com</strong> or <strong>+964 708 229 696</strong>.
+        Email: <strong>tebin.faruq@gmail.com</strong> &nbsp;•&nbsp; Phone / WhatsApp: <strong>+964 708 229 696</strong>
       </p>
     </div>
   </div>
