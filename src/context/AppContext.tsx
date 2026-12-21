@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   addTransaction,
@@ -14,6 +15,7 @@ import {
   deleteUserCategory,
   deleteUserPlan,
   deleteUserReminder,
+  exportUserBackup,
   getAdminUserRecord,
   getUserById,
   getUserCategories,
@@ -36,6 +38,11 @@ import {
   pullUserPolicyFromFirebase,
   syncUserSnapshotToFirebase,
 } from '../services/firebaseAdmin';
+import {
+  getDefaultGoogleClientId,
+  refreshGoogleAccessToken,
+  uploadBackupToDrive,
+} from '../services/googleDrive';
 import { isRTL, TranslationKeys, translations } from '../i18n/translations';
 import { AppTheme, DARK_THEME, LIGHT_THEME } from '../theme/theme';
 import {
@@ -59,7 +66,9 @@ const KEYS = {
   onboarded: '@jzdanakam_onboarded',
   activeUser: '@jzdanakam_active_user',
   driveToken: '@jzdanakam_drive_token',
+  driveRefreshToken: '@jzdanakam_drive_refresh_token',
   driveEmail: '@jzdanakam_drive_email',
+  driveLastSync: '@jzdanakam_drive_last_sync',
   googleClientId: '@jzdanakam_google_client_id',
   hideAmounts: '@jzdanakam_hide_amounts',
   accentColor: '@jzdanakam_accent_color',
@@ -123,9 +132,11 @@ interface AppContextValue {
   removePlan: (id: string) => Promise<void>;
   driveToken: string | null;
   driveEmail: string | null;
+  driveLastSync: string | null;
   googleClientId: string;
   setGoogleClientId: (id: string) => void;
-  setDriveAuth: (token: string | null, email: string | null) => void;
+  setDriveAuth: (token: string | null, email: string | null, refreshToken?: string | null) => void;
+  syncDriveNow: () => Promise<boolean>;
   hideAmounts: boolean;
   toggleHideAmounts: () => void;
   accentColor: string | null;
@@ -157,7 +168,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [reminders, setReminders] = useState<ReminderItem[]>([]);
   const [plans, setPlans] = useState<PlanItem[]>([]);
   const [driveToken, setDriveToken] = useState<string | null>(null);
+  const [driveRefreshToken, setDriveRefreshToken] = useState<string | null>(null);
   const [driveEmail, setDriveEmail] = useState<string | null>(null);
+  const [driveLastSync, setDriveLastSync] = useState<string | null>(null);
   const [googleClientId, setGoogleClientIdState] = useState('');
   const [hideAmounts, setHideAmounts] = useState(false);
   const [accentColor, setAccentColorState] = useState<string | null>(null);
@@ -188,14 +201,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     (async () => {
       try {
-        const [savedTheme, savedLang, savedOnboard, savedUserId, dToken, dEmail, clientId, hidden, savedAccent, savedWallets, savedCurrency] =
+        const [savedTheme, savedLang, savedOnboard, savedUserId, dToken, dRefresh, dEmail, dSync, clientId, hidden, savedAccent, savedWallets, savedCurrency] =
           await Promise.all([
             AsyncStorage.getItem(KEYS.theme),
             AsyncStorage.getItem(KEYS.lang),
             AsyncStorage.getItem(KEYS.onboarded),
             AsyncStorage.getItem(KEYS.activeUser),
             AsyncStorage.getItem(KEYS.driveToken),
+            AsyncStorage.getItem(KEYS.driveRefreshToken),
             AsyncStorage.getItem(KEYS.driveEmail),
+            AsyncStorage.getItem(KEYS.driveLastSync),
             AsyncStorage.getItem(KEYS.googleClientId),
             AsyncStorage.getItem(KEYS.hideAmounts),
             AsyncStorage.getItem(KEYS.accentColor),
@@ -209,7 +224,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         if (savedOnboard === 'true') setHasSeenOnboarding(true);
         if (dToken) setDriveToken(dToken);
+        if (dRefresh) setDriveRefreshToken(dRefresh);
         if (dEmail) setDriveEmail(dEmail);
+        if (dSync) setDriveLastSync(dSync);
         if (clientId) setGoogleClientIdState(clientId);
         if (hidden === 'true') setHideAmounts(true);
         if (savedAccent) setAccentColorState(savedAccent);
@@ -492,20 +509,88 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     AsyncStorage.setItem(KEYS.googleClientId, id);
   }, []);
 
-  const setDriveAuth = useCallback((token: string | null, email: string | null) => {
-    setDriveToken(token);
-    setDriveEmail(email);
-    if (token) AsyncStorage.setItem(KEYS.driveToken, token);
-    else AsyncStorage.removeItem(KEYS.driveToken);
-    if (email) {
-      AsyncStorage.setItem(KEYS.driveEmail, email);
-      if (user && email.includes('@')) {
-        setUserRecoveryEmail(user.id, email).catch(() => {});
+  const syncDriveWithTokens = useCallback(
+    async (
+      targetUser: User,
+      token: string | null,
+      refreshTok: string | null
+    ): Promise<boolean> => {
+      if (!token && !refreshTok) return false;
+      try {
+        const payload = await exportUserBackup(targetUser.id);
+        let activeTok = token;
+        try {
+          if (!activeTok) throw new Error('TOKEN_EXPIRED');
+          await uploadBackupToDrive(activeTok, payload, targetUser.username);
+        } catch (err) {
+          if (String(err).includes('TOKEN_EXPIRED') && refreshTok) {
+            const refreshed = await refreshGoogleAccessToken(
+              refreshTok,
+              getDefaultGoogleClientId(Platform.OS)
+            );
+            if (!refreshed) return false;
+            activeTok = refreshed;
+            setDriveToken(refreshed);
+            await AsyncStorage.setItem(KEYS.driveToken, refreshed).catch(() => {});
+            await uploadBackupToDrive(refreshed, payload, targetUser.username);
+          } else {
+            return false;
+          }
+        }
+        const nowIso = new Date().toISOString();
+        setDriveLastSync(nowIso);
+        await AsyncStorage.setItem(KEYS.driveLastSync, nowIso).catch(() => {});
+        return true;
+      } catch {
+        return false;
       }
-    } else {
-      AsyncStorage.removeItem(KEYS.driveEmail);
-    }
-  }, [user]);
+    },
+    []
+  );
+
+  const syncDriveNow = useCallback(async (): Promise<boolean> => {
+    if (!user) return false;
+    return syncDriveWithTokens(user, driveToken, driveRefreshToken);
+  }, [user, driveToken, driveRefreshToken, syncDriveWithTokens]);
+
+  // Auto-sync all user data to their connected Google Drive whenever records change
+  useEffect(() => {
+    if (!user || (!driveToken && !driveRefreshToken)) return;
+    const timer = setTimeout(() => {
+      void syncDriveWithTokens(user, driveToken, driveRefreshToken);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [user, driveToken, driveRefreshToken, transactions, wallets, reminders, plans, syncDriveWithTokens]);
+
+  const setDriveAuth = useCallback(
+    (token: string | null, email: string | null, refreshToken?: string | null) => {
+      setDriveToken(token);
+      setDriveEmail(email);
+      if (refreshToken !== undefined) {
+        setDriveRefreshToken(refreshToken);
+        if (refreshToken) AsyncStorage.setItem(KEYS.driveRefreshToken, refreshToken).catch(() => {});
+        else AsyncStorage.removeItem(KEYS.driveRefreshToken).catch(() => {});
+      }
+      if (token) AsyncStorage.setItem(KEYS.driveToken, token).catch(() => {});
+      else {
+        AsyncStorage.removeItem(KEYS.driveToken).catch(() => {});
+        setDriveLastSync(null);
+        AsyncStorage.removeItem(KEYS.driveLastSync).catch(() => {});
+      }
+      if (email) {
+        AsyncStorage.setItem(KEYS.driveEmail, email).catch(() => {});
+        if (user && email.includes('@')) {
+          setUserRecoveryEmail(user.id, email).catch(() => {});
+        }
+      } else {
+        AsyncStorage.removeItem(KEYS.driveEmail).catch(() => {});
+      }
+      if (token && user) {
+        void syncDriveWithTokens(user, token, refreshToken ?? driveRefreshToken);
+      }
+    },
+    [user, driveRefreshToken, syncDriveWithTokens]
+  );
 
   const t = useCallback(
     (key: TranslationKeys): string => {
@@ -631,9 +716,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         removePlan,
         driveToken,
         driveEmail,
+        driveLastSync,
         googleClientId,
         setGoogleClientId,
         setDriveAuth,
+        syncDriveNow,
         hideAmounts,
         toggleHideAmounts,
         accentColor,

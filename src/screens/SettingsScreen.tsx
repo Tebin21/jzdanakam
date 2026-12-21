@@ -84,7 +84,9 @@ export const SettingsScreen: React.FC = () => {
     refreshData,
     driveToken,
     driveEmail,
+    driveLastSync,
     setDriveAuth,
+    syncDriveNow,
     accentColor,
     setAccentColor,
     enabledWallets,
@@ -199,7 +201,8 @@ export const SettingsScreen: React.FC = () => {
           const token = tokenRes.accessToken;
           if (!token) throw new Error('No access token');
           const email = await fetchGoogleUserEmail(token).catch(() => 'Google Drive');
-          setDriveAuth(token, email);
+          setDriveAuth(token, email, tokenRes.refreshToken ?? null);
+          Alert.alert(t('googleDriveSync'), t('syncSuccess'));
         })
         .catch(() => {
           Alert.alert(t('googleDriveSync'), t('syncError'));
@@ -221,11 +224,22 @@ export const SettingsScreen: React.FC = () => {
     if (!user || !driveToken) return;
     setBusy(true);
     try {
-      const payload = await exportUserBackup(user.id);
-      await uploadBackupToDrive(driveToken, payload);
+      const ok = await syncDriveNow();
+      if (!ok) {
+        const payload = await exportUserBackup(user.id);
+        await uploadBackupToDrive(driveToken, payload, user.username);
+      }
       Alert.alert(t('googleDriveSync'), t('syncSuccess'));
-    } catch {
-      Alert.alert(t('googleDriveSync'), t('syncError'));
+    } catch (err) {
+      const msg = String(err);
+      Alert.alert(
+        t('googleDriveSync'),
+        msg.includes('TOKEN_EXPIRED')
+          ? language === 'ku'
+            ? 'ماوەی پەیوەندی گووگڵ درایڤ تەواو بووە، تکایە دووبارە پەیوەندی بکەرەوە'
+            : 'Google Drive session expired, please reconnect.'
+          : t('syncError')
+      );
     } finally {
       setBusy(false);
     }
@@ -235,12 +249,20 @@ export const SettingsScreen: React.FC = () => {
     if (!user || !driveToken) return;
     setBusy(true);
     try {
-      const payload = await restoreBackupFromDrive(driveToken);
+      const payload = await restoreBackupFromDrive(driveToken, user.username);
       await importUserBackup(user.id, payload);
       await refreshData();
       Alert.alert(t('googleDriveSync'), t('syncSuccess'));
-    } catch {
-      Alert.alert(t('googleDriveSync'), t('syncError'));
+    } catch (err) {
+      const msg = String(err);
+      Alert.alert(
+        t('googleDriveSync'),
+        msg.includes('NO_BACKUP_FOUND')
+          ? language === 'ku'
+            ? 'هێشتا هیچ پاشەکەوتێک لەسەر گووگڵ درایڤت نییە، سەرەتا پاشەکەوت بکە'
+            : 'No backup found on this Google Drive yet.'
+          : t('syncError')
+      );
     } finally {
       setBusy(false);
     }
@@ -757,17 +779,65 @@ export const SettingsScreen: React.FC = () => {
 
               {driveToken ? (
                 <View style={{ gap: 10, marginTop: 10 }}>
-                  <Text style={{ color: theme.success, fontFamily: FONTS.bold, fontSize: 13 }}>
-                    {t('connectedAs')} {driveEmail}
-                  </Text>
-                  <View style={[styles.rowGap, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  <View
+                    style={{
+                      padding: 12,
+                      borderRadius: 14,
+                      backgroundColor: theme.successSoft,
+                      borderWidth: 1,
+                      borderColor: theme.success + '44',
+                      gap: 4,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: theme.success,
+                        fontFamily: FONTS.bold,
+                        fontSize: 13,
+                        textAlign: rtl ? 'right' : 'left',
+                      }}
+                    >
+                      {t('connectedAs')} {driveEmail}
+                    </Text>
+                    <Text
+                      style={{
+                        color: theme.textSecondary,
+                        fontFamily: FONTS.regular,
+                        fontSize: 12,
+                        textAlign: rtl ? 'right' : 'left',
+                      }}
+                    >
+                      {language === 'ku'
+                        ? '🔄 هاوکاتکردنی خۆکار چالاکە — هەموو داتاکان خۆکارانە دەچنە گووگڵ درایڤ'
+                        : language === 'ar'
+                        ? '🔄 المزامنة التلقائية مفعّلة — يتم حفظ جميع البيانات تلقائياً'
+                        : '🔄 Auto-sync active — all changes are backed up automatically'}
+                    </Text>
+                    {!!driveLastSync && (
+                      <Text
+                        style={{
+                          color: theme.textMuted,
+                          fontFamily: FONTS.regular,
+                          fontSize: 11.5,
+                          textAlign: rtl ? 'right' : 'left',
+                        }}
+                      >
+                        {language === 'ku' ? 'دواین پاشەکەوت: ' : 'Last sync: '}
+                        {new Date(driveLastSync).toLocaleString()}
+                      </Text>
+                    )}
+                  </View>
+
+                  <View style={{ gap: 8 }}>
                     <Pressable
                       onPress={handleDriveBackup}
                       disabled={busy}
                       style={[styles.actionBtn, { backgroundColor: theme.primary }]}
                     >
                       <CloudUpload size={16} color="#FFFFFF" />
-                      <Text style={styles.actionText}>{t('backupNow')}</Text>
+                      <Text style={styles.actionText} numberOfLines={1} adjustsFontSizeToFit>
+                        {t('backupNow')}
+                      </Text>
                     </Pressable>
                     <Pressable
                       onPress={handleDriveRestore}
@@ -775,11 +845,14 @@ export const SettingsScreen: React.FC = () => {
                       style={[styles.actionBtn, { backgroundColor: theme.success }]}
                     >
                       <CloudDownload size={16} color="#FFFFFF" />
-                      <Text style={styles.actionText}>{t('restoreDrive')}</Text>
+                      <Text style={styles.actionText} numberOfLines={1} adjustsFontSizeToFit>
+                        {t('restoreDrive')}
+                      </Text>
                     </Pressable>
                   </View>
+
                   <Pressable
-                    onPress={() => setDriveAuth(null, null)}
+                    onPress={() => setDriveAuth(null, null, null)}
                     style={[styles.outlineBtn, { borderColor: theme.danger }]}
                   >
                     <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 13 }}>

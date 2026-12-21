@@ -5,6 +5,11 @@ import { BackupPayload } from '../types';
 
 const BACKUP_FILENAME = 'jzdanakam_backup.json';
 
+function getBackupFilename(username?: string): string {
+  const clean = (username || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  return clean ? `jzdanakam_backup_${clean}.json` : BACKUP_FILENAME;
+}
+
 export const GOOGLE_DISCOVERY = {
   authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
   tokenEndpoint: 'https://oauth2.googleapis.com/token',
@@ -37,22 +42,49 @@ export async function fetchGoogleUserEmail(accessToken: string): Promise<string>
   return data.email ?? 'Google Account';
 }
 
-async function findDriveBackupFileId(accessToken: string): Promise<string | null> {
-  const query = encodeURIComponent(`name='${BACKUP_FILENAME}' and trashed=false`);
+export async function refreshGoogleAccessToken(
+  refreshToken: string,
+  clientId: string
+): Promise<string | null> {
+  if (!refreshToken || !clientId) return null;
+  try {
+    const body = new URLSearchParams({
+      client_id: clientId,
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+    }).toString();
+    const res = await fetch(GOOGLE_DISCOVERY.tokenEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { access_token?: string };
+    return data.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function findDriveBackupFileId(accessToken: string, filename = BACKUP_FILENAME): Promise<string | null> {
+  const query = encodeURIComponent(`name='${filename}' and trashed=false`);
   const res = await fetch(
     `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${query}&fields=files(id,name,modifiedTime)`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
-  if (!res.ok) throw new Error('Failed to query Google Drive');
+  if (res.status === 401) throw new Error('TOKEN_EXPIRED');
+  if (!res.ok) throw new Error(`DRIVE_QUERY_${res.status}`);
   const data = (await res.json()) as { files?: Array<{ id: string }> };
   return data.files && data.files.length > 0 ? data.files[0].id : null;
 }
 
 export async function uploadBackupToDrive(
   accessToken: string,
-  payload: BackupPayload
+  payload: BackupPayload,
+  username?: string
 ): Promise<void> {
-  const existingId = await findDriveBackupFileId(accessToken);
+  const filename = getBackupFilename(username);
+  const existingId = await findDriveBackupFileId(accessToken, filename);
   const jsonBody = JSON.stringify(payload);
 
   if (existingId) {
@@ -67,13 +99,14 @@ export async function uploadBackupToDrive(
         body: jsonBody,
       }
     );
-    if (!res.ok) throw new Error('Failed to update Google Drive backup');
+    if (res.status === 401) throw new Error('TOKEN_EXPIRED');
+    if (!res.ok) throw new Error(`DRIVE_UPDATE_${res.status}`);
     return;
   }
 
   const boundary = 'jzdanakam_boundary_2026';
   const metadata = JSON.stringify({
-    name: BACKUP_FILENAME,
+    name: filename,
     parents: ['appDataFolder'],
   });
   const multipartBody =
@@ -96,18 +129,27 @@ export async function uploadBackupToDrive(
       body: multipartBody,
     }
   );
-  if (!res.ok) throw new Error('Failed to upload Google Drive backup');
+  if (res.status === 401) throw new Error('TOKEN_EXPIRED');
+  if (!res.ok) throw new Error(`DRIVE_UPLOAD_${res.status}`);
 }
 
-export async function restoreBackupFromDrive(accessToken: string): Promise<BackupPayload> {
-  const fileId = await findDriveBackupFileId(accessToken);
+export async function restoreBackupFromDrive(
+  accessToken: string,
+  username?: string
+): Promise<BackupPayload> {
+  const filename = getBackupFilename(username);
+  let fileId = await findDriveBackupFileId(accessToken, filename);
+  if (!fileId && filename !== BACKUP_FILENAME) {
+    fileId = await findDriveBackupFileId(accessToken, BACKUP_FILENAME);
+  }
   if (!fileId) throw new Error('NO_BACKUP_FOUND');
 
   const res = await fetch(
     `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
-  if (!res.ok) throw new Error('Failed to download Google Drive backup');
+  if (res.status === 401) throw new Error('TOKEN_EXPIRED');
+  if (!res.ok) throw new Error(`DRIVE_RESTORE_${res.status}`);
   return (await res.json()) as BackupPayload;
 }
 
