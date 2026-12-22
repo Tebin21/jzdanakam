@@ -25,6 +25,7 @@ import {
   getUserTransactions,
   getUserWallets,
   hashPassword,
+  importUserBackup,
   LimitCheckResult,
   listUsers,
   recordDebtPayment,
@@ -45,7 +46,9 @@ import {
 } from '../services/firebaseAdmin';
 import {
   getDefaultGoogleClientId,
+  isBackupPayloadNonEmpty,
   refreshGoogleAccessToken,
+  restoreBackupFromDrive,
   uploadBackupToDrive,
 } from '../services/googleDrive';
 import { getNotificationsSafe } from '../services/nativeModules';
@@ -144,6 +147,7 @@ interface AppContextValue {
   setGoogleClientId: (id: string) => void;
   setDriveAuth: (token: string | null, email: string | null, refreshToken?: string | null) => void;
   syncDriveNow: () => Promise<boolean>;
+  restoreDriveNow: () => Promise<boolean>;
   hideAmounts: boolean;
   toggleHideAmounts: () => void;
   accentColor: string | null;
@@ -638,11 +642,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     async (
       targetUser: User,
       token: string | null,
-      refreshTok: string | null
+      refreshTok: string | null,
+      force = false
     ): Promise<boolean> => {
       if (!token && !refreshTok) return false;
       try {
         const payload = await exportUserBackup(targetUser.id);
+        if (!force && !isBackupPayloadNonEmpty(payload)) {
+          // Never overwrite an existing Google Drive backup with an empty local database on auto-sync
+          return false;
+        }
         let activeTok = token;
         try {
           if (!activeTok) throw new Error('TOKEN_EXPIRED');
@@ -673,16 +682,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     []
   );
 
+  const restoreDriveWithTokens = useCallback(
+    async (
+      targetUser: User,
+      token: string | null,
+      refreshTok: string | null
+    ): Promise<boolean> => {
+      if (!token && !refreshTok) return false;
+      let activeTok = token;
+      let payload;
+      try {
+        if (!activeTok) throw new Error('TOKEN_EXPIRED');
+        payload = await restoreBackupFromDrive(activeTok, targetUser.username);
+      } catch (err) {
+        if (String(err).includes('TOKEN_EXPIRED') && refreshTok) {
+          const refreshed = await refreshGoogleAccessToken(
+            refreshTok,
+            getDefaultGoogleClientId(Platform.OS)
+          );
+          if (!refreshed) throw err;
+          activeTok = refreshed;
+          setDriveToken(refreshed);
+          await AsyncStorage.setItem(KEYS.driveToken, refreshed).catch(() => {});
+          payload = await restoreBackupFromDrive(refreshed, targetUser.username);
+        } else {
+          throw err;
+        }
+      }
+      await importUserBackup(targetUser.id, payload);
+      await loadUserData(targetUser.id);
+      const nowIso = new Date().toISOString();
+      setDriveLastSync(nowIso);
+      await AsyncStorage.setItem(KEYS.driveLastSync, nowIso).catch(() => {});
+      return true;
+    },
+    [loadUserData]
+  );
+
   const syncDriveNow = useCallback(async (): Promise<boolean> => {
     if (!user) return false;
-    return syncDriveWithTokens(user, driveToken, driveRefreshToken);
+    return syncDriveWithTokens(user, driveToken, driveRefreshToken, true);
   }, [user, driveToken, driveRefreshToken, syncDriveWithTokens]);
+
+  const restoreDriveNow = useCallback(async (): Promise<boolean> => {
+    if (!user) return false;
+    return restoreDriveWithTokens(user, driveToken, driveRefreshToken);
+  }, [user, driveToken, driveRefreshToken, restoreDriveWithTokens]);
 
   // Auto-sync all user data to their connected Google Drive whenever records change
   useEffect(() => {
     if (!user || (!driveToken && !driveRefreshToken)) return;
     const timer = setTimeout(() => {
-      void syncDriveWithTokens(user, driveToken, driveRefreshToken);
+      void syncDriveWithTokens(user, driveToken, driveRefreshToken, false);
     }, 2500);
     return () => clearTimeout(timer);
   }, [user, driveToken, driveRefreshToken, transactions, wallets, reminders, plans, syncDriveWithTokens]);
@@ -711,10 +762,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         AsyncStorage.removeItem(KEYS.driveEmail).catch(() => {});
       }
       if (token && user) {
-        void syncDriveWithTokens(user, token, refreshToken ?? driveRefreshToken);
+        const effRefresh = refreshToken ?? driveRefreshToken;
+        void (async () => {
+          try {
+            const localPayload = await exportUserBackup(user.id);
+            if (!isBackupPayloadNonEmpty(localPayload)) {
+              const restored = await restoreDriveWithTokens(user, token, effRefresh).catch(() => false);
+              if (restored) return;
+            }
+            await syncDriveWithTokens(user, token, effRefresh, false);
+          } catch {
+            // ignore initial sync errors
+          }
+        })();
       }
     },
-    [user, driveRefreshToken, syncDriveWithTokens]
+    [user, driveRefreshToken, restoreDriveWithTokens, syncDriveWithTokens]
   );
 
   const t = useCallback(
@@ -847,6 +910,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setGoogleClientId,
         setDriveAuth,
         syncDriveNow,
+        restoreDriveNow,
         hideAmounts,
         toggleHideAmounts,
         accentColor,

@@ -123,4 +123,7 @@ export interface BackupPayload {
   user: Omit<User, 'passwordHash'>;
   wallets: WalletBalance[];
   transactions: Transaction[];
+  categories?: CategoryItem[];
+  reminders?: ReminderItem[];
+  plans?: PlanItem[];
 }

@@ -909,27 +909,35 @@ export async function applyLimitsToAllUsers(
 export async function exportUserBackup(userId: string): Promise<BackupPayload> {
   const user = await getUserById(userId);
   if (!user) throw new Error('USER_NOT_FOUND');
-  const wallets = await getUserWallets(userId);
-  const transactions = await getUserTransactions(userId);
+  const [wallets, transactions, categories, reminders, plans] = await Promise.all([
+    getUserWallets(userId),
+    getUserTransactions(userId),
+    getUserCategories(userId),
+    getUserReminders(userId),
+    getUserPlans(userId),
+  ]);
   const { passwordHash: _ignored, ...safeUser } = user;
   return {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     user: safeUser,
     wallets,
     transactions,
+    categories,
+    reminders,
+    plans,
   };
 }
 
 export async function importUserBackup(userId: string, payload: BackupPayload): Promise<void> {
   const db = await getDb();
-  for (const w of payload.wallets) {
+  for (const w of payload.wallets ?? []) {
     await setWalletBalance(userId, w.walletId, w.balanceIQD, w.balanceUSD);
   }
   await db.runAsync('DELETE FROM transactions WHERE userId = ?', [userId]);
-  for (const tx of payload.transactions) {
+  for (const tx of payload.transactions ?? []) {
     await db.runAsync(
-      `INSERT INTO transactions (
+      `INSERT OR REPLACE INTO transactions (
         id, userId, type, amount, currency, walletId, toWalletId,
         category, title, note, personName, photoUri, isSettled, settledAmount, dueDate, createdAt
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -952,5 +960,56 @@ export async function importUserBackup(userId: string, payload: BackupPayload): 
         tx.createdAt,
       ]
     );
+  }
+
+  if (Array.isArray(payload.categories) && payload.categories.length > 0) {
+    await db.runAsync('DELETE FROM categories WHERE userId = ?', [userId]);
+    for (const c of payload.categories) {
+      await db.runAsync(
+        'INSERT OR REPLACE INTO categories (id, userId, name, createdAt) VALUES (?, ?, ?, ?)',
+        [c.id, userId, c.name, c.createdAt ?? new Date().toISOString()]
+      );
+    }
+  }
+
+  if (Array.isArray(payload.reminders) && payload.reminders.length > 0) {
+    await db.runAsync('DELETE FROM reminders WHERE userId = ?', [userId]);
+    for (const r of payload.reminders) {
+      await db.runAsync(
+        'INSERT OR REPLACE INTO reminders (id, userId, title, note, amount, triggerAt, repeatCount, alertStyle, isDone, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          r.id,
+          userId,
+          r.title,
+          r.note ?? '',
+          r.amount ?? 0,
+          r.triggerAt,
+          r.repeatCount ?? 1,
+          r.alertStyle ?? 'notification',
+          r.isDone ? 1 : 0,
+          r.createdAt,
+        ]
+      );
+    }
+  }
+
+  if (Array.isArray(payload.plans) && payload.plans.length > 0) {
+    await db.runAsync('DELETE FROM plans WHERE userId = ?', [userId]);
+    for (const p of payload.plans) {
+      await db.runAsync(
+        'INSERT OR REPLACE INTO plans (id, userId, title, description, targetAmount, period, periodLabel, isCompleted, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          p.id,
+          userId,
+          p.title,
+          p.description ?? '',
+          p.targetAmount ?? 0,
+          p.period,
+          p.periodLabel,
+          p.isCompleted ? 1 : 0,
+          p.createdAt,
+        ]
+      );
+    }
   }
 }

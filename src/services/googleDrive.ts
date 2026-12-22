@@ -133,17 +133,33 @@ export async function uploadBackupToDrive(
   if (!res.ok) throw new Error(`DRIVE_UPLOAD_${res.status}`);
 }
 
-export async function restoreBackupFromDrive(
-  accessToken: string,
-  username?: string
-): Promise<BackupPayload> {
-  const filename = getBackupFilename(username);
-  let fileId = await findDriveBackupFileId(accessToken, filename);
-  if (!fileId && filename !== BACKUP_FILENAME) {
-    fileId = await findDriveBackupFileId(accessToken, BACKUP_FILENAME);
-  }
-  if (!fileId) throw new Error('NO_BACKUP_FOUND');
+export function isBackupPayloadNonEmpty(payload: BackupPayload | null | undefined): boolean {
+  if (!payload) return false;
+  if ((payload.transactions?.length ?? 0) > 0) return true;
+  if ((payload.reminders?.length ?? 0) > 0) return true;
+  if ((payload.plans?.length ?? 0) > 0) return true;
+  return (payload.wallets ?? []).some(
+    (w) => Number(w.balanceIQD || 0) !== 0 || Number(w.balanceUSD || 0) !== 0
+  );
+}
 
+async function listDriveBackupFiles(
+  accessToken: string
+): Promise<Array<{ id: string; name: string; modifiedTime?: string }>> {
+  const query = encodeURIComponent(`name contains 'jzdanakam_backup' and trashed=false`);
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${query}&orderBy=modifiedTime desc&pageSize=20&fields=files(id,name,modifiedTime)`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  if (res.status === 401) throw new Error('TOKEN_EXPIRED');
+  if (!res.ok) throw new Error(`DRIVE_QUERY_${res.status}`);
+  const data = (await res.json()) as {
+    files?: Array<{ id: string; name: string; modifiedTime?: string }>;
+  };
+  return data.files ?? [];
+}
+
+async function downloadDriveFileJson(accessToken: string, fileId: string): Promise<BackupPayload> {
   const res = await fetch(
     `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
@@ -151,6 +167,37 @@ export async function restoreBackupFromDrive(
   if (res.status === 401) throw new Error('TOKEN_EXPIRED');
   if (!res.ok) throw new Error(`DRIVE_RESTORE_${res.status}`);
   return (await res.json()) as BackupPayload;
+}
+
+export async function restoreBackupFromDrive(
+  accessToken: string,
+  username?: string
+): Promise<BackupPayload> {
+  const files = await listDriveBackupFiles(accessToken);
+  if (files.length === 0) throw new Error('NO_BACKUP_FOUND');
+
+  const preferredName = getBackupFilename(username);
+  const ordered = [
+    ...files.filter((f) => f.name === preferredName),
+    ...files.filter((f) => f.name === BACKUP_FILENAME && f.name !== preferredName),
+    ...files.filter((f) => f.name !== preferredName && f.name !== BACKUP_FILENAME),
+  ];
+
+  let firstValid: BackupPayload | null = null;
+  for (const f of ordered) {
+    try {
+      const payload = await downloadDriveFileJson(accessToken, f.id);
+      if (!firstValid) firstValid = payload;
+      if (isBackupPayloadNonEmpty(payload)) {
+        return payload;
+      }
+    } catch (err) {
+      if (String(err).includes('TOKEN_EXPIRED')) throw err;
+    }
+  }
+
+  if (firstValid) return firstValid;
+  throw new Error('NO_BACKUP_FOUND');
 }
 
 export async function exportLocalBackupFile(payload: BackupPayload): Promise<void> {

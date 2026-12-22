@@ -103,6 +103,7 @@ export const SettingsScreen: React.FC = () => {
     driveLastSync,
     setDriveAuth,
     syncDriveNow,
+    restoreDriveNow,
     accentColor,
     setAccentColor,
     enabledWallets,
@@ -272,9 +273,7 @@ export const SettingsScreen: React.FC = () => {
     if (!user || !driveToken) return;
     setBusy(true);
     try {
-      const payload = await restoreBackupFromDrive(driveToken, user.username);
-      await importUserBackup(user.id, payload);
-      await refreshData();
+      await restoreDriveNow();
       Alert.alert(t('googleDriveSync'), t('syncSuccess'));
     } catch (err) {
       const msg = String(err);
@@ -284,6 +283,10 @@ export const SettingsScreen: React.FC = () => {
           ? language === 'ku'
             ? 'هێشتا هیچ پاشەکەوتێک لەسەر گووگڵ درایڤت نییە، سەرەتا پاشەکەوت بکە'
             : 'No backup found on this Google Drive yet.'
+          : msg.includes('TOKEN_EXPIRED')
+          ? language === 'ku'
+            ? 'ماوەی پەیوەندی گووگڵ درایڤ تەواو بووە، تکایە دووبارە پەیوەندی بکەرەوە'
+            : 'Google Drive session expired, please reconnect.'
           : t('syncError')
       );
     } finally {
