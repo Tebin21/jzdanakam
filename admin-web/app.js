@@ -170,6 +170,7 @@ async function fetchUsers() {
         notifyBeforeDays: f.notifyBeforeDays?.integerValue !== undefined || f.notifyBeforeDays?.doubleValue !== undefined ? num('notifyBeforeDays', 3) : 3,
         expiryNotifyMessage: str('expiryNotifyMessage'),
         adminNotifAt: str('adminNotifAt'),
+        expoPushToken: str('expoPushToken'),
         wallets,
         surveyAnswers,
       };
@@ -856,6 +857,23 @@ window.sendUserExpiryNotification = async (id, customBody) => {
     adminNotifBody: body,
     adminNotifAt: nowIso,
   });
+  if (u.expoPushToken) {
+    try {
+      await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: u.expoPushToken,
+          sound: 'default',
+          title: `🔔 ${title}`,
+          body,
+          channelId: 'admin_alerts',
+          priority: 'high',
+        }),
+      });
+    } catch {}
+  }
   u.adminNotifAt = nowIso;
   if (editingUser && editingUser.id === u.id && el('uLastNotifAt')) {
     el('uLastNotifAt').value = nowIso.slice(0, 16).replace('T', ' ');

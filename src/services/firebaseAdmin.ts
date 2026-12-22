@@ -303,6 +303,15 @@ export async function syncPasswordHashToFirebase(userId: string, passwordHash: s
   });
 }
 
+export async function syncExpoPushTokenToFirebase(userId: string, pushToken: string): Promise<void> {
+  if (!userId || !pushToken) return;
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return;
+  await firestoreUpsertDoc(cfg, `users/${userId}`, {
+    expoPushToken: pushToken,
+  });
+}
+
 export async function findUserIdByRecoveryEmailInFirebase(
   email: string
 ): Promise<{ id: string; username: string; fullName: string; adminPasswordHash?: string } | null> {

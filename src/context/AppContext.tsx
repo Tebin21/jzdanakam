@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert, AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   addTransaction,
@@ -43,6 +43,7 @@ import {
   findUserByIdentifierInFirebase,
   isUsernameTakenInFirebase,
   pullUserPolicyFromFirebase,
+  syncExpoPushTokenToFirebase,
   syncRecoveryEmailToFirebase,
   syncUserSnapshotToFirebase,
   verifyRemoteAdminPasswordReset,
@@ -214,8 +215,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const title = remotePolicy.adminNotifTitle || 'ئاگاداری';
           const body = remotePolicy.adminNotifBody;
           if (Notifications) {
+            if (Platform.OS === 'android') {
+              await Notifications.setNotificationChannelAsync('admin_alerts', {
+                name: 'ئاگادارکردنەوەی ئەدمین',
+                importance: Notifications.AndroidImportance.MAX,
+                sound: 'default',
+              }).catch(() => {});
+            }
             await Notifications.scheduleNotificationAsync({
-              content: { title: `🔔 ${title}`, body, sound: true },
+              content: {
+                title: `🔔 ${title}`,
+                body,
+                sound: true,
+                ...(Platform.OS === 'android' ? { channelId: 'admin_alerts' } : {}),
+              },
               trigger: null,
             }).catch(() => {});
           }
@@ -275,6 +288,65 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // ignore background sync errors
     }
   }, []);
+
+  // Configure global notification handler, channel, permissions, and Expo Push Token
+  useEffect(() => {
+    const Notifications = getNotificationsSafe();
+    if (!Notifications) return;
+
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+      }),
+    });
+
+    if (!user?.id) return;
+    void (async () => {
+      try {
+        if (Platform.OS === 'android') {
+          await Notifications.setNotificationChannelAsync('admin_alerts', {
+            name: 'ئاگادارکردنەوەی ئەدمین',
+            importance: Notifications.AndroidImportance.MAX,
+            sound: 'default',
+          }).catch(() => {});
+        }
+        const perms = await Notifications.requestPermissionsAsync({
+          ios: { allowAlert: true, allowBadge: true, allowSound: true },
+        });
+        if (perms.status === 'granted') {
+          const tokenRes = await Notifications.getExpoPushTokenAsync({
+            projectId: 'bceb419c-cce3-4c42-98cb-0235dced7731',
+          }).catch(() => null);
+          if (tokenRes?.data) {
+            await syncExpoPushTokenToFirebase(user.id, tokenRes.data).catch(() => {});
+          }
+        }
+      } catch {}
+    })();
+  }, [user?.id]);
+
+  // Poll remote admin notifications on app foreground and every 20s while active
+  useEffect(() => {
+    if (!user?.id) return;
+    const uid = user.id;
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void syncRemoteNotificationsAndPolicy(uid);
+      }
+    });
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        void syncRemoteNotificationsAndPolicy(uid);
+      }
+    }, 20000);
+    return () => {
+      sub.remove();
+      clearInterval(interval);
+    };
+  }, [user?.id, syncRemoteNotificationsAndPolicy]);
 
   const loadUserData = useCallback(
     async (userId: string) => {
