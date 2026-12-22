@@ -144,6 +144,7 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
   const [loadingInit, setLoadingInit] = useState(false);
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [aiHealthOk, setAiHealthOk] = useState(true);
@@ -198,7 +199,8 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
         historyTitle: 'المحادثات السابقة',
         newChat: 'محادثة جديدة',
         noChats: 'لا توجد محادثات محفوظة بعد',
-        recordingHint: 'جاري تسجيل الصوت... اضغط للإيقاف والإرسال',
+        recordingHint: 'جاري تسجيل الصوت... اضغط للإيقاف والتحويل إلى نص',
+      transcribingHint: 'جاري تحويل الصوت إلى نص...',
         voiceSent: '🎤 رسالة صوتية',
         apiErr: 'تعذر الاتصال بخدمة الذكاء الاصطناعي، يرجى المحاولة لاحقاً.',
       };
@@ -229,7 +231,8 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
         historyTitle: 'Chat History',
         newChat: 'New Chat',
         noChats: 'No saved chats yet',
-        recordingHint: 'Recording voice... Tap stop to send',
+        recordingHint: 'Recording voice... Tap stop to convert to text',
+      transcribingHint: 'Converting voice to text...',
         voiceSent: '🎤 Voice message',
         apiErr: 'Could not reach the AI provider. Please try again.',
       };
@@ -259,7 +262,8 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
       historyTitle: 'چاتە کۆنەکان',
       newChat: 'چاتی نوێ',
       noChats: 'هێشتا هیچ چاتێک پاشەکەوت نەکراوە',
-      recordingHint: 'تۆمارکردنی دەنگ... دەست بنێ بە وەستان بۆ ناردن',
+      recordingHint: 'تۆمارکردنی دەنگ... دەست بنێ بە وەستان بۆ گۆڕین بۆ نووسین',
+      transcribingHint: 'دەنگ دەگۆڕدرێت بۆ نووسین...',
       voiceSent: '🎤 نامەی دەنگی',
       apiErr: 'کێشەیەک هەیە لە پەیوەندیکردن بە زیرەکی دەستکرد، تکایە دواتر هەوڵبدەرەوە.',
     };
@@ -534,6 +538,75 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
 
     const cleanText = rawReply.replace(actionRegex, '').trim();
     return { cleanText, doneLabels };
+  };
+
+  const transcribeAudioToText = async (cfg: AiConfig, audioBase64: string): Promise<string> => {
+    if (cfg.provider === 'openai') {
+      const form = new FormData();
+      form.append('file', {
+        uri: `data:audio/mp4;base64,${audioBase64}`,
+        name: 'voice.m4a',
+        type: 'audio/mp4',
+      } as any);
+      form.append('model', 'whisper-1');
+      const resp = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${cfg.apiKey}` },
+        body: form,
+      });
+      const json = (await resp.json()) as { text?: string; error?: { message?: string } };
+      if (!resp.ok) throw new Error(json.error?.message || 'Whisper transcription failed');
+      return (json.text || '').trim();
+    }
+
+    if (cfg.provider === 'claude') {
+      throw new Error(
+        language === 'ku'
+          ? 'گۆڕینی دەنگ بۆ نووسین لەگەڵ مۆدێلی Gemini یان OpenAI کاردەکات.'
+          : 'Voice-to-text requires Gemini or OpenAI provider in Admin Panel.'
+      );
+    }
+
+    const candidates =
+      !cfg.model || cfg.model === 'auto'
+        ? ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest']
+        : [cfg.model.replace(/^models\//, ''), 'gemini-2.5-flash'];
+    let lastErr = 'Transcription failed';
+    for (const mdl of candidates) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${mdl}:generateContent?key=${encodeURIComponent(
+          cfg.apiKey
+        )}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    text: 'Transcribe the spoken audio accurately into plain text in its original language (Kurdish Sorani, Arabic, or English). Return ONLY the exact spoken words with no quotes, markdown, or extra commentary.',
+                  },
+                  { inlineData: { mimeType: 'audio/mp4', data: audioBase64 } },
+                ],
+              },
+            ],
+            generationConfig: { temperature: 0.1 },
+          }),
+        }
+      );
+      const data = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        error?: { message?: string };
+      };
+      if (res.ok) {
+        const txt = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+        if (txt) return txt;
+      }
+      lastErr = data.error?.message || `HTTP ${res.status}`;
+    }
+    throw new Error(lastErr);
   };
 
   const callAiProvider = async (
@@ -864,13 +937,28 @@ Rules for clean & accurate records:
         const uri: string | null = recorderRef.current.uri ?? null;
         recorderRef.current = null;
         setRecording(false);
-        if (uri) {
+        await AudioMod.setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+        if (uri && aiConfig?.apiKey) {
+          setTranscribing(true);
+          setErrorText('');
           const b64 = await uriToBase64(uri);
-          await handleSend('', { audioBase64: b64, isVoice: true });
+          const transcript = await transcribeAudioToText(aiConfig, b64);
+          if (transcript) {
+            setInput((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+          } else {
+            setErrorText(
+              language === 'ku'
+                ? 'دەنگەکە نەناسرایەوە، تکایە دووبارە هەوڵبدەرەوە.'
+                : 'Could not recognize speech, please try again.'
+            );
+          }
         }
-      } catch {
+      } catch (err) {
+        setErrorText(String(err instanceof Error ? err.message : err));
         setRecording(false);
         recorderRef.current = null;
+      } finally {
+        setTranscribing(false);
       }
       return;
     }
@@ -1231,10 +1319,20 @@ Rules for clean & accurate records:
                       </View>
                     )}
 
-                    {recording && (
-                      <View style={[styles.recordingBar, { backgroundColor: theme.dangerSoft }]}>
-                        <Text style={[styles.recordingText, { color: theme.danger }]}>
-                          🔴 {labels.recordingHint}
+                    {(recording || transcribing) && (
+                      <View
+                        style={[
+                          styles.recordingBar,
+                          { backgroundColor: recording ? theme.dangerSoft : theme.primarySoft },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.recordingText,
+                            { color: recording ? theme.danger : theme.primary },
+                          ]}
+                        >
+                          {recording ? `🔴 ${labels.recordingHint}` : `⏳ ${labels.transcribingHint}`}
                         </Text>
                       </View>
                     )}
@@ -1257,12 +1355,15 @@ Rules for clean & accurate records:
 
                       <Pressable
                         onPress={toggleVoiceRecording}
+                        disabled={transcribing || sending}
                         style={[
                           styles.toolIconBtn,
                           { backgroundColor: recording ? theme.danger : theme.inputBg },
                         ]}
                       >
-                        {recording ? (
+                        {transcribing ? (
+                          <ActivityIndicator size="small" color={theme.primary} />
+                        ) : recording ? (
                           <Square size={16} color="#FFFFFF" />
                         ) : (
                           <Mic size={18} color={theme.primary} />
