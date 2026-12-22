@@ -65,11 +65,11 @@ import {
   GOOGLE_DISCOVERY,
   GOOGLE_DRIVE_SCOPES,
   importLocalBackupFile,
-  restoreBackupFromDrive,
+  isBackupPayloadNonEmpty,
   uploadBackupToDrive,
 } from '../services/googleDrive';
 import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
-import { Language, WalletId } from '../types';
+import { Language, WalletBalance, WalletId } from '../types';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -252,21 +252,41 @@ export const SettingsScreen: React.FC = () => {
     if (!user || !driveToken) return;
     setBusy(true);
     try {
+      const payload = await exportUserBackup(user.id);
+      if (!isBackupPayloadNonEmpty(payload)) {
+        Alert.alert(
+          t('googleDriveSync'),
+          language === 'ku'
+            ? 'هیچ داتایەک نییە بۆ پاشەکەوتکردن (ئەکاونتەکە بەتاڵە).'
+            : language === 'ar'
+            ? 'لا توجد بيانات للنسخ الاحتياطي (الحساب فارغ).'
+            : 'No data to back up yet (account is empty).'
+        );
+        return;
+      }
       const ok = await syncDriveNow();
       if (!ok) {
-        const payload = await exportUserBackup(user.id);
         await uploadBackupToDrive(driveToken, payload, user.username);
       }
-      Alert.alert(t('googleDriveSync'), t('syncSuccess'));
+      const txCount = payload.transactions?.length ?? 0;
+      const nonZeroWallets = (payload.wallets ?? []).filter(
+        (w: WalletBalance) => Number(w.balanceIQD || 0) !== 0 || Number(w.balanceUSD || 0) !== 0
+      ).length;
+      Alert.alert(
+        t('googleDriveSync'),
+        language === 'ku'
+          ? `پاشەکەوتکردن سەرکەوتوو بوو ✅\n• مامەڵەکان: ${txCount}\n• جزدانە چالاکەکان: ${nonZeroWallets}`
+          : `${t('syncSuccess')}\nTransactions: ${txCount} • Wallets: ${nonZeroWallets}`
+      );
     } catch (err) {
       const msg = String(err);
       Alert.alert(
         t('googleDriveSync'),
         msg.includes('TOKEN_EXPIRED')
           ? language === 'ku'
-            ? 'ماوەی پەیوەندی گووگڵ درایڤ تەواو بووە، تکایە دووبارە پەیوەندی بکەرەوە'
-            : 'Google Drive session expired, please reconnect.'
-          : t('syncError')
+            ? 'ماوەی پەیوەندی گووگڵ درایڤ تەواو بووە، تکایە پچڕاندن بکە و دووبارە پەیوەندی بکەرەوە.'
+            : 'Google Drive session expired, please disconnect and reconnect.'
+          : `${t('syncError')}\n(${msg.replace('Error: ', '')})`
       );
     } finally {
       setBusy(false);
@@ -277,21 +297,43 @@ export const SettingsScreen: React.FC = () => {
     if (!user || !driveToken) return;
     setBusy(true);
     try {
-      await restoreDriveNow();
-      Alert.alert(t('googleDriveSync'), t('syncSuccess'));
+      const payload = await restoreDriveNow();
+      if (!isBackupPayloadNonEmpty(payload)) {
+        Alert.alert(
+          t('googleDriveSync'),
+          language === 'ku'
+            ? 'پاشەکەوتەکەی ناو گووگڵ درایڤ بەتاڵە (٠ مامەڵە و ٠ باڵانس).'
+            : language === 'ar'
+            ? 'النسخة الاحتياطية في جوجل درايف فارغة (0 معاملات).'
+            : 'The Google Drive backup is empty (0 records).'
+        );
+        return;
+      }
+      const txCount = payload.transactions?.length ?? 0;
+      const nonZeroWallets = (payload.wallets ?? []).filter(
+        (w: WalletBalance) => Number(w.balanceIQD || 0) !== 0 || Number(w.balanceUSD || 0) !== 0
+      ).length;
+      const remCount = payload.reminders?.length ?? 0;
+      const planCount = payload.plans?.length ?? 0;
+      Alert.alert(
+        t('googleDriveSync'),
+        language === 'ku'
+          ? `گەڕاندنەوە سەرکەوتوو بوو ✅\n• مامەڵەکان: ${txCount}\n• جزدانەکان: ${nonZeroWallets}\n• بیرخەرەوەکان: ${remCount}\n• پلانەکان: ${planCount}`
+          : `${t('syncSuccess')}\nTransactions: ${txCount} • Wallets: ${nonZeroWallets} • Reminders: ${remCount} • Plans: ${planCount}`
+      );
     } catch (err) {
       const msg = String(err);
       Alert.alert(
         t('googleDriveSync'),
         msg.includes('NO_BACKUP_FOUND')
           ? language === 'ku'
-            ? 'هێشتا هیچ پاشەکەوتێک لەسەر گووگڵ درایڤت نییە، سەرەتا پاشەکەوت بکە'
+            ? 'هێشتا هیچ پاشەکەوتێک لەسەر گووگڵ درایڤت نییە، سەرەتا پاشەکەوت بکە.'
             : 'No backup found on this Google Drive yet.'
           : msg.includes('TOKEN_EXPIRED')
           ? language === 'ku'
-            ? 'ماوەی پەیوەندی گووگڵ درایڤ تەواو بووە، تکایە دووبارە پەیوەندی بکەرەوە'
-            : 'Google Drive session expired, please reconnect.'
-          : t('syncError')
+            ? 'ماوەی پەیوەندی گووگڵ درایڤ تەواو بووە، تکایە پچڕاندن بکە و دووبارە پەیوەندی بکەرەوە.'
+            : 'Google Drive session expired, please disconnect and reconnect.'
+          : `${t('syncError')}\n(${msg.replace('Error: ', '')})`
       );
     } finally {
       setBusy(false);

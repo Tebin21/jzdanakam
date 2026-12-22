@@ -60,6 +60,7 @@ import { isRTL, TranslationKeys, translations } from '../i18n/translations';
 import { AppTheme, DARK_THEME, LIGHT_THEME } from '../theme/theme';
 import {
   AlertStyle,
+  BackupPayload,
   CategoryItem,
   Currency,
   Language,
@@ -151,7 +152,7 @@ interface AppContextValue {
   setGoogleClientId: (id: string) => void;
   setDriveAuth: (token: string | null, email: string | null, refreshToken?: string | null) => void;
   syncDriveNow: () => Promise<boolean>;
-  restoreDriveNow: () => Promise<boolean>;
+  restoreDriveNow: () => Promise<BackupPayload>;
   hideAmounts: boolean;
   toggleHideAmounts: () => void;
   accentColor: string | null;
@@ -798,10 +799,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       targetUser: User,
       token: string | null,
       refreshTok: string | null
-    ): Promise<boolean> => {
-      if (!token && !refreshTok) return false;
+    ): Promise<BackupPayload> => {
+      if (!token && !refreshTok) throw new Error('TOKEN_EXPIRED');
       let activeTok = token;
-      let payload;
+      let payload: BackupPayload;
       try {
         if (!activeTok) throw new Error('TOKEN_EXPIRED');
         payload = await restoreBackupFromDrive(activeTok, targetUser.username);
@@ -820,12 +821,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           throw err;
         }
       }
+      if (!isBackupPayloadNonEmpty(payload)) {
+        return payload;
+      }
       await importUserBackup(targetUser.id, payload);
       await loadUserData(targetUser.id);
       const nowIso = new Date().toISOString();
       setDriveLastSync(nowIso);
       await AsyncStorage.setItem(KEYS.driveLastSync, nowIso).catch(() => {});
-      return true;
+      return payload;
     },
     [loadUserData]
   );
@@ -835,8 +839,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return syncDriveWithTokens(user, driveToken, driveRefreshToken, true);
   }, [user, driveToken, driveRefreshToken, syncDriveWithTokens]);
 
-  const restoreDriveNow = useCallback(async (): Promise<boolean> => {
-    if (!user) return false;
+  const restoreDriveNow = useCallback(async (): Promise<BackupPayload> => {
+    if (!user) throw new Error('NO_USER');
     return restoreDriveWithTokens(user, driveToken, driveRefreshToken);
   }, [user, driveToken, driveRefreshToken, restoreDriveWithTokens]);
 
@@ -879,8 +883,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           try {
             const localPayload = await exportUserBackup(user.id);
             if (!isBackupPayloadNonEmpty(localPayload)) {
-              const restored = await restoreDriveWithTokens(user, token, effRefresh).catch(() => false);
-              if (restored) return;
+              const restoredPayload = await restoreDriveWithTokens(user, token, effRefresh).catch(() => null);
+              if (restoredPayload && isBackupPayloadNonEmpty(restoredPayload)) return;
             }
             await syncDriveWithTokens(user, token, effRefresh, false);
           } catch {
