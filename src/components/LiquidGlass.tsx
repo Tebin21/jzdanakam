@@ -406,29 +406,38 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   const barFill = themeMode === 'dark' ? '#1D1F24' : '#FFFFFF';
   const inactiveColor = themeMode === 'dark' ? '#BDBDBD' : '#828282';
 
-  // Curved semicircular cradle centered at fabSlot
+  // Curved semicircular cradle centered directly under fabSlot (0..maxSlot)
   const notchPath = (() => {
     const W = barWidth;
     const H = barHeight;
     const R = 24;
     const innerSlotW = (W - 16) / (maxSlot + 1);
-    const rawNx = 8 + (fabSlot + 0.5) * innerSlotW;
-    const nh = 54;
+    const nx = 8 + (fabSlot + 0.5) * innerSlotW;
+    const nh = 50;
     const nd = 40;
-    const nx = Math.max(R + nh, Math.min(W - R - nh, rawNx));
 
-    return [
-      `M 0 ${R}`,
-      `Q 0 0 ${R} 0`,
-      `L ${nx - nh} 0`,
-      `C ${nx - 30} 0, ${nx - 28} ${nd}, ${nx} ${nd}`,
-      `C ${nx + 28} ${nd}, ${nx + 30} 0, ${nx + nh} 0`,
-      `L ${W - R} 0`,
-      `Q ${W} 0 ${W} ${R}`,
-      `L ${W} ${H}`,
-      `L 0 ${H}`,
-      `Z`,
-    ].join(' ');
+    const leftX = nx - nh;
+    const rightX = nx + nh;
+
+    const parts: string[] = [];
+    if (leftX >= R) {
+      parts.push(`M 0 ${R}`, `Q 0 0 ${R} 0`, `L ${leftX} 0`);
+      parts.push(`C ${nx - 28} 0, ${nx - 26} ${nd}, ${nx} ${nd}`);
+    } else {
+      // Near left edge: start smoothly from left border into the cradle
+      parts.push(`M 0 ${R}`, `C 0 ${nd * 0.4}, ${nx - 26} ${nd}, ${nx} ${nd}`);
+    }
+
+    if (rightX <= W - R) {
+      parts.push(`C ${nx + 26} ${nd}, ${nx + 28} 0, ${rightX} 0`);
+      parts.push(`L ${W - R} 0`, `Q ${W} 0 ${W} ${R}`);
+    } else {
+      // Near right edge: sweep smoothly from cradle up to right border
+      parts.push(`C ${nx + 26} ${nd}, ${W} ${nd * 0.4}, ${W} ${R}`);
+    }
+
+    parts.push(`L ${W} ${H}`, `L 0 ${H}`, `Z`);
+    return parts.join(' ');
   })();
 
   const fabSelected = selectedMoveKey === '__fab__';
