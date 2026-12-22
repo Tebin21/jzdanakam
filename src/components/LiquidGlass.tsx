@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -225,7 +225,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   onPressAdd,
   addIcon,
 }) => {
-  const { theme, themeMode, rtl, language } = useApp();
+  const { theme, themeMode, rtl } = useApp();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const compact = width < 380;
@@ -233,10 +233,17 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   const TAB_ORDER_KEY = '@jzdanakam_tab_order';
   const FAB_SLOT_KEY = '@jzdanakam_fab_slot';
 
-  const defaultKeys = tabs.map((t) => t.key);
   const [customOrder, setCustomOrder] = useState<string[] | null>(null);
   const [customFabSlot, setCustomFabSlot] = useState<number | null>(null);
   const [selectedMoveKey, setSelectedMoveKey] = useState<string | null>(null);
+  const dragKeyRef = useRef<string | null>(null);
+  const barRef = useRef<React.ComponentRef<typeof View>>(null);
+  const barMetricsRef = useRef<{ x: number; w: number }>({ x: 0, w: Math.min(width, 680) });
+  const latestStateRef = useRef<{
+    orderedKeys: string[];
+    fabSlot: number;
+    maxSlot: number;
+  }>({ orderedKeys: [], fabSlot: 2, maxSlot: 5 });
 
   useEffect(() => {
     (async () => {
@@ -294,22 +301,76 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
 
   const handleLongPressItem = (key: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+    dragKeyRef.current = key;
     setSelectedMoveKey(key);
+    barRef.current?.measureInWindow((x, _y, w) => {
+      if (w > 0) barMetricsRef.current = { x, w };
+    });
   };
+
+  const moveItemToVisualSlot = (dragKey: string, targetVisualSlot: number) => {
+    const { orderedKeys, fabSlot: curFab, maxSlot: curMax } = latestStateRef.current;
+    const clampedSlot = Math.max(0, Math.min(curMax, targetVisualSlot));
+
+    if (dragKey === '__fab__') {
+      if (clampedSlot !== curFab) {
+        Haptics.selectionAsync().catch(() => {});
+        saveFabSlot(clampedSlot);
+      }
+      return;
+    }
+
+    // Visual slots 0..curMax include the FAB at curFab; map visual slot -> tab index
+    const visualToTabIdx = (visSlot: number) => {
+      if (visSlot === curFab) return -1;
+      return visSlot < curFab ? visSlot : visSlot - 1;
+    };
+
+    const targetTabIdx = visualToTabIdx(clampedSlot);
+    if (targetTabIdx === -1) {
+      // Crossed over the FAB: move FAB to the tab's old side
+      const curTabIdx = orderedKeys.indexOf(dragKey);
+      if (curTabIdx !== -1) {
+        const nextFab = curTabIdx < curFab ? curFab - 1 : curFab + 1;
+        if (nextFab !== curFab) {
+          Haptics.selectionAsync().catch(() => {});
+          saveFabSlot(nextFab);
+        }
+      }
+      return;
+    }
+
+    const curTabIdx = orderedKeys.indexOf(dragKey);
+    if (curTabIdx !== -1 && targetTabIdx !== curTabIdx && targetTabIdx >= 0 && targetTabIdx < orderedKeys.length) {
+      Haptics.selectionAsync().catch(() => {});
+      const next = [...orderedKeys];
+      [next[curTabIdx], next[targetTabIdx]] = [next[targetTabIdx], next[curTabIdx]];
+      saveTabOrder(next);
+    }
+  };
+
+  useEffect(() => {
+    latestStateRef.current = {
+      orderedKeys: orderedTabs.map((t) => t.key),
+      fabSlot,
+      maxSlot,
+    };
+  }, [orderedTabs, fabSlot, maxSlot]);
 
   const handleTapWhileMoving = (targetKey: string, targetSlotIndex: number) => {
     if (!selectedMoveKey) return;
     Haptics.selectionAsync().catch(() => {});
 
     if (selectedMoveKey === targetKey) {
+      dragKeyRef.current = null;
       setSelectedMoveKey(null);
       return;
     }
 
     if (selectedMoveKey === '__fab__') {
-      // Move + button to targetSlotIndex (or right after if target is to the right of current fabSlot)
       const nextSlot = targetSlotIndex < fabSlot ? targetSlotIndex : targetSlotIndex + 1;
       saveFabSlot(Math.min(maxSlot, nextSlot));
+      dragKeyRef.current = null;
       setSelectedMoveKey(null);
       return;
     }
@@ -321,11 +382,11 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
         const nextSlot = fromIdx < fabSlot ? fromIdx : fromIdx + 1;
         saveFabSlot(Math.min(maxSlot, nextSlot));
       }
+      dragKeyRef.current = null;
       setSelectedMoveKey(null);
       return;
     }
 
-    // Swap two tab icons
     const currentKeys = orderedTabs.map((t) => t.key);
     const idxA = currentKeys.indexOf(selectedMoveKey);
     const idxB = currentKeys.indexOf(targetKey);
@@ -334,6 +395,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       [next[idxA], next[idxB]] = [next[idxB], next[idxA]];
       saveTabOrder(next);
     }
+    dragKeyRef.current = null;
     setSelectedMoveKey(null);
   };
 
@@ -461,15 +523,6 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
     }
   }
 
-  const moveHintText =
-    language === 'ku'
-      ? 'شوێنێکی تر هەڵبژێرە بۆ گۆڕینەوە'
-      : language === 'ar'
-      ? 'اختر موقعاً آخر للتبديل'
-      : 'Tap another icon to swap';
-  const doneText = language === 'ku' ? 'تەواو' : language === 'ar' ? 'تم' : 'Done';
-  const resetText = language === 'ku' ? 'سەرەتایی' : language === 'ar' ? 'افتراضي' : 'Reset';
-
   return (
     <View
       pointerEvents="box-none"
@@ -478,37 +531,27 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
         { paddingHorizontal: 0, paddingBottom: 0 },
       ]}
     >
-      {selectedMoveKey && (
-        <View
-          style={[
-            styles.moveHintPill,
-            {
-              backgroundColor: themeMode === 'dark' ? '#1E293B' : '#FFFFFF',
-              borderColor: theme.primary,
-            },
-          ]}
-        >
-          <Text style={[styles.moveHintText, { color: theme.text }]}>{moveHintText}</Text>
-          <Pressable
-            onPress={() => {
-              setCustomOrder(defaultKeys);
-              setCustomFabSlot(Math.floor(defaultKeys.length / 2));
-              AsyncStorage.multiRemove([TAB_ORDER_KEY, FAB_SLOT_KEY]).catch(() => {});
-              setSelectedMoveKey(null);
-            }}
-            style={[styles.moveHintBtn, { backgroundColor: theme.inputBg }]}
-          >
-            <Text style={[styles.moveHintBtnTxt, { color: theme.textSecondary }]}>{resetText}</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setSelectedMoveKey(null)}
-            style={[styles.moveHintBtn, { backgroundColor: theme.primary }]}
-          >
-            <Text style={[styles.moveHintBtnTxt, { color: '#FFFFFF' }]}>✓ {doneText}</Text>
-          </Pressable>
-        </View>
-      )}
       <View
+        ref={barRef}
+        onMoveShouldSetResponder={() => Boolean(dragKeyRef.current)}
+        onResponderMove={(evt) => {
+          const key = dragKeyRef.current;
+          if (!key) return;
+          const { x, w } = barMetricsRef.current;
+          const totalSlots = latestStateRef.current.maxSlot + 1;
+          const innerW = Math.max(1, w - 16);
+          const relX = evt.nativeEvent.pageX - (x + 8);
+          const targetSlot = Math.floor((relX / innerW) * totalSlots);
+          moveItemToVisualSlot(key, targetSlot);
+        }}
+        onResponderRelease={() => {
+          dragKeyRef.current = null;
+          setSelectedMoveKey(null);
+        }}
+        onResponderTerminate={() => {
+          dragKeyRef.current = null;
+          setSelectedMoveKey(null);
+        }}
         style={[
           styles.tabBarRow,
           { width: barWidth, height: barHeight, alignSelf: 'center', position: 'relative' },
@@ -687,33 +730,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  moveHintPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    marginBottom: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  moveHintText: {
-    fontFamily: FONTS.bold,
-    fontSize: 12,
-  },
-  moveHintBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-  },
-  moveHintBtnTxt: {
-    fontFamily: FONTS.bold,
-    fontSize: 11,
   },
 });
