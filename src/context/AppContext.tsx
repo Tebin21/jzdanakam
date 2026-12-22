@@ -390,6 +390,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
+  const clearDriveSessionState = useCallback(async () => {
+    setDriveToken(null);
+    setDriveRefreshToken(null);
+    setDriveEmail(null);
+    setDriveLastSync(null);
+    await AsyncStorage.multiRemove([
+      KEYS.driveToken,
+      KEYS.driveRefreshToken,
+      KEYS.driveEmail,
+      KEYS.driveLastSync,
+    ]).catch(() => {});
+  }, []);
+
   const signIn = useCallback(
     async (username: string, password: string) => {
       let loggedIn;
@@ -422,12 +435,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         }
       }
+      await clearDriveSessionState();
       setUser(loggedIn);
       await AsyncStorage.setItem(KEYS.activeUser, loggedIn.id);
       await loadUserData(loggedIn.id);
       syncCurrentUserToCloud(loggedIn.id);
     },
-    [loadUserData, syncCurrentUserToCloud]
+    [clearDriveSessionState, loadUserData, syncCurrentUserToCloud]
   );
 
   const signUp = useCallback(
@@ -436,6 +450,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (takenRemotely) {
         throw new Error('USER_EXISTS');
       }
+      await clearDriveSessionState();
       const created = await createUserAccount(fullName, username, password);
       setUser(created);
       await AsyncStorage.setItem(KEYS.activeUser, created.id);
@@ -443,17 +458,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await loadUserData(created.id);
       syncCurrentUserToCloud(created.id);
     },
-    [loadUserData, refreshSavedUsers, syncCurrentUserToCloud]
+    [clearDriveSessionState, loadUserData, refreshSavedUsers, syncCurrentUserToCloud]
   );
 
   const quickSelectUser = useCallback(
     async (selected: User) => {
+      if (user?.id !== selected.id) {
+        await clearDriveSessionState();
+      }
       setUser(selected);
       await AsyncStorage.setItem(KEYS.activeUser, selected.id);
       await loadUserData(selected.id);
       syncCurrentUserToCloud(selected.id);
     },
-    [loadUserData, syncCurrentUserToCloud]
+    [user?.id, clearDriveSessionState, loadUserData, syncCurrentUserToCloud]
   );
 
   const updateProfile = useCallback(
@@ -476,8 +494,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCategories([]);
     setReminders([]);
     setPlans([]);
+    await clearDriveSessionState();
     await AsyncStorage.removeItem(KEYS.activeUser);
-  }, []);
+  }, [clearDriveSessionState]);
 
   const deleteAccount = useCallback(async () => {
     if (!user) return;
@@ -488,9 +507,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCategories([]);
     setReminders([]);
     setPlans([]);
+    await clearDriveSessionState();
     await AsyncStorage.removeItem(KEYS.activeUser);
     await refreshSavedUsers();
-  }, [user, refreshSavedUsers]);
+  }, [user, clearDriveSessionState, refreshSavedUsers]);
 
   const refreshData = useCallback(async () => {
     if (!user) return;
