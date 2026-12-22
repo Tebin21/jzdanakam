@@ -247,8 +247,41 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 onClose={resetAndClose}
               />
             </View>
-            {/* Transaction Type Chips: Row 1 (Expense/Income/Transfer) + Row 2 (Debts equally) */}
-            <View style={{ gap: 8 }}>
+            {/* Transaction Type Chips: Expense/Income/Transfer for New Record; automatic badge when opened from Debts */}
+            {type === 'debt_given' || type === 'debt_taken' ? (
+              (() => {
+                const activeDebt = debtTypes.find((d) => d.id === type);
+                if (!activeDebt) return null;
+                return (
+                  <View style={[styles.chipRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                    <View
+                      style={[
+                        styles.typeChip,
+                        {
+                          backgroundColor: activeDebt.color,
+                          borderColor: activeDebt.color,
+                        },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.78}
+                        style={{
+                          color: '#FFFFFF',
+                          fontFamily: FONTS.bold,
+                          fontSize: 13,
+                          lineHeight: 19,
+                          textAlign: 'center',
+                        }}
+                      >
+                        {activeDebt.label}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })()
+            ) : (
               <View style={[styles.chipRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                 {topTypes.map((item) => {
                   const active = type === item.id;
@@ -282,41 +315,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   );
                 })}
               </View>
-
-              <View style={[styles.chipRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                {debtTypes.map((item) => {
-                  const active = type === item.id;
-                  return (
-                    <Pressable
-                      key={item.id}
-                      onPress={() => setType(item.id)}
-                      style={[
-                        styles.typeChip,
-                        {
-                          backgroundColor: active ? item.color : theme.glassBg,
-                          borderColor: active ? item.color : theme.glassBorder,
-                        },
-                      ]}
-                    >
-                      <Text
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.78}
-                        style={{
-                          color: active ? '#FFFFFF' : theme.text,
-                          fontFamily: FONTS.bold,
-                          fontSize: 13,
-                          lineHeight: 19,
-                          textAlign: 'center',
-                        }}
-                      >
-                        {item.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
+            )}
 
             {/* Amount (IQD only) + Inline Custom Touch Numpad */}
             <GlassCard strong style={styles.sectionCard}>
