@@ -144,52 +144,43 @@ export const AuthScreen: React.FC = () => {
 
     await setUserRecoveryEmail(matched.id, cleanEmail).catch(() => {});
     const code = String(Math.floor(100000 + Math.random() * 900000));
+
+    try {
+      const resp = await fetch('https://jzdanakam-bexdre.vercel.app/api/send-reset-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+          code,
+          language,
+        }),
+      });
+      const json = (await resp.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!resp.ok || !json.ok) {
+        setFpError(
+          language === 'ku'
+            ? 'ناردنی ئیمەیڵ چالاک نەکراوە یان سەرکەوتوو نەبوو، تکایە دواتر هەوڵبدەرەوە.'
+            : language === 'ar'
+            ? 'فشل إرسال البريد الإلكتروني، يرجى المحاولة لاحقاً.'
+            : 'Could not send email right now. Please try again later.'
+        );
+        return;
+      }
+    } catch {
+      setFpError(
+        language === 'ku'
+          ? 'کێشەی ئینتەرنێت هەیە لە ناردنی ئیمەیڵەکەدا'
+          : language === 'ar'
+          ? 'خطأ في الاتصال أثناء إرسال البريد الإلكتروني'
+          : 'Network error while sending email'
+      );
+      return;
+    }
+
     setFpTargetUser(matched);
     setFpGeneratedCode(code);
     setFpExpiresAt(Date.now() + 10 * 60 * 1000);
     setFpStep('verify');
-
-    let notified = false;
-    try {
-      const { getNotificationsSafe } = require('../services/nativeModules') as typeof import('../services/nativeModules');
-      const Notifications = getNotificationsSafe();
-      if (!Notifications) throw new Error('Notifications unavailable');
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title:
-            language === 'ku'
-              ? 'کۆدی گەڕاندنەوەی وشەی نهێنی'
-              : language === 'ar'
-              ? 'رمز استعادة كلمة المرور'
-              : 'Password Reset Code',
-          body:
-            language === 'ku'
-              ? `کۆدەکەت بۆ ئیمەیڵی ${cleanEmail}: ${code}`
-              : language === 'ar'
-              ? `رمزك للبريد ${cleanEmail}: ${code}`
-              : `Your code for ${cleanEmail}: ${code}`,
-        },
-        trigger: null,
-      });
-      notified = true;
-    } catch {
-      notified = false;
-    }
-
-    if (!notified) {
-      Alert.alert(
-        language === 'ku'
-          ? 'کۆدی دڵنیاکردنەوە'
-          : language === 'ar'
-          ? 'رمز التحقق'
-          : 'Verification Code',
-        language === 'ku'
-          ? `کۆدەکەت بۆ ئیمەیڵی ${cleanEmail}: ${code}`
-          : language === 'ar'
-          ? `رمزك للبريد ${cleanEmail}: ${code}`
-          : `Your code for ${cleanEmail}: ${code}`
-      );
-    }
   };
 
   const handleConfirmReset = async () => {
