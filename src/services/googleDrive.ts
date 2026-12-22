@@ -66,16 +66,30 @@ export async function refreshGoogleAccessToken(
   }
 }
 
-async function findDriveBackupFileId(accessToken: string, filename = BACKUP_FILENAME): Promise<string | null> {
-  const query = encodeURIComponent(`name='${filename}' and trashed=false`);
+async function listDriveBackupFiles(
+  accessToken: string
+): Promise<Array<{ id: string; name: string; modifiedTime?: string }>> {
   const res = await fetch(
-    `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${query}&fields=files(id,name,modifiedTime)`,
+    'https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=50&fields=files(id,name,modifiedTime)',
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
   if (res.status === 401) throw new Error('TOKEN_EXPIRED');
-  if (!res.ok) throw new Error(`DRIVE_QUERY_${res.status}`);
-  const data = (await res.json()) as { files?: Array<{ id: string }> };
-  return data.files && data.files.length > 0 ? data.files[0].id : null;
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => '');
+    throw new Error(`DRIVE_QUERY_${res.status}${errBody ? `: ${errBody.slice(0, 120)}` : ''}`);
+  }
+  const data = (await res.json()) as {
+    files?: Array<{ id: string; name: string; modifiedTime?: string }>;
+  };
+  return (data.files ?? [])
+    .filter((f) => typeof f.name === 'string' && f.name.includes('jzdanakam_backup'))
+    .sort((a, b) => (b.modifiedTime || '').localeCompare(a.modifiedTime || ''));
+}
+
+async function findDriveBackupFileId(accessToken: string, filename = BACKUP_FILENAME): Promise<string | null> {
+  const files = await listDriveBackupFiles(accessToken);
+  const match = files.find((f) => f.name === filename);
+  return match ? match.id : null;
 }
 
 export async function uploadBackupToDrive(
@@ -132,21 +146,7 @@ export function isBackupPayloadNonEmpty(payload: BackupPayload | null | undefine
   );
 }
 
-async function listDriveBackupFiles(
-  accessToken: string
-): Promise<Array<{ id: string; name: string; modifiedTime?: string }>> {
-  const query = encodeURIComponent(`name contains 'jzdanakam_backup' and trashed=false`);
-  const res = await fetch(
-    `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${query}&orderBy=modifiedTime desc&pageSize=20&fields=files(id,name,modifiedTime)`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
-  );
-  if (res.status === 401) throw new Error('TOKEN_EXPIRED');
-  if (!res.ok) throw new Error(`DRIVE_QUERY_${res.status}`);
-  const data = (await res.json()) as {
-    files?: Array<{ id: string; name: string; modifiedTime?: string }>;
-  };
-  return data.files ?? [];
-}
+// (listDriveBackupFiles is defined above)
 
 async function downloadDriveFileJson(accessToken: string, fileId: string): Promise<BackupPayload> {
   const res = await fetch(
