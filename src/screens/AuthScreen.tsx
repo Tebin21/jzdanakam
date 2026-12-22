@@ -32,10 +32,15 @@ import { LiquidBackground } from '../components/LiquidGlass';
 import { TABLET_LOGIN_SVG } from '../constants/tabletLoginSvg';
 import {
   findUserByRecoveryEmail,
+  hashPassword,
   listUsers,
   resetUserPasswordById,
   setUserRecoveryEmail,
 } from '../db/database';
+import {
+  findUserIdByRecoveryEmailInFirebase,
+  syncPasswordHashToFirebase,
+} from '../services/firebaseAdmin';
 import { FONTS } from '../theme/theme';
 import { Language, User } from '../types';
 
@@ -100,11 +105,24 @@ export const AuthScreen: React.FC = () => {
 
     let matched = await findUserByRecoveryEmail(cleanEmail);
     if (!matched) {
-      // Fallback: check if Google Drive email was stored in AsyncStorage for an existing local user
+      // Fallback 1: check if Google Drive email was stored in AsyncStorage for an existing local user
       const savedDriveEmail = (await AsyncStorage.getItem('@jzdanakam_drive_email'))?.trim().toLowerCase();
       if (savedDriveEmail && savedDriveEmail === cleanEmail) {
         const all = await listUsers();
         if (all.length > 0) matched = all[0];
+      }
+    }
+    if (!matched) {
+      // Fallback 2: check Firebase users for recoveryEmail and match local user by id or username
+      const remoteMatch = await findUserIdByRecoveryEmailInFirebase(cleanEmail);
+      if (remoteMatch) {
+        const all = await listUsers();
+        matched =
+          all.find((u) => u.id === remoteMatch.id) ||
+          (remoteMatch.username
+            ? all.find((u) => u.username.toLowerCase() === remoteMatch.username)
+            : undefined) ||
+          null;
       }
     }
 
@@ -214,6 +232,8 @@ export const AuthScreen: React.FC = () => {
     }
 
     await resetUserPasswordById(fpTargetUser.id, fpNewPass.trim());
+    const newHash = await hashPassword(fpNewPass.trim());
+    void syncPasswordHashToFirebase(fpTargetUser.id, newHash).catch(() => {});
     setUsername(fpEmail.trim().toLowerCase() || fpTargetUser.username);
     setPassword('');
     setForgotVisible(false);

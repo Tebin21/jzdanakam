@@ -41,6 +41,7 @@ import {
 import {
   isUsernameTakenInFirebase,
   pullUserPolicyFromFirebase,
+  syncRecoveryEmailToFirebase,
   syncUserSnapshotToFirebase,
   verifyRemoteAdminPasswordReset,
 } from '../services/firebaseAdmin';
@@ -346,6 +347,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (found) {
             setUser(found);
             await loadUserData(found.id);
+            if (dEmail && dEmail.includes('@')) {
+              void setUserRecoveryEmail(found.id, dEmail).catch(() => {});
+              void syncRecoveryEmailToFirebase(found.id, dEmail).catch(() => {});
+            }
             syncCurrentUserToCloud(found.id);
           }
         }
@@ -757,6 +762,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         AsyncStorage.setItem(KEYS.driveEmail, email).catch(() => {});
         if (user && email.includes('@')) {
           setUserRecoveryEmail(user.id, email).catch(() => {});
+          syncRecoveryEmailToFirebase(user.id, email).catch(() => {});
         }
       } else {
         AsyncStorage.removeItem(KEYS.driveEmail).catch(() => {});

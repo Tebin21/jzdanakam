@@ -283,6 +283,54 @@ export async function verifyRemoteAdminPasswordReset(
   return Boolean(policy?.adminPasswordHash && policy.adminPasswordHash === candidateHash);
 }
 
+export async function syncRecoveryEmailToFirebase(userId: string, email: string): Promise<void> {
+  const clean = email.trim().toLowerCase();
+  if (!userId || !clean.includes('@')) return;
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return;
+  await firestoreUpsertDoc(cfg, `users/${userId}`, {
+    recoveryEmail: clean,
+  });
+}
+
+export async function syncPasswordHashToFirebase(userId: string, passwordHash: string): Promise<void> {
+  if (!userId || !passwordHash) return;
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return;
+  await firestoreUpsertDoc(cfg, `users/${userId}`, {
+    adminPasswordHash: passwordHash,
+    passwordResetAt: new Date().toISOString(),
+  });
+}
+
+export async function findUserIdByRecoveryEmailInFirebase(
+  email: string
+): Promise<{ id: string; username?: string } | null> {
+  const clean = email.trim().toLowerCase();
+  if (!clean.includes('@')) return null;
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return null;
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/users?pageSize=200&key=${cfg.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      documents?: Array<{ name?: string; fields?: Record<string, { stringValue?: string }> }>;
+    };
+    for (const d of data.documents ?? []) {
+      const recEmail = d.fields?.recoveryEmail?.stringValue?.trim().toLowerCase();
+      if (recEmail && recEmail === clean) {
+        const docId = d.name ? d.name.split('/').pop() || '' : '';
+        const uname = d.fields?.username?.stringValue?.trim().toLowerCase();
+        if (docId) return { id: docId, username: uname };
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export interface TutorialVideo {
   id: string;
   title: string;
