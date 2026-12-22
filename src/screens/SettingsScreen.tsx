@@ -206,6 +206,10 @@ export const SettingsScreen: React.FC = () => {
       redirectUri,
       responseType: AuthSession.ResponseType.Code,
       usePKCE: true,
+      extraParams: {
+        access_type: 'offline',
+        prompt: 'consent',
+      },
     },
     GOOGLE_DISCOVERY
   );

@@ -114,16 +114,6 @@ async function fetchUsers() {
     }
     const json = await res.json();
     users = (json.documents || [])
-      .filter((d) => {
-        const f = d.fields || {};
-        const hasApp = (f.appName && f.appName.stringValue) === 'jzdanakam';
-        const hasPlatform = Boolean(f.platform && f.platform.stringValue);
-        const hasIdentity = Boolean(f.fullName && f.fullName.stringValue) && Boolean(f.username && f.username.stringValue);
-        const hasPlanOrPaid =
-          Boolean(f.planExpiresAt && f.planExpiresAt.stringValue) ||
-          Number((f.paidAmount && (f.paidAmount.integerValue ?? f.paidAmount.doubleValue)) || 0) > 0;
-        return hasApp || hasPlatform || hasIdentity || hasPlanOrPaid;
-      })
       .map((d) => {
       const f = d.fields || {};
       const str = (k) => (f[k] && f[k].stringValue) || '';
@@ -171,6 +161,7 @@ async function fetchUsers() {
         expiryNotifyMessage: str('expiryNotifyMessage'),
         adminNotifAt: str('adminNotifAt'),
         expoPushToken: str('expoPushToken'),
+        recoveryEmail: str('recoveryEmail'),
         wallets,
         surveyAnswers,
       };
@@ -438,6 +429,9 @@ function renderAll() {
             : `<span class="badge expired">📱 نادیار</span>`;
 
         const aiUnlimBadge = u.aiLimit === -1 ? `<span class="badge ai-unlim">✨ AI بێسنوور</span>` : '';
+        const driveBadge = u.recoveryEmail
+          ? `<span class="badge active" title="${esc(u.recoveryEmail)}">☁️ Drive: ${esc(u.recoveryEmail)}</span>`
+          : `<span class="badge expired">☁️ بێ درایڤ</span>`;
 
         return `
           <div class="glass-card user-card ${cardExtraCls}">
@@ -452,6 +446,7 @@ function renderAll() {
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 ${osBadge}
+                ${driveBadge}
                 ${aiUnlimBadge}
                 <span class="badge ${badgeCls}">${badgeTxt}</span>
               </div>
@@ -470,7 +465,7 @@ function renderAll() {
               <button class="btn-pill" onclick="openUserModal('${esc(u.id)}')">بەرزکردنەوە / دەستکاری</button>
               <button class="btn-ghost" onclick="quickChangePassword('${esc(u.id)}')">🔑 پاسۆرد</button>
               <button class="btn-ghost" onclick="quickRenew('${esc(u.id)}', 30)">+30 ڕۆژ</button>
-              ${u.planExpiresAt ? `<button class="btn-notify" onclick="sendUserExpiryNotification('${esc(u.id)}')">🔔 نۆتیفیکەیشن</button>` : ''}
+              <button class="btn-notify" onclick="promptSendNotification('${esc(u.id)}')">🔔 نۆتیفیکەیشن</button>
               <button class="btn-danger" onclick="toggleSuspend('${esc(u.id)}')">${u.isSuspended ? 'چالاککردن' : 'ڕاگرتن'}</button>
               <button class="btn-ghost" onclick="removeUser('${esc(u.id)}')" title="سڕینەوە">🗑️</button>
             </div>
@@ -549,6 +544,15 @@ window.openUserModal = (id) => {
     : 'هێشتا نەنێردراوە';
   if (el('uNewPassword')) el('uNewPassword').value = '';
   el('userModal').classList.remove('hidden');
+};
+
+window.promptSendNotification = async (id) => {
+  const u = users.find((x) => x.id === id);
+  if (!u) return;
+  const defMsg = u.expiryNotifyMessage || 'ئاگاداری لە ئەدمینەوە: تکایە سەردانی ئەپەکە بکە.';
+  const msg = window.prompt(`پەیامی نۆتیفیکەیشن بۆ ${u.fullName} (@${u.username}):`, defMsg);
+  if (msg === null || !msg.trim()) return;
+  await window.sendUserExpiryNotification(u.id, msg.trim());
 };
 
 window.quickChangePassword = async (id) => {

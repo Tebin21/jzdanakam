@@ -84,49 +84,38 @@ export async function uploadBackupToDrive(
   username?: string
 ): Promise<void> {
   const filename = getBackupFilename(username);
-  const existingId = await findDriveBackupFileId(accessToken, filename);
+  let fileId = await findDriveBackupFileId(accessToken, filename);
   const jsonBody = JSON.stringify(payload);
 
-  if (existingId) {
-    const res = await fetch(
-      `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=media`,
-      {
-        method: 'PATCH',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: jsonBody,
-      }
-    );
-    if (res.status === 401) throw new Error('TOKEN_EXPIRED');
-    if (!res.ok) throw new Error(`DRIVE_UPDATE_${res.status}`);
-    return;
-  }
-
-  const boundary = 'jzdanakam_boundary_2026';
-  const metadata = JSON.stringify({
-    name: filename,
-    parents: ['appDataFolder'],
-  });
-  const multipartBody =
-    `--${boundary}\r\n` +
-    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-    `${metadata}\r\n` +
-    `--${boundary}\r\n` +
-    `Content-Type: application/json\r\n\r\n` +
-    `${jsonBody}\r\n` +
-    `--${boundary}--`;
-
-  const res = await fetch(
-    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
-    {
+  if (!fileId) {
+    const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        'Content-Type': `multipart/related; boundary=${boundary}`,
+        'Content-Type': 'application/json; charset=UTF-8',
       },
-      body: multipartBody,
+      body: JSON.stringify({
+        name: filename,
+        parents: ['appDataFolder'],
+        mimeType: 'application/json',
+      }),
+    });
+    if (createRes.status === 401) throw new Error('TOKEN_EXPIRED');
+    if (!createRes.ok) throw new Error(`DRIVE_CREATE_${createRes.status}`);
+    const created = (await createRes.json()) as { id?: string };
+    if (!created.id) throw new Error('DRIVE_CREATE_NO_ID');
+    fileId = created.id;
+  }
+
+  const res = await fetch(
+    `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json; charset=UTF-8',
+      },
+      body: jsonBody,
     }
   );
   if (res.status === 401) throw new Error('TOKEN_EXPIRED');
