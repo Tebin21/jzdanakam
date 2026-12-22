@@ -165,13 +165,13 @@ export async function createUserAccount(
   return { id, fullName: fullName.trim(), username: cleanUsername, passwordHash, avatarColor, createdAt };
 }
 
-export async function authenticateUser(username: string, password: string): Promise<User> {
+export async function authenticateUser(identifier: string, password: string): Promise<User> {
   const db = await getDb();
-  const cleanUsername = username.trim().toLowerCase();
+  const cleanIdentifier = identifier.trim().toLowerCase();
   const passwordHash = await hashPassword(password);
   const user = await db.getFirstAsync<User>(
-    'SELECT * FROM users WHERE username = ? AND passwordHash = ?',
-    [cleanUsername, passwordHash]
+    'SELECT * FROM users WHERE (LOWER(username) = ? OR LOWER(recoveryEmail) = ?) AND passwordHash = ? LIMIT 1',
+    [cleanIdentifier, cleanIdentifier, passwordHash]
   );
   if (!user) {
     throw new Error('INVALID_CREDS');
@@ -186,11 +186,13 @@ export async function getUserById(userId: string): Promise<User | null> {
   return db.getFirstAsync<User>('SELECT * FROM users WHERE id = ?', [userId]);
 }
 
-export async function getUserByUsername(username: string): Promise<User | null> {
+export async function getUserByUsername(identifier: string): Promise<User | null> {
   const db = await getDb();
-  return db.getFirstAsync<User>('SELECT * FROM users WHERE username = ?', [
-    username.trim().toLowerCase(),
-  ]);
+  const clean = identifier.trim().toLowerCase();
+  return db.getFirstAsync<User>(
+    'SELECT * FROM users WHERE LOWER(username) = ? OR LOWER(recoveryEmail) = ? LIMIT 1',
+    [clean, clean]
+  );
 }
 
 export async function deleteUserAccount(userId: string): Promise<void> {

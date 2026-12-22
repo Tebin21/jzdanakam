@@ -34,6 +34,7 @@ import {
   findUserByRecoveryEmail,
   listUsers,
   resetUserPasswordById,
+  setUserRecoveryEmail,
 } from '../db/database';
 import { FONTS } from '../theme/theme';
 import { Language, User } from '../types';
@@ -118,6 +119,7 @@ export const AuthScreen: React.FC = () => {
       return;
     }
 
+    await setUserRecoveryEmail(matched.id, cleanEmail).catch(() => {});
     const code = String(Math.floor(100000 + Math.random() * 900000));
     setFpTargetUser(matched);
     setFpGeneratedCode(code);
@@ -139,10 +141,10 @@ export const AuthScreen: React.FC = () => {
               : 'Password Reset Code',
           body:
             language === 'ku'
-              ? `کۆدەکەت بۆ هەژماری @${matched.username}: ${code}`
+              ? `کۆدەکەت بۆ ئیمەیڵی ${cleanEmail}: ${code}`
               : language === 'ar'
-              ? `رمزك لحساب @${matched.username}: ${code}`
-              : `Your code for @${matched.username}: ${code}`,
+              ? `رمزك للبريد ${cleanEmail}: ${code}`
+              : `Your code for ${cleanEmail}: ${code}`,
         },
         trigger: null,
       });
@@ -159,10 +161,10 @@ export const AuthScreen: React.FC = () => {
           ? 'رمز التحقق'
           : 'Verification Code',
         language === 'ku'
-          ? `کۆدەکەت بۆ هەژماری @${matched.username}: ${code}`
+          ? `کۆدەکەت بۆ ئیمەیڵی ${cleanEmail}: ${code}`
           : language === 'ar'
-          ? `رمزك لحساب @${matched.username}: ${code}`
-          : `Your code for @${matched.username}: ${code}`
+          ? `رمزك للبريد ${cleanEmail}: ${code}`
+          : `Your code for ${cleanEmail}: ${code}`
       );
     }
   };
@@ -212,7 +214,7 @@ export const AuthScreen: React.FC = () => {
     }
 
     await resetUserPasswordById(fpTargetUser.id, fpNewPass.trim());
-    setUsername(fpTargetUser.username);
+    setUsername(fpEmail.trim().toLowerCase() || fpTargetUser.username);
     setPassword('');
     setForgotVisible(false);
     Alert.alert(
@@ -397,7 +399,15 @@ export const AuthScreen: React.FC = () => {
                   value={username}
                   onChangeText={setUsername}
                   autoCapitalize="none"
-                  placeholder={t('username')}
+                  placeholder={
+                    isSignup
+                      ? t('username')
+                      : language === 'ku'
+                      ? 'ناوی بەکارهێنەر یان ئیمەیڵ'
+                      : language === 'ar'
+                      ? 'اسم المستخدم أو البريد الإلكتروني'
+                      : 'Username or Email'
+                  }
                   placeholderTextColor={subtitleColor}
                   style={[
                     styles.pillInput,
@@ -587,10 +597,10 @@ export const AuthScreen: React.FC = () => {
                   ]}
                 >
                   {language === 'ku'
-                    ? `کۆدێکی ٦ ژمارەیی نێردرا بۆ ئیمەیڵ و نۆتیفیکەیشنی هەژماری @${fpTargetUser?.username ?? ''}.`
+                    ? `کۆدێکی ٦ ژمارەیی نێردرا بۆ ئیمەیڵی ${fpEmail.trim().toLowerCase()}.`
                     : language === 'ar'
-                    ? `تم إرسال رمز من 6 أرقام لحساب @${fpTargetUser?.username ?? ''}.`
-                    : `A 6-digit code was sent for @${fpTargetUser?.username ?? ''}.`}
+                    ? `تم إرسال رمز من 6 أرقام إلى البريد ${fpEmail.trim().toLowerCase()}.`
+                    : `A 6-digit code was sent to ${fpEmail.trim().toLowerCase()}.`}
                 </Text>
 
                 <View
