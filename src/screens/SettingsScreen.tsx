@@ -839,7 +839,7 @@ export const SettingsScreen: React.FC = () => {
                 </Text>
               </Pressable>
 
-              {(['fib', 'fastpay', 'qi', 'asiapay', 'cash'] as WalletId[]).map((wid) => {
+              {(['cash', 'fastpay', 'qi', 'asiapay', 'fib'] as WalletId[]).map((wid) => {
                 const enabled = enabledWallets.includes(wid);
                 const meta = WALLET_META[wid];
                 const logoSource = WALLET_LOGOS[wid];

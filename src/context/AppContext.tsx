@@ -88,7 +88,7 @@ const KEYS = {
   systemCurrency: '@jzdanakam_system_currency',
 };
 
-const ALL_WALLETS: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
+const ALL_WALLETS: WalletId[] = ['cash', 'fastpay', 'qi', 'asiapay', 'fib'];
 
 interface AppContextValue {
   ready: boolean;

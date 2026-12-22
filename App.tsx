@@ -34,7 +34,7 @@ const MainAppShell: React.FC = () => {
   const [reportsSubTab, setReportsSubTab] = useState<'charts' | 'history'>('charts');
   const [addOpen, setAddOpen] = useState(false);
   const [addType, setAddType] = useState<TransactionType>('expense');
-  const [addWallet, setAddWallet] = useState<WalletId>('fib');
+  const [addWallet, setAddWallet] = useState<WalletId>('cash');
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
@@ -67,7 +67,7 @@ const MainAppShell: React.FC = () => {
     );
   }
 
-  const openAddModal = async (type: TransactionType = 'expense', wallet: WalletId = 'fib') => {
+  const openAddModal = async (type: TransactionType = 'expense', wallet: WalletId = 'cash') => {
     const allowed = await checkCanAddRecord();
     if (!allowed) return;
     setAddType(type);
@@ -147,7 +147,7 @@ const MainAppShell: React.FC = () => {
             setActiveTab(key);
           }
         }}
-        onPressAdd={() => openAddModal('expense', 'fib')}
+        onPressAdd={() => openAddModal('expense', 'cash')}
         addIcon={<Plus size={26} color="#FFFFFF" strokeWidth={2.4} />}
       />
 

@@ -154,7 +154,7 @@ export async function createUserAccount(
     [id, fullName.trim(), cleanUsername, passwordHash, avatarColor, createdAt, createdAt]
   );
 
-  const defaultWallets: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
+  const defaultWallets: WalletId[] = ['cash', 'fastpay', 'qi', 'asiapay', 'fib'];
   for (const w of defaultWallets) {
     await db.runAsync(
       'INSERT INTO wallets (userId, walletId, balanceIQD, balanceUSD) VALUES (?, ?, 0, 0)',
@@ -234,7 +234,7 @@ export async function upsertRemoteUserIntoLocal(input: {
       input.recoveryEmail ? input.recoveryEmail.trim().toLowerCase() : null,
     ]
   );
-  const defaultWallets: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
+  const defaultWallets: WalletId[] = ['cash', 'fastpay', 'qi', 'asiapay', 'fib'];
   for (const w of defaultWallets) {
     await db.runAsync(
       'INSERT OR IGNORE INTO wallets (userId, walletId, balanceIQD, balanceUSD) VALUES (?, ?, 0, 0)',
@@ -308,7 +308,7 @@ export async function getUserWallets(userId: string): Promise<WalletBalance[]> {
     'SELECT walletId, balanceIQD, balanceUSD FROM wallets WHERE userId = ?',
     [userId]
   );
-  const order: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
+  const order: WalletId[] = ['cash', 'fastpay', 'qi', 'asiapay', 'fib'];
   return order.map((wid) => {
     const found = rows.find((r) => r.walletId === wid);
     return found ?? { walletId: wid, balanceIQD: 0, balanceUSD: 0 };
