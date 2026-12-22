@@ -467,6 +467,7 @@ function renderAll() {
 
             <div class="user-actions">
               <button class="btn-pill" onclick="openUserModal('${esc(u.id)}')">بەرزکردنەوە / دەستکاری</button>
+              <button class="btn-ghost" onclick="quickChangePassword('${esc(u.id)}')">🔑 پاسۆرد</button>
               <button class="btn-ghost" onclick="quickRenew('${esc(u.id)}', 30)">+30 ڕۆژ</button>
               ${u.planExpiresAt ? `<button class="btn-notify" onclick="sendUserExpiryNotification('${esc(u.id)}')">🔔 نۆتیفیکەیشن</button>` : ''}
               <button class="btn-danger" onclick="toggleSuspend('${esc(u.id)}')">${u.isSuspended ? 'چالاککردن' : 'ڕاگرتن'}</button>
@@ -547,6 +548,25 @@ window.openUserModal = (id) => {
     : 'هێشتا نەنێردراوە';
   if (el('uNewPassword')) el('uNewPassword').value = '';
   el('userModal').classList.remove('hidden');
+};
+
+window.quickChangePassword = async (id) => {
+  const u = users.find((x) => x.id === id);
+  if (!u) return;
+  const newPass = window.prompt(`پاسۆردی نوێ بۆ ${u.fullName} (@${u.username}) بنووسە (لانیکەم ٤ پیت/ژمارە):`);
+  if (newPass === null) return;
+  const trimmed = newPass.trim();
+  if (trimmed.length < 4) {
+    showToast('پاسۆرد دەبێت لانیکەم ٤ پیت یان ژمارە بێت', true);
+    return;
+  }
+  const adminPasswordHash = await sha256Hex(trimmed);
+  const passwordResetAt = new Date().toISOString();
+  await patchFirestore(`users/${u.id}`, {
+    adminPasswordHash,
+    passwordResetAt,
+  });
+  showToast(`🔑 پاسۆردی نوێ بۆ ${u.fullName} دانرا`);
 };
 
 window.quickRenew = async (id, days) => {
