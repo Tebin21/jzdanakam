@@ -45,7 +45,10 @@ async function parseFirebaseError(res) {
 }
 
 async function patchFirestore(docPath, data) {
-  const url = `https://firestore.googleapis.com/v1/projects/${fbCfg.projectId}/databases/(default)/documents/${docPath}?key=${fbCfg.apiKey}`;
+  const keys = Object.keys(data);
+  const mask = keys.map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&');
+  const qs = mask ? `${mask}&key=${fbCfg.apiKey}` : `key=${fbCfg.apiKey}`;
+  const url = `https://firestore.googleapis.com/v1/projects/${fbCfg.projectId}/databases/(default)/documents/${docPath}?${qs}`;
   const res = await fetch(url, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -116,7 +119,10 @@ async function fetchUsers() {
         const hasApp = (f.appName && f.appName.stringValue) === 'jzdanakam';
         const hasPlatform = Boolean(f.platform && f.platform.stringValue);
         const hasIdentity = Boolean(f.fullName && f.fullName.stringValue) && Boolean(f.username && f.username.stringValue);
-        return hasApp || hasPlatform || hasIdentity;
+        const hasPlanOrPaid =
+          Boolean(f.planExpiresAt && f.planExpiresAt.stringValue) ||
+          Number((f.paidAmount && (f.paidAmount.integerValue ?? f.paidAmount.doubleValue)) || 0) > 0;
+        return hasApp || hasPlatform || hasIdentity || hasPlanOrPaid;
       })
       .map((d) => {
       const f = d.fields || {};
@@ -472,19 +478,34 @@ function renderAll() {
     : `<div class="glass-card muted">هیچ بەکارهێنەرێک نەدۆزرایەوە</div>`;
 
   // Paid Users List
-  const paid = users.filter((u) => u.paidAmount > 0 || u.planExpiresAt);
+  const paid = users
+    .filter((u) => (u.paidAmount || 0) > 0 || Boolean(u.planExpiresAt))
+    .sort((a, b) => (b.paidAmount || 0) - (a.paidAmount || 0));
   el('paidUsersList').innerHTML = paid.length
-    ? paid.map((u) => `
-        <div class="glass-card user-card">
+    ? paid.map((u) => {
+        const isPro = u.planExpiresAt && new Date(u.planExpiresAt).getTime() > now;
+        const dLeft = getDaysLeft(u.planExpiresAt);
+        const statusBadge = isPro
+          ? `<span class="badge pro">👑 بەرزکراوەتەوە (${dLeft} ڕۆژ)</span>`
+          : u.planExpiresAt
+          ? `<span class="badge expired">⏰ بەسەرچوو</span>`
+          : `<span class="badge active">پارەدان</span>`;
+        return `
+        <div class="glass-card user-card ${isPro ? 'pro-card' : ''}">
           <div class="user-head">
             <div class="user-meta">
-              <strong>${esc(u.fullName)} (@${esc(u.username)})</strong>
-              <span class="muted small-txt">${u.planExpiresAt ? 'تا: ' + u.planExpiresAt.slice(0, 10) : '-'} ${u.adminNote ? '• ' + esc(u.adminNote) : ''}</span>
+              <strong>${esc(u.fullName)} <span class="muted">(@${esc(u.username)})</span></strong>
+              <span class="muted small-txt">${u.planExpiresAt ? 'تا: ' + u.planExpiresAt.slice(0, 10) : '-'}${u.adminNote ? ' • ' + esc(u.adminNote) : ''}</span>
             </div>
-            <strong style="color:var(--success);font-size:16px;">${(u.paidAmount || 0).toLocaleString('en-US')} IQD</strong>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              ${statusBadge}
+              <strong style="color:var(--success);font-size:16px;">${(u.paidAmount || 0).toLocaleString('en-US')} IQD</strong>
+              <button type="button" class="btn-ghost" onclick="openUserModal('${esc(u.id)}')">دەستکاری</button>
+            </div>
           </div>
         </div>
-      `).join('')
+      `;
+      }).join('')
     : `<div class="glass-card muted">هێشتا هیچ پارەدانێک تۆمار نەکراوە</div>`;
 
   renderCharts({ freeActive, pro, expired, paused });
