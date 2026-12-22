@@ -181,9 +181,14 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
     return () => clearTimeout(timer);
   }, [dayItemWidth, dayOffset, rtl, showDateFilter]);
 
+  const toLocalDateKey = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  const localTodayKey = toLocalDateKey(nowTime);
+
   const filteredTransactions = useMemo(() => {
     if (!selectedDateKey) return transactions;
-    return transactions.filter((tx) => tx.createdAt.slice(0, 10) === selectedDateKey);
+    return transactions.filter((tx) => toLocalDateKey(new Date(tx.createdAt)) === selectedDateKey);
   }, [transactions, selectedDateKey]);
 
   const stats = useMemo(() => {
@@ -192,16 +197,20 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
       total += systemCurrency === 'USD' ? w.balanceUSD : w.balanceIQD;
     }
 
+    const activeDayKey = selectedDateKey ?? localTodayKey;
     let income = 0;
     let expense = 0;
     let owedToMe = 0;
     let iOwe = 0;
 
-    for (const tx of filteredTransactions) {
+    for (const tx of transactions) {
       if (tx.currency !== systemCurrency) continue;
-      if (tx.type === 'income') income += tx.amount;
-      else if (tx.type === 'expense') expense += tx.amount;
-      else if (tx.type === 'debt_given' && !tx.isSettled) {
+      const txDayKey = toLocalDateKey(new Date(tx.createdAt));
+      if (txDayKey === activeDayKey) {
+        if (tx.type === 'income') income += tx.amount;
+        else if (tx.type === 'expense') expense += tx.amount;
+      }
+      if (tx.type === 'debt_given' && !tx.isSettled) {
         owedToMe += Math.max(0, tx.amount - tx.settledAmount);
       } else if (tx.type === 'debt_taken' && !tx.isSettled) {
         iOwe += Math.max(0, tx.amount - tx.settledAmount);
@@ -209,7 +218,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
     }
 
     return { total, income, expense, owedToMe, iOwe };
-  }, [wallets, filteredTransactions, systemCurrency]);
+  }, [wallets, transactions, selectedDateKey, localTodayKey, systemCurrency]);
 
   const rawH = nowTime.getHours();
   const ampm = rawH >= 12 ? 'PM' : 'AM';
