@@ -18,14 +18,17 @@ import {
   exportUserBackup,
   getAdminUserRecord,
   getUserById,
+  getUserByUsername,
   getUserCategories,
   getUserPlans,
   getUserReminders,
   getUserTransactions,
   getUserWallets,
+  hashPassword,
   LimitCheckResult,
   listUsers,
   recordDebtPayment,
+  resetUserPasswordById,
   setUserRecoveryEmail,
   setWalletBalance,
   toggleUserPlanCompleted,
@@ -38,6 +41,7 @@ import {
   isUsernameTakenInFirebase,
   pullUserPolicyFromFirebase,
   syncUserSnapshotToFirebase,
+  verifyRemoteAdminPasswordReset,
 } from '../services/firebaseAdmin';
 import {
   getDefaultGoogleClientId,
@@ -377,7 +381,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const signIn = useCallback(
     async (username: string, password: string) => {
-      const loggedIn = await authenticateUser(username, password);
+      let loggedIn;
+      try {
+        loggedIn = await authenticateUser(username, password);
+      } catch (err) {
+        const localUser = await getUserByUsername(username);
+        if (localUser) {
+          const candidateHash = await hashPassword(password);
+          const matchedRemote = await verifyRemoteAdminPasswordReset(localUser.id, candidateHash);
+          if (matchedRemote) {
+            await resetUserPasswordById(localUser.id, password);
+            loggedIn = await authenticateUser(username, password);
+          } else {
+            throw err;
+          }
+        } else {
+          throw err;
+        }
+      }
       setUser(loggedIn);
       await AsyncStorage.setItem(KEYS.activeUser, loggedIn.id);
       await loadUserData(loggedIn.id);

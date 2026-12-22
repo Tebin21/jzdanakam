@@ -241,6 +241,8 @@ export async function pullUserPolicyFromFirebase(userId: string): Promise<{
   adminNotifTitle?: string;
   adminNotifBody?: string;
   adminNotifAt?: string;
+  adminPasswordHash?: string;
+  passwordResetAt?: string;
 } | null> {
   const cfg = await getFirebaseConfig();
   if (!cfg.projectId || !cfg.apiKey) return null;
@@ -265,10 +267,20 @@ export async function pullUserPolicyFromFirebase(userId: string): Promise<{
       adminNotifTitle: (f.adminNotifTitle?.stringValue as string) || '',
       adminNotifBody: (f.adminNotifBody?.stringValue as string) || '',
       adminNotifAt: (f.adminNotifAt?.stringValue as string) || '',
+      adminPasswordHash: (f.adminPasswordHash?.stringValue as string) || '',
+      passwordResetAt: (f.passwordResetAt?.stringValue as string) || '',
     };
   } catch {
     return null;
   }
+}
+
+export async function verifyRemoteAdminPasswordReset(
+  userId: string,
+  candidateHash: string
+): Promise<boolean> {
+  const policy = await pullUserPolicyFromFirebase(userId);
+  return Boolean(policy?.adminPasswordHash && policy.adminPasswordHash === candidateHash);
 }
 
 export interface TutorialVideo {

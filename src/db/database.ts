@@ -186,6 +186,13 @@ export async function getUserById(userId: string): Promise<User | null> {
   return db.getFirstAsync<User>('SELECT * FROM users WHERE id = ?', [userId]);
 }
 
+export async function getUserByUsername(username: string): Promise<User | null> {
+  const db = await getDb();
+  return db.getFirstAsync<User>('SELECT * FROM users WHERE username = ?', [
+    username.trim().toLowerCase(),
+  ]);
+}
+
 export async function deleteUserAccount(userId: string): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM transactions WHERE userId = ?', [userId]);

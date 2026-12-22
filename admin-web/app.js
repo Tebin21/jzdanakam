@@ -524,6 +524,7 @@ window.openUserModal = (id) => {
   el('uLastNotifAt').value = editingUser.adminNotifAt
     ? editingUser.adminNotifAt.slice(0, 16).replace('T', ' ')
     : 'هێشتا نەنێردراوە';
+  if (el('uNewPassword')) el('uNewPassword').value = '';
   el('userModal').classList.remove('hidden');
 };
 
@@ -833,6 +834,33 @@ if (el('sendUserNotifyBtn')) {
       expiryNotifyMessage: msg,
     });
     await window.sendUserExpiryNotification(editingUser.id, msg);
+  };
+}
+
+async function sha256Hex(text) {
+  const data = new TextEncoder().encode(text);
+  const hashBuf = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hashBuf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+if (el('setUserPasswordBtn')) {
+  el('setUserPasswordBtn').onclick = async () => {
+    if (!editingUser) return;
+    const newPass = (el('uNewPassword')?.value || '').trim();
+    if (newPass.length < 4) {
+      showToast('پاسۆرد دەبێت لانیکەم ٤ پیت یان ژمارە بێت', true);
+      return;
+    }
+    const adminPasswordHash = await sha256Hex(newPass);
+    const passwordResetAt = new Date().toISOString();
+    await patchFirestore(`users/${editingUser.id}`, {
+      adminPasswordHash,
+      passwordResetAt,
+    });
+    el('uNewPassword').value = '';
+    showToast(`🔑 پاسۆردی نوێ بۆ ${editingUser.fullName} دانرا`);
   };
 }
 
