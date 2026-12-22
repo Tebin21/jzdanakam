@@ -305,7 +305,7 @@ export async function syncPasswordHashToFirebase(userId: string, passwordHash: s
 
 export async function findUserIdByRecoveryEmailInFirebase(
   email: string
-): Promise<{ id: string; username?: string } | null> {
+): Promise<{ id: string; username: string; fullName: string; adminPasswordHash?: string } | null> {
   const clean = email.trim().toLowerCase();
   if (!clean.includes('@')) return null;
   const cfg = await getFirebaseConfig();
@@ -321,8 +321,48 @@ export async function findUserIdByRecoveryEmailInFirebase(
       const recEmail = d.fields?.recoveryEmail?.stringValue?.trim().toLowerCase();
       if (recEmail && recEmail === clean) {
         const docId = d.name ? d.name.split('/').pop() || '' : '';
-        const uname = d.fields?.username?.stringValue?.trim().toLowerCase();
-        if (docId) return { id: docId, username: uname };
+        const uname = d.fields?.username?.stringValue?.trim().toLowerCase() || docId;
+        const fName = d.fields?.fullName?.stringValue?.trim() || uname;
+        const pHash = d.fields?.adminPasswordHash?.stringValue || '';
+        if (docId) return { id: docId, username: uname, fullName: fName, adminPasswordHash: pHash };
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function findUserByIdentifierInFirebase(
+  identifier: string
+): Promise<{ id: string; username: string; fullName: string; recoveryEmail?: string; adminPasswordHash?: string } | null> {
+  const clean = identifier.trim().toLowerCase();
+  if (!clean) return null;
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return null;
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/users?pageSize=200&key=${cfg.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      documents?: Array<{ name?: string; fields?: Record<string, { stringValue?: string }> }>;
+    };
+    for (const d of data.documents ?? []) {
+      const uname = d.fields?.username?.stringValue?.trim().toLowerCase() || '';
+      const recEmail = d.fields?.recoveryEmail?.stringValue?.trim().toLowerCase() || '';
+      if ((uname && uname === clean) || (recEmail && recEmail === clean)) {
+        const docId = d.name ? d.name.split('/').pop() || '' : '';
+        const fName = d.fields?.fullName?.stringValue?.trim() || uname || docId;
+        const pHash = d.fields?.adminPasswordHash?.stringValue || '';
+        if (docId) {
+          return {
+            id: docId,
+            username: uname || docId,
+            fullName: fName,
+            recoveryEmail: recEmail || undefined,
+            adminPasswordHash: pHash,
+          };
+        }
       }
     }
     return null;

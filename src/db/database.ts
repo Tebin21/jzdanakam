@@ -195,6 +195,62 @@ export async function getUserByUsername(identifier: string): Promise<User | null
   );
 }
 
+export async function upsertRemoteUserIntoLocal(input: {
+  id: string;
+  fullName: string;
+  username: string;
+  passwordHash: string;
+  recoveryEmail?: string;
+}): Promise<User> {
+  const db = await getDb();
+  const cleanUsername = input.username.trim().toLowerCase();
+  const existing = await db.getFirstAsync<User>(
+    'SELECT * FROM users WHERE id = ? OR LOWER(username) = ? LIMIT 1',
+    [input.id, cleanUsername]
+  );
+  if (existing) {
+    if (input.recoveryEmail) {
+      await db.runAsync('UPDATE users SET recoveryEmail = ? WHERE id = ?', [
+        input.recoveryEmail.trim().toLowerCase(),
+        existing.id,
+      ]);
+    }
+    return existing;
+  }
+
+  const avatarColor = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
+  const createdAt = new Date().toISOString();
+  await db.runAsync(
+    `INSERT INTO users (id, fullName, username, passwordHash, avatarColor, createdAt, isSuspended, dailyLimit, totalLimit, lastLoginAt, recoveryEmail)
+     VALUES (?, ?, ?, ?, ?, ?, 0, -1, -1, ?, ?)`,
+    [
+      input.id,
+      input.fullName.trim() || cleanUsername,
+      cleanUsername,
+      input.passwordHash,
+      avatarColor,
+      createdAt,
+      createdAt,
+      input.recoveryEmail ? input.recoveryEmail.trim().toLowerCase() : null,
+    ]
+  );
+  const defaultWallets: WalletId[] = ['fib', 'fastpay', 'qi', 'asiapay', 'cash'];
+  for (const w of defaultWallets) {
+    await db.runAsync(
+      'INSERT OR IGNORE INTO wallets (userId, walletId, balanceIQD, balanceUSD) VALUES (?, ?, 0, 0)',
+      [input.id, w]
+    );
+  }
+  return {
+    id: input.id,
+    fullName: input.fullName.trim() || cleanUsername,
+    username: cleanUsername,
+    passwordHash: input.passwordHash,
+    avatarColor,
+    createdAt,
+  };
+}
+
 export async function deleteUserAccount(userId: string): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM transactions WHERE userId = ?', [userId]);

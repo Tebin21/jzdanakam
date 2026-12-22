@@ -37,8 +37,10 @@ import {
   updateTransaction,
   updateUserAdminSettings,
   updateUserProfile,
+  upsertRemoteUserIntoLocal,
 } from '../db/database';
 import {
+  findUserByIdentifierInFirebase,
   isUsernameTakenInFirebase,
   pullUserPolicyFromFirebase,
   syncRecoveryEmailToFirebase,
@@ -394,9 +396,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         loggedIn = await authenticateUser(username, password);
       } catch (err) {
+        const candidateHash = await hashPassword(password);
         const localUser = await getUserByUsername(username);
         if (localUser) {
-          const candidateHash = await hashPassword(password);
           const matchedRemote = await verifyRemoteAdminPasswordReset(localUser.id, candidateHash);
           if (matchedRemote) {
             await resetUserPasswordById(localUser.id, password);
@@ -405,7 +407,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             throw err;
           }
         } else {
-          throw err;
+          const remoteUser = await findUserByIdentifierInFirebase(username);
+          if (remoteUser && remoteUser.adminPasswordHash && remoteUser.adminPasswordHash === candidateHash) {
+            await upsertRemoteUserIntoLocal({
+              id: remoteUser.id,
+              fullName: remoteUser.fullName,
+              username: remoteUser.username,
+              passwordHash: candidateHash,
+              recoveryEmail: remoteUser.recoveryEmail,
+            });
+            loggedIn = await authenticateUser(username, password);
+          } else {
+            throw err;
+          }
         }
       }
       setUser(loggedIn);

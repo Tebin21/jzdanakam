@@ -36,6 +36,7 @@ import {
   listUsers,
   resetUserPasswordById,
   setUserRecoveryEmail,
+  upsertRemoteUserIntoLocal,
 } from '../db/database';
 import {
   findUserIdByRecoveryEmailInFirebase,
@@ -113,16 +114,20 @@ export const AuthScreen: React.FC = () => {
       }
     }
     if (!matched) {
-      // Fallback 2: check Firebase users for recoveryEmail and match local user by id or username
+      // Fallback 2: check Firebase users for recoveryEmail (works across Android & iOS!)
       const remoteMatch = await findUserIdByRecoveryEmailInFirebase(cleanEmail);
       if (remoteMatch) {
         const all = await listUsers();
         matched =
           all.find((u) => u.id === remoteMatch.id) ||
-          (remoteMatch.username
-            ? all.find((u) => u.username.toLowerCase() === remoteMatch.username)
-            : undefined) ||
-          null;
+          all.find((u) => u.username.toLowerCase() === remoteMatch.username) ||
+          (await upsertRemoteUserIntoLocal({
+            id: remoteMatch.id,
+            fullName: remoteMatch.fullName,
+            username: remoteMatch.username,
+            passwordHash: remoteMatch.adminPasswordHash || '',
+            recoveryEmail: cleanEmail,
+          }));
       }
     }
 
