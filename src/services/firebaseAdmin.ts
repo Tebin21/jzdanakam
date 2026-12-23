@@ -148,6 +148,7 @@ export async function syncUserSnapshotToFirebase(record: AdminUserRecord): Promi
 
   await firestoreUpsertDoc(cfg, `users/${record.id}`, {
     id: record.id,
+    shortId: record.shortId,
     fullName: record.fullName,
     username: record.username,
     createdAt: record.createdAt,

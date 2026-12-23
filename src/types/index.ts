@@ -13,6 +13,7 @@ export type TransactionType =
 
 export interface User {
   id: string;
+  shortId?: string;
   fullName: string;
   username: string;
   passwordHash: string;
@@ -30,6 +31,7 @@ export interface User {
 
 export interface AdminUserRecord {
   id: string;
+  shortId: string;
   fullName: string;
   username: string;
   createdAt: string;

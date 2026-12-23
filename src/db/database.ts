@@ -100,6 +100,7 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
     'ALTER TABLE users ADD COLUMN adminNote TEXT NOT NULL DEFAULT ""',
     'ALTER TABLE users ADD COLUMN isCustomOverride INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE users ADD COLUMN recoveryEmail TEXT',
+    'ALTER TABLE users ADD COLUMN shortId TEXT',
     'ALTER TABLE transactions ADD COLUMN updatedAt TEXT',
   ];
   for (const sql of alterCols) {
@@ -117,6 +118,14 @@ const AVATAR_COLORS = ['#007AFF', '#10B981', '#F43F5E', '#F59E0B', '#6366F1', '#
 
 function generateId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function deriveShortId(id: string): string {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) {
+    h = (h * 31 + id.charCodeAt(i)) % 90000;
+  }
+  return String(10000 + Math.abs(h));
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -144,14 +153,15 @@ export async function createUserAccount(
   }
 
   const id = generateId('usr');
+  const shortId = deriveShortId(id);
   const passwordHash = await hashPassword(password);
   const avatarColor = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
   const createdAt = new Date().toISOString();
 
   await db.runAsync(
-    `INSERT INTO users (id, fullName, username, passwordHash, avatarColor, createdAt, isSuspended, dailyLimit, totalLimit, lastLoginAt)
-     VALUES (?, ?, ?, ?, ?, ?, 0, -1, -1, ?)`,
-    [id, fullName.trim(), cleanUsername, passwordHash, avatarColor, createdAt, createdAt]
+    `INSERT INTO users (id, shortId, fullName, username, passwordHash, avatarColor, createdAt, isSuspended, dailyLimit, totalLimit, lastLoginAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, -1, -1, ?)`,
+    [id, shortId, fullName.trim(), cleanUsername, passwordHash, avatarColor, createdAt, createdAt]
   );
 
   const defaultWallets: WalletId[] = ['cash', 'fastpay', 'qi', 'asiapay', 'fib'];
@@ -162,7 +172,7 @@ export async function createUserAccount(
     );
   }
 
-  return { id, fullName: fullName.trim(), username: cleanUsername, passwordHash, avatarColor, createdAt };
+  return { id, shortId, fullName: fullName.trim(), username: cleanUsername, passwordHash, avatarColor, createdAt };
 }
 
 export async function authenticateUser(identifier: string, password: string): Promise<User> {
@@ -838,6 +848,7 @@ export async function getAdminUserRecord(userId: string): Promise<AdminUserRecor
   const db = await getDb();
   const u = await db.getFirstAsync<{
     id: string;
+    shortId: string | null;
     fullName: string;
     username: string;
     createdAt: string;
@@ -850,10 +861,15 @@ export async function getAdminUserRecord(userId: string): Promise<AdminUserRecor
     adminNote: string;
     isCustomOverride: number;
   }>(
-    'SELECT id, fullName, username, createdAt, lastLoginAt, isSuspended, dailyLimit, totalLimit, planExpiresAt, paidAmount, adminNote, isCustomOverride FROM users WHERE id = ?',
+    'SELECT id, shortId, fullName, username, createdAt, lastLoginAt, isSuspended, dailyLimit, totalLimit, planExpiresAt, paidAmount, adminNote, isCustomOverride FROM users WHERE id = ?',
     [userId]
   );
   if (!u) return null;
+
+  const shortId = u.shortId || deriveShortId(u.id);
+  if (!u.shortId) {
+    await db.runAsync('UPDATE users SET shortId = ? WHERE id = ?', [shortId, u.id]).catch(() => {});
+  }
 
   const wallets = await getUserWallets(userId);
   const txs = await getUserTransactions(userId);
@@ -873,6 +889,7 @@ export async function getAdminUserRecord(userId: string): Promise<AdminUserRecor
 
   return {
     id: u.id,
+    shortId,
     fullName: u.fullName,
     username: u.username,
     createdAt: u.createdAt,

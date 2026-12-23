@@ -15,6 +15,14 @@ if (typeof Chart !== 'undefined') Chart.defaults.font.family = 'BahijJanna';
 const el = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+function deriveShortId(id) {
+  let h = 0;
+  for (let i = 0; i < String(id || '').length; i++) {
+    h = (h * 31 + String(id).charCodeAt(i)) % 90000;
+  }
+  return String(10000 + Math.abs(h));
+}
+
 function showToast(msg, isError = false) {
   const t = el('toast');
   t.textContent = msg;
@@ -120,6 +128,7 @@ async function fetchUsers() {
       const num = (k) => Number((f[k] && (f[k].integerValue ?? f[k].doubleValue)) || 0);
       const bool = (k) => Boolean(f[k] && f[k].booleanValue);
       const docId = d.name ? d.name.split('/').pop() : '';
+      const shortId = str('shortId') || deriveShortId(docId);
       let wallets = {};
       try {
         wallets = JSON.parse(str('walletsJson') || '{}');
@@ -135,6 +144,7 @@ async function fetchUsers() {
       }
       return {
         id: str('id') || docId,
+        shortId,
         fullName: str('fullName') || str('displayName') || str('name') || str('email') || 'بێ ناو',
         username: str('username') || str('email') || docId,
         appName: str('appName'),
@@ -379,7 +389,7 @@ function renderAll() {
   const q = (el('userSearch').value || '').trim().toLowerCase();
   const sortMode = el('userSort').value;
   const filtered = users.filter((u) => {
-    if (q && !u.fullName.toLowerCase().includes(q) && !u.username.toLowerCase().includes(q) && !u.adminNote.toLowerCase().includes(q)) return false;
+    if (q && !u.fullName.toLowerCase().includes(q) && !u.username.toLowerCase().includes(q) && !String(u.shortId || '').includes(q) && !u.adminNote.toLowerCase().includes(q)) return false;
     const isPro = u.planExpiresAt && new Date(u.planExpiresAt).getTime() > now;
     const isExp = u.planExpiresAt && new Date(u.planExpiresAt).getTime() <= now;
     if (currentFilter === 'suspended') return u.isSuspended;
@@ -437,7 +447,7 @@ function renderAll() {
           <div class="glass-card user-card ${cardExtraCls}">
             <div class="user-head">
               <div class="user-meta">
-                <strong>${esc(u.fullName)} <span class="muted">@${esc(u.username)}</span></strong>
+                <strong>${esc(u.fullName)} <span class="muted">@${esc(u.username)}</span> <span class="badge ios" style="font-size:11px;">ID: #${esc(u.shortId)}</span></strong>
                 <span class="muted small-txt">${
                   u.planExpiresAt
                     ? `بەسەرچوون: ${u.planExpiresAt.slice(0, 10)}${u.paidAmount ? ` • پارە: ${Number(u.paidAmount).toLocaleString('en-US')} IQD` : ''}${u.notifyBeforeDays > 0 ? ` • 🔔 ${u.notifyBeforeDays} ڕۆژ پێشتر` : ''}`
@@ -513,7 +523,7 @@ function renderAll() {
 window.openUserModal = (id) => {
   editingUser = users.find((u) => u.id === id);
   if (!editingUser) return;
-  el('modalUserTitle').textContent = `${editingUser.fullName} (@${editingUser.username})`;
+  el('modalUserTitle').textContent = `${editingUser.fullName} (@${editingUser.username}) • ID: #${editingUser.shortId}`;
   const now = Date.now();
   const isPro = editingUser.planExpiresAt && new Date(editingUser.planExpiresAt).getTime() > now;
   const isExp = editingUser.planExpiresAt && new Date(editingUser.planExpiresAt).getTime() <= now;
@@ -1020,6 +1030,7 @@ async function fetchTutorials() {
       const num = (k) => Number((f[k] && (f[k].integerValue ?? f[k].doubleValue)) || 0);
       const bool = (k) => (f[k] && f[k].booleanValue !== undefined ? Boolean(f[k].booleanValue) : true);
       const docId = d.name ? d.name.split('/').pop() : '';
+      const shortId = str('shortId') || deriveShortId(docId);
       return {
         id: str('id') || docId,
         title: str('title'),
@@ -1387,6 +1398,7 @@ async function fetchFeedback() {
       const f = d.fields || {};
       const str = (k) => (f[k] && f[k].stringValue) || '';
       const docId = d.name ? d.name.split('/').pop() : '';
+      const shortId = str('shortId') || deriveShortId(docId);
       return {
         id: str('id') || docId,
         type: str('type') || 'feedback',

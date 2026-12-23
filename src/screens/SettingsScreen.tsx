@@ -57,7 +57,7 @@ import {
   PRESET_THEME_COLORS,
   TERMS_TEXT,
 } from '../data/settingsContent';
-import { exportUserBackup, importUserBackup } from '../db/database';
+import { deriveShortId, exportUserBackup, importUserBackup } from '../db/database';
 import { fetchTutorialVideos, submitUserFeedback, TutorialVideo } from '../services/firebaseAdmin';
 import {
   exportLocalBackupFile,
@@ -402,7 +402,7 @@ export const SettingsScreen: React.FC = () => {
                 {user?.fullName}
               </Text>
               <Text style={[styles.username, { color: theme.textMuted, textAlign: rtl ? 'right' : 'left' }]}>
-                @{user?.username}
+                @{user?.username} • ID: #{user?.shortId || (user?.id ? deriveShortId(user.id) : '')}
               </Text>
             </View>
             {openSection === 'profile' ? (
