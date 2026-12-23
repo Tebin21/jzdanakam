@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
   Linking,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -47,7 +48,7 @@ import {
   MxWallet,
 } from '../components/MxIcons';
 import { useApp } from '../context/AppContext';
-import { GlassCard, LiquidBackground, ResponsiveContainer } from '../components/LiquidGlass';
+import { GlassCard, LiquidBackground, ModalHeaderBar, ResponsiveContainer } from '../components/LiquidGlass';
 import {
   ABOUT_APP,
   ABOUT_BEXDERY,
@@ -101,6 +102,10 @@ export const SettingsScreen: React.FC = () => {
     driveToken,
     driveEmail,
     driveLastSync,
+    transactions,
+    wallets,
+    reminders,
+    plans,
     setDriveAuth,
     syncDriveNow,
     restoreDriveNow,
@@ -114,6 +119,8 @@ export const SettingsScreen: React.FC = () => {
   } = useApp();
 
   const [busy, setBusy] = useState(false);
+  const [driveModalOpen, setDriveModalOpen] = useState(false);
+  const handledAuthCodeRef = useRef<string | null>(null);
   const [openSection, setOpenSection] = useState<
     'profile' | 'appearance' | 'colors' | 'language' | 'currency' | 'payments' | 'drive' | 'local' | 'tutorials' | 'help' | 'feedback' | 'terms' | 'faq' | 'about' | 'aboutApp' | null
   >(null);
@@ -216,10 +223,13 @@ export const SettingsScreen: React.FC = () => {
 
   useEffect(() => {
     if (response?.type === 'success' && response.params?.code && cleanClientId) {
+      const authCode = response.params.code;
+      if (handledAuthCodeRef.current === authCode) return;
+      handledAuthCodeRef.current = authCode;
       AuthSession.exchangeCodeAsync(
         {
           clientId: cleanClientId,
-          code: response.params.code,
+          code: authCode,
           redirectUri,
           extraParams: request?.codeVerifier ? { code_verifier: request.codeVerifier } : undefined,
         },
@@ -932,128 +942,269 @@ export const SettingsScreen: React.FC = () => {
           )}
         </GlassCard>
 
-        {/* Google Drive Sync (Collapsible) */}
+        {/* Google Drive Sync (Opens Full Screen Modal) */}
         <GlassCard style={styles.card}>
           <Pressable
-            onPress={() => toggleSection('drive')}
+            onPress={() => setDriveModalOpen(true)}
             style={[styles.separateMenuRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
             <View style={styles.menuIconBadge}>
               <GoogleDriveIcon size={26} />
             </View>
-            <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-              {t('googleDriveSync')}
-            </Text>
-            {openSection === 'drive' ? (
-              <ChevronUp size={18} color={theme.primary} />
-            ) : (
-              <ChevronDown size={18} color={theme.textMuted} />
-            )}
-          </Pressable>
-
-          {openSection === 'drive' && (
-            <View style={{ marginTop: 12 }}>
-              <Text style={[styles.desc, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left', marginTop: 0 }]}>
-                {t('googleDriveDesc')}
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.menuRowText, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                {t('googleDriveSync')}
               </Text>
+              {driveToken && driveEmail ? (
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: theme.success,
+                    fontFamily: FONTS.regular,
+                    fontSize: 11.5,
+                    textAlign: rtl ? 'right' : 'left',
+                  }}
+                >
+                  ● {driveEmail}
+                </Text>
+              ) : null}
+            </View>
+            <ChevronDown size={18} color={theme.textMuted} />
+          </Pressable>
+        </GlassCard>
 
-              {driveToken ? (
-                <View style={{ gap: 10, marginTop: 10 }}>
-                  <View
-                    style={{
-                      padding: 12,
-                      borderRadius: 14,
-                      backgroundColor: theme.successSoft,
-                      borderWidth: 1,
-                      borderColor: theme.success + '44',
-                      gap: 4,
-                    }}
-                  >
-                    <Text
+        {/* Full-Screen Google Drive Status, Safety & Guide Modal */}
+        <Modal
+          visible={driveModalOpen}
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={() => setDriveModalOpen(false)}
+        >
+          <LiquidBackground>
+            <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+              <ResponsiveContainer>
+                <View style={{ marginHorizontal: -16, marginBottom: 14 }}>
+                  <ModalHeaderBar
+                    title={t('googleDriveSync')}
+                    onClose={() => setDriveModalOpen(false)}
+                  />
+                </View>
+
+                {/* Status Card */}
+                <GlassCard strong style={styles.card}>
+                  <View style={{ alignItems: 'center', gap: 10, paddingVertical: 8 }}>
+                    <GoogleDriveIcon size={46} />
+                    <View
                       style={{
-                        color: theme.success,
-                        fontFamily: FONTS.bold,
-                        fontSize: 13,
-                        textAlign: rtl ? 'right' : 'left',
+                        paddingHorizontal: 14,
+                        paddingVertical: 5,
+                        borderRadius: 16,
+                        backgroundColor: driveToken ? theme.successSoft : theme.dangerSoft,
                       }}
                     >
-                      {t('connectedAs')} {driveEmail}
-                    </Text>
-                    <Text
-                      style={{
-                        color: theme.textSecondary,
-                        fontFamily: FONTS.regular,
-                        fontSize: 12,
-                        textAlign: rtl ? 'right' : 'left',
-                      }}
-                    >
-                      {language === 'ku'
-                        ? '🔄 هاوکاتکردنی خۆکار چالاکە — هەموو داتاکان خۆکارانە دەچنە گووگڵ درایڤ'
-                        : language === 'ar'
-                        ? '🔄 المزامنة التلقائية مفعّلة — يتم حفظ جميع البيانات تلقائياً'
-                        : '🔄 Auto-sync active — all changes are backed up automatically'}
-                    </Text>
-                    {!!driveLastSync && (
                       <Text
                         style={{
-                          color: theme.textMuted,
-                          fontFamily: FONTS.regular,
-                          fontSize: 11.5,
-                          textAlign: rtl ? 'right' : 'left',
+                          color: driveToken ? theme.success : theme.danger,
+                          fontFamily: FONTS.bold,
+                          fontSize: 13,
                         }}
                       >
+                        {driveToken
+                          ? `${t('connectedAs')} ${driveEmail}`
+                          : language === 'ku'
+                          ? 'پەیوەست نەکراوە بە گووگڵ درایڤ'
+                          : language === 'ar'
+                          ? 'غير متصل بجوجل درايف'
+                          : 'Not connected to Google Drive'}
+                      </Text>
+                    </View>
+                    {!!driveToken && !!driveLastSync && (
+                      <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 12 }}>
                         {language === 'ku' ? 'دواین پاشەکەوت: ' : 'Last sync: '}
                         {new Date(driveLastSync).toLocaleString()}
                       </Text>
                     )}
                   </View>
+                </GlassCard>
 
-                  <View style={{ gap: 8 }}>
+                {/* Local Data Status Summary */}
+                <GlassCard style={styles.card}>
+                  <Text
+                    style={{
+                      color: theme.text,
+                      fontFamily: FONTS.bold,
+                      fontSize: 15,
+                      marginBottom: 10,
+                      textAlign: rtl ? 'right' : 'left',
+                    }}
+                  >
+                    {language === 'ku'
+                      ? '📊 دۆخی داتاکانی ئێستات'
+                      : language === 'ar'
+                      ? '📊 حالة بياناتك الحالية'
+                      : '📊 Current Data Status'}
+                  </Text>
+                  <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {[
+                      {
+                        label: language === 'ku' ? 'مامەڵەکان' : language === 'ar' ? 'المعاملات' : 'Transactions',
+                        val: transactions.length,
+                        color: theme.primary,
+                      },
+                      {
+                        label: language === 'ku' ? 'جزدانە چالاکەکان' : language === 'ar' ? 'المحافظ النشطة' : 'Active Wallets',
+                        val: wallets.filter((w) => w.balanceIQD !== 0 || w.balanceUSD !== 0).length,
+                        color: theme.success,
+                      },
+                      {
+                        label: language === 'ku' ? 'بیرخەرەوەکان' : language === 'ar' ? 'التذكيرات' : 'Reminders',
+                        val: reminders.length,
+                        color: theme.warning,
+                      },
+                      {
+                        label: language === 'ku' ? 'پلانەکان' : language === 'ar' ? 'الخطط' : 'Plans',
+                        val: plans.length,
+                        color: theme.info,
+                      },
+                    ].map((stat) => (
+                      <View
+                        key={stat.label}
+                        style={{
+                          width: '48%',
+                          padding: 12,
+                          borderRadius: 14,
+                          backgroundColor: theme.inputBg,
+                          borderWidth: 1,
+                          borderColor: theme.glassBorder,
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ color: stat.color, fontFamily: FONTS.bold, fontSize: 20 }}>
+                          {stat.val}
+                        </Text>
+                        <Text style={{ color: theme.textSecondary, fontFamily: FONTS.regular, fontSize: 12 }}>
+                          {stat.label}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </GlassCard>
+
+                {/* Safety & Privacy Card */}
+                <GlassCard style={styles.card}>
+                  <Text
+                    style={{
+                      color: theme.success,
+                      fontFamily: FONTS.bold,
+                      fontSize: 15,
+                      marginBottom: 6,
+                      textAlign: rtl ? 'right' : 'left',
+                    }}
+                  >
+                    {language === 'ku'
+                      ? '🛡️ سەلامەتی و پاراستنی نهێنی داتا'
+                      : language === 'ar'
+                      ? '🛡️ أمان وخصوصية البيانات'
+                      : '🛡️ Data Safety & Privacy'}
+                  </Text>
+                  <Text
+                    style={{
+                      color: theme.textSecondary,
+                      fontFamily: FONTS.regular,
+                      fontSize: 13,
+                      lineHeight: 21,
+                      textAlign: rtl ? 'right' : 'left',
+                    }}
+                  >
+                    {language === 'ku'
+                      ? '• هەموو داتاکانت تەنها لە بەشی نهێنی و پارێزراوی گووگڵ درایڤی خۆت (appDataFolder) هەڵدەگیرێن.\n• هیچ کەسێک تەنانەت ئەدمینیش ناتوانێت فایلی باکئەپەکانت ببینێت.\n• هەر گۆڕانکارییەک، زیادکردنێک یان سڕینەوەیەک لەسەر مۆبایلەکەت دەیکەیت خۆکارانە لە گووگڵ درایڤیشدا نوێ دەکرێتەوە.'
+                      : language === 'ar'
+                      ? '• يتم حفظ بياناتك في المجلد المخفي الخاص بك داخل جوجل درايف (appDataFolder).\n• لا يمكن لأي شخص آخر الاطلاع على نسخة بياناتك.\n• أي تعديل أو حذف تقوم به ينعكس تلقائياً على جوجل درايف.'
+                      : '• Your backups are stored strictly inside your private Google Drive appDataFolder.\n• Nobody else can access or read your backup file.\n• Additions, edits, and deletions sync automatically.'}
+                  </Text>
+                </GlassCard>
+
+                {/* Guide Card */}
+                <GlassCard style={styles.card}>
+                  <Text
+                    style={{
+                      color: theme.primary,
+                      fontFamily: FONTS.bold,
+                      fontSize: 15,
+                      marginBottom: 6,
+                      textAlign: rtl ? 'right' : 'left',
+                    }}
+                  >
+                    {language === 'ku'
+                      ? '📘 ڕێنمایی بەکارهێنان'
+                      : language === 'ar'
+                      ? '📘 دليل الاستخدام'
+                      : '📘 How It Works'}
+                  </Text>
+                  <Text
+                    style={{
+                      color: theme.textSecondary,
+                      fontFamily: FONTS.regular,
+                      fontSize: 13,
+                      lineHeight: 21,
+                      textAlign: rtl ? 'right' : 'left',
+                    }}
+                  >
+                    {language === 'ku'
+                      ? '١. یەک جار هەژماری گووگڵ درایڤەکەت ببەستەرەوە.\n٢. لە کاتی زیادکردن یان سڕینەوەی هەر تۆمارێکدا، هاوکاتکردنی خۆکار داتاکە نوێ دەکاتەوە.\n٣. لەسەر هەر مۆبایلێکی نوێ، هەمان ئیمەیڵ ببەستەرەوە و دوگمەی گەڕاندنەوە دابگرە تا هەموو داتاکانت بێنەوە.'
+                      : language === 'ar'
+                      ? '١. اربط حساب جوجل درايف مرة واحدة.\n٢. عند إضافة أو حذف أي سجل، يتم التحديث تلقائياً.\n٣. على أي هاتف جديد، اربط نفس البريد واضغط استعادة.'
+                      : '1. Connect your Google Drive once.\n2. Every addition or deletion syncs automatically.\n3. On any new device, connect the same Gmail and tap Restore.'}
+                  </Text>
+                </GlassCard>
+
+                {/* Action Buttons */}
+                <GlassCard style={styles.card}>
+                  {driveToken ? (
+                    <View style={{ gap: 10 }}>
+                      <Pressable
+                        onPress={handleDriveBackup}
+                        disabled={busy}
+                        style={[styles.actionBtn, { backgroundColor: theme.primary }]}
+                      >
+                        {busy ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <CloudUpload size={17} color="#FFFFFF" />
+                        )}
+                        <Text style={styles.actionText}>{t('backupNow')}</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={handleDriveRestore}
+                        disabled={busy}
+                        style={[styles.actionBtn, { backgroundColor: theme.success }]}
+                      >
+                        <CloudDownload size={17} color="#FFFFFF" />
+                        <Text style={styles.actionText}>{t('restoreDrive')}</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => setDriveAuth(null, null, null)}
+                        style={[styles.outlineBtn, { borderColor: theme.danger }]}
+                      >
+                        <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 13 }}>
+                          {t('disconnectDrive')}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : (
                     <Pressable
-                      onPress={handleDriveBackup}
-                      disabled={busy}
+                      onPress={handleConnectDrive}
                       style={[styles.actionBtn, { backgroundColor: theme.primary }]}
                     >
-                      <CloudUpload size={16} color="#FFFFFF" />
-                      <Text style={styles.actionText} numberOfLines={1} adjustsFontSizeToFit>
-                        {t('backupNow')}
-                      </Text>
+                      <Cloud size={17} color="#FFFFFF" />
+                      <Text style={styles.actionText}>{t('connectDrive')}</Text>
                     </Pressable>
-                    <Pressable
-                      onPress={handleDriveRestore}
-                      disabled={busy}
-                      style={[styles.actionBtn, { backgroundColor: theme.success }]}
-                    >
-                      <CloudDownload size={16} color="#FFFFFF" />
-                      <Text style={styles.actionText} numberOfLines={1} adjustsFontSizeToFit>
-                        {t('restoreDrive')}
-                      </Text>
-                    </Pressable>
-                  </View>
-
-                  <Pressable
-                    onPress={() => setDriveAuth(null, null, null)}
-                    style={[styles.outlineBtn, { borderColor: theme.danger }]}
-                  >
-                    <Text style={{ color: theme.danger, fontFamily: FONTS.bold, fontSize: 13 }}>
-                      {t('disconnectDrive')}
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <View style={{ gap: 10, marginTop: 10 }}>
-                  <Pressable
-                    onPress={handleConnectDrive}
-                    style={[styles.actionBtn, { backgroundColor: theme.primary }]}
-                  >
-                    <Cloud size={17} color="#FFFFFF" />
-                    <Text style={styles.actionText}>{t('connectDrive')}</Text>
-                  </Pressable>
-                </View>
-              )}
-            </View>
-          )}
-        </GlassCard>
+                  )}
+                </GlassCard>
+              </ResponsiveContainer>
+            </ScrollView>
+          </LiquidBackground>
+        </Modal>
 
         {/* Local JSON Export / Import (Collapsible) */}
         <GlassCard style={styles.card}>

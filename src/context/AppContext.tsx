@@ -192,6 +192,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [accentColor, setAccentColorState] = useState<string | null>(null);
   const [enabledWallets, setEnabledWallets] = useState<WalletId[]>(ALL_WALLETS);
   const [systemCurrency, setSystemCurrencyState] = useState<Currency>('IQD');
+  const [driveDirty, setDriveDirty] = useState(false);
   const [limitBlock, setLimitBlock] = useState<Extract<LimitCheckResult, { allowed: false }> | null>(null);
 
   const syncRemoteNotificationsAndPolicy = useCallback(async (userId: string) => {
@@ -617,6 +618,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       await addTransaction({ ...input, userId: user.id });
       await loadUserData(user.id);
+      setDriveDirty(true);
       syncCurrentUserToCloud(user.id);
     },
     [user, loadUserData, syncCurrentUserToCloud]
@@ -627,6 +629,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!user) return;
       await recordDebtPayment(user.id, transactionId, amount);
       await loadUserData(user.id);
+      setDriveDirty(true);
     },
     [user, loadUserData]
   );
@@ -636,6 +639,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!user) return;
       await deleteTransaction(user.id, transactionId);
       await loadUserData(user.id);
+      setDriveDirty(true);
     },
     [user, loadUserData]
   );
@@ -645,6 +649,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!user) return;
       await updateTransaction(user.id, transactionId, input);
       await loadUserData(user.id);
+      setDriveDirty(true);
       syncCurrentUserToCloud(user.id);
     },
     [user, loadUserData, syncCurrentUserToCloud]
@@ -655,6 +660,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!user) return;
       await setWalletBalance(user.id, walletId, balanceIQD, balanceUSD);
       await loadUserData(user.id);
+      setDriveDirty(true);
     },
     [user, loadUserData]
   );
@@ -844,14 +850,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return restoreDriveWithTokens(user, driveToken, driveRefreshToken);
   }, [user, driveToken, driveRefreshToken, restoreDriveWithTokens]);
 
-  // Auto-sync all user data to their connected Google Drive whenever records change
+  // Auto-sync all user data (including deletions) to Google Drive whenever records change
   useEffect(() => {
     if (!user || (!driveToken && !driveRefreshToken)) return;
+    if (!driveDirty) return;
     const timer = setTimeout(() => {
-      void syncDriveWithTokens(user, driveToken, driveRefreshToken, false);
-    }, 2500);
+      setDriveDirty(false);
+      void syncDriveWithTokens(user, driveToken, driveRefreshToken, true);
+    }, 1500);
     return () => clearTimeout(timer);
-  }, [user, driveToken, driveRefreshToken, transactions, wallets, reminders, plans, syncDriveWithTokens]);
+  }, [user, driveToken, driveRefreshToken, driveDirty, syncDriveWithTokens]);
 
   const setDriveAuth = useCallback(
     (token: string | null, email: string | null, refreshToken?: string | null) => {
