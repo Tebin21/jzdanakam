@@ -392,6 +392,38 @@
             </div>
           </div>
 
+          <div class="glass-card" style="margin-top:16px;">
+            <div class="card-head">
+              <h2>📣 ناردنی نۆتیفیکەیشنی گشتی (Push بۆ هەموو مۆبایلەکان)</h2>
+              <span class="badge pro" id="broadcastPushBadge">ئامادەی ناردن: 0 مۆبایل</span>
+            </div>
+            <p class="muted">ئەم نۆتیفیکەیشنە ڕاستەوخۆ دەچێتە سەر شاشەی مۆبایلی بەکارهێنەران (iOS و Android) تەنانەت ئەگەر ئەپەکەشیان نەکردبێتەوە.</p>
+            <div class="grid-2">
+              <div>
+                <label>سەردێڕی نۆتیفیکەیشن (Title)</label>
+                <input id="broadcastPushTitle" type="text" placeholder="نموونە: ئاگاداری گرنگ لە جزدانەکەمەوە" />
+              </div>
+              <div>
+                <label>کێ وەریبگرێت (Audience)</label>
+                <select id="broadcastAudience" class="select-input">
+                  <option value="all">هەموو بەکارهێنەران (iOS + Android)</option>
+                  <option value="ios">تەنها بەکارهێنەرانی ئایفۆن (iOS)</option>
+                  <option value="android">تەنها بەکارهێنەرانی ئەندرۆید (Android)</option>
+                  <option value="free">تەنها هەژمارە خۆڕاییەکان (Free)</option>
+                  <option value="pro">تەنها هەژمارە بەشداربووەکان (Pro)</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:8px;">
+              <label>ناوەڕۆکی پەیام (Message Body)</label>
+              <textarea id="broadcastPushBody" rows="3" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--card-bg);color:var(--text);font-family:inherit;" placeholder="پەیامەکەت لێرە بنووسە..."></textarea>
+            </div>
+            <div style="margin-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+              <button id="sendBroadcastPushBtn" class="btn-primary">📣 ناردنی نۆتیفیکەیشن بۆ هەمووان</button>
+              <span id="broadcastPushResult" class="muted small-txt"></span>
+            </div>
+          </div>
+
           <div class="glass-card">
             <h3>کردارە خێراکان بۆ هەمووان (Bulk Actions)</h3>
             <div class="bulk-row">

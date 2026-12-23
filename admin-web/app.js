@@ -359,6 +359,7 @@ function renderAll() {
   el('reportTotalBalances').textContent = `${totalBal.toLocaleString('en-US')} IQD`;
   el('reportTotalIncome').textContent = `${totalInc.toLocaleString('en-US')} IQD`;
   el('reportTotalExpense').textContent = `${totalExp.toLocaleString('en-US')} IQD`;
+  if (typeof updateBroadcastBadge === 'function') updateBroadcastBadge();
 
   // Expiring Soon & Recent
   const expiring = users.filter((u) => {
@@ -864,6 +865,102 @@ el('saveUpgradeBtn').onclick = async () => {
   showToast('هەژمار بە سەرکەوتوویی بەرز کرایەوە');
 };
 
+const PUSH_API_URL = 'https://jzdanakam-bexdre.vercel.app/api/send-push';
+
+function getBroadcastTargets() {
+  const aud = el('broadcastAudience')?.value || 'all';
+  const now = Date.now();
+  return users.filter((u) => {
+    if (aud === 'ios') return u.platform === 'ios';
+    if (aud === 'android') return u.platform === 'android';
+    if (aud === 'pro') return Boolean(u.planExpiresAt && new Date(u.planExpiresAt).getTime() > now);
+    if (aud === 'free') return !(u.planExpiresAt && new Date(u.planExpiresAt).getTime() > now);
+    return true;
+  });
+}
+
+function updateBroadcastBadge() {
+  const badge = el('broadcastPushBadge');
+  if (!badge) return;
+  const targets = getBroadcastTargets();
+  const withToken = targets.filter((u) => u.expoPushToken && u.expoPushToken.startsWith('ExponentPushToken[')).length;
+  badge.textContent = `ئامادەی ناردن: ${withToken} مۆبایل (کۆی ${targets.length})`;
+}
+
+if (el('broadcastAudience')) {
+  el('broadcastAudience').onchange = updateBroadcastBadge;
+}
+
+if (el('sendBroadcastPushBtn')) {
+  el('sendBroadcastPushBtn').onclick = async () => {
+    const title = (el('broadcastPushTitle')?.value || '').trim() || 'جزدانەکەم';
+    const body = (el('broadcastPushBody')?.value || '').trim();
+    if (!body) {
+      showToast('تکایە ناوەڕۆکی پەیامەکە بنووسە', true);
+      return;
+    }
+    const targets = getBroadcastTargets();
+    if (!targets.length) {
+      showToast('هیچ بەکارهێنەرێک لەم گرووپەدا نییە', true);
+      return;
+    }
+    const btn = el('sendBroadcastPushBtn');
+    const resEl = el('broadcastPushResult');
+    btn.disabled = true;
+    btn.textContent = 'خەریکی ناردنە...';
+    if (resEl) resEl.textContent = '';
+
+    const nowIso = new Date().toISOString();
+    const notifId = `broadcast_${Date.now()}`;
+    const messages = targets
+      .filter((u) => u.expoPushToken && u.expoPushToken.startsWith('ExponentPushToken['))
+      .map((u) => ({
+        to: u.expoPushToken,
+        sound: 'default',
+        title,
+        body,
+        channelId: 'admin_alerts',
+        priority: 'high',
+        data: { notifId, isBroadcast: true },
+      }));
+
+    try {
+      let pushRes = { ok: true, total: messages.length, sent: 0, errors: 0, details: [] };
+      if (messages.length > 0) {
+        const resp = await fetch(PUSH_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages }),
+        });
+        pushRes = await resp.json().catch(() => pushRes);
+      }
+
+      for (let i = 0; i < targets.length; i += 10) {
+        await Promise.all(
+          targets.slice(i, i + 10).map((u) =>
+            patchFirestore(`users/${u.id}`, {
+              adminNotifId: notifId,
+              adminNotifTitle: title,
+              adminNotifBody: body,
+              adminNotifAt: nowIso,
+            }).catch(() => {})
+          )
+        );
+      }
+
+      const summary = `✅ نێردرا بۆ ${pushRes.sent || 0} مۆبایل (Push) • کۆی گشتی: ${targets.length} هەژمار${pushRes.errors ? ` • هەڵە: ${pushRes.errors}` : ''}`;
+      if (resEl) resEl.textContent = summary;
+      showToast(`📣 نۆتیفیکەیشن نێردرا (${pushRes.sent || 0} Push)`);
+    } catch (err) {
+      if (resEl) resEl.textContent = '❌ کێشە لە ناردندا ڕوویدا';
+      showToast('کێشە لە ناردنی نۆتیفیکەیشن ڕوویدا', true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '📣 ناردنی نۆتیفیکەیشن بۆ هەمووان';
+    }
+  };
+}
+
 window.sendUserExpiryNotification = async (id, customBody) => {
   const u = users.find((x) => x.id === id);
   if (!u) return;
@@ -885,17 +982,20 @@ window.sendUserExpiryNotification = async (id, customBody) => {
   });
   if (u.expoPushToken) {
     try {
-      await fetch('https://exp.host/--/api/v2/push/send', {
+      await fetch(PUSH_API_URL, {
         method: 'POST',
-        mode: 'no-cors',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          to: u.expoPushToken,
-          sound: 'default',
-          title: `🔔 ${title}`,
-          body,
-          channelId: 'admin_alerts',
-          priority: 'high',
+          messages: [
+            {
+              to: u.expoPushToken,
+              sound: 'default',
+              title: `🔔 ${title}`,
+              body,
+              channelId: 'admin_alerts',
+              priority: 'high',
+            },
+          ],
         }),
       });
     } catch {}
