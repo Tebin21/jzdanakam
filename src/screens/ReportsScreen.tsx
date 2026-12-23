@@ -37,9 +37,17 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
 
   const filteredTx = useMemo(() => {
     if (range === 'all') return transactions;
+    const now = new Date();
+    const nowMs = now.getTime();
     if (range === 'today') {
-      const todayKey = new Date().toISOString().slice(0, 10);
-      return transactions.filter((tx) => tx.createdAt.slice(0, 10) === todayKey);
+      return transactions.filter((tx) => {
+        const d = new Date(tx.createdAt);
+        return (
+          d.getFullYear() === now.getFullYear() &&
+          d.getMonth() === now.getMonth() &&
+          d.getDate() === now.getDate()
+        );
+      });
     }
     if (range === 'custom') {
       return transactions.filter((tx) => {
@@ -47,11 +55,17 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
         return (!customFrom || d >= customFrom) && (!customTo || d <= customTo);
       });
     }
-    const days = range === 'week' ? 7 : 30;
-    const cutoffDate = new Date();
-    cutoffDate.setDate(cutoffDate.getDate() - days);
-    const cutoffKey = cutoffDate.toISOString().slice(0, 10);
-    return transactions.filter((tx) => tx.createdAt.slice(0, 10) >= cutoffKey);
+    const cutoff = new Date(nowMs);
+    if (range === 'week') {
+      cutoff.setTime(nowMs - 7 * 24 * 60 * 60 * 1000);
+    } else {
+      cutoff.setMonth(cutoff.getMonth() - 1);
+    }
+    const cutoffMs = cutoff.getTime();
+    return transactions.filter((tx) => {
+      const txMs = new Date(tx.createdAt).getTime();
+      return !Number.isNaN(txMs) && txMs >= cutoffMs && txMs <= nowMs;
+    });
   }, [transactions, range, customFrom, customTo]);
 
   const summary = useMemo(() => {
@@ -285,14 +299,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
           <>
                 {/* Time Range Selector (Defaults to Today + Custom) */}
             <GlassCard style={styles.rangeCard}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={[
-                  styles.rangeScrollRow,
-                  { flexDirection: rtl ? 'row-reverse' : 'row' },
-                ]}
-              >
+              <View style={[styles.rangeFixedRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                 {(
                   [
                     { id: 'today', label: t('rangeToday') },
@@ -310,11 +317,15 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
                       style={[styles.rangeBtnPill, active && { backgroundColor: theme.primary }]}
                     >
                       <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.75}
                         style={{
                           color: active ? '#FFFFFF' : theme.text,
                           fontFamily: FONTS.bold,
-                          fontSize: 12,
-                          lineHeight: 18,
+                          fontSize: 11.5,
+                          lineHeight: 16,
+                          textAlign: 'center',
                         }}
                       >
                         {r.label}
@@ -322,7 +333,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
                     </Pressable>
                   );
                 })}
-              </ScrollView>
+              </View>
 
               {range === 'custom' && (
                 <View style={[styles.customRangeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
@@ -610,13 +621,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  rangeScrollRow: {
-    gap: 6,
-    minWidth: '100%',
+  rangeFixedRow: {
+    width: '100%',
+    gap: 4,
     alignItems: 'center',
   },
   rangeBtnPill: {
-    paddingHorizontal: 14,
+    flex: 1,
+    paddingHorizontal: 4,
     paddingVertical: 9,
     borderRadius: 14,
     alignItems: 'center',
