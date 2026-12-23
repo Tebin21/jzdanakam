@@ -1092,60 +1092,13 @@ export const RemindersPlansScreen: React.FC = () => {
 
                   {/* Kurdish Calendar Table */}
                   {(() => {
-                    const monthNamesKu = [
-                      'کانوونی دووەم',
-                      'شوبات',
-                      'ئازار',
-                      'نیسان',
-                      'ئایار',
-                      'حوزەیران',
-                      'تەممووز',
-                      'ئاب',
-                      'ئەیلوول',
-                      'تشرینی یەکەم',
-                      'تشرینی دووەم',
-                      'کانوونی یەکەم',
-                    ];
-                    const monthNamesAr = [
-                      'يناير',
-                      'فبراير',
-                      'مارس',
-                      'أبريل',
-                      'مايو',
-                      'يونيو',
-                      'يوليو',
-                      'أغسطس',
-                      'سبتمبر',
-                      'أكتوبر',
-                      'نوفمبر',
-                      'ديسمبر',
-                    ];
-                    const monthNamesEn = [
-                      'January',
-                      'February',
-                      'March',
-                      'April',
-                      'May',
-                      'June',
-                      'July',
-                      'August',
-                      'September',
-                      'October',
-                      'November',
-                      'December',
-                    ];
                     const weekDays =
                       language === 'ku'
                         ? ['شەممە', '١ شەمە', '٢ شەمە', '٣ شەمە', '٤ شەمە', '٥ شەمە', 'هەینی']
                         : language === 'ar'
                         ? ['سبت', 'أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة']
                         : ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-                    const monthTitle =
-                      language === 'ku'
-                        ? `${monthNamesKu[remMonth - 1]} ${remYear}`
-                        : language === 'ar'
-                        ? `${monthNamesAr[remMonth - 1]} ${remYear}`
-                        : `${monthNamesEn[remMonth - 1]} ${remYear}`;
+                    const monthTitle = `${remYear} / ${String(remMonth).padStart(2, '0')}`;
 
                     const daysInMonth = new Date(remYear, remMonth, 0).getDate();
                     const safeDay = Math.min(remDay, daysInMonth);
@@ -1154,8 +1107,6 @@ export const RemindersPlansScreen: React.FC = () => {
                     const todayObj = new Date();
                     const isCurrentMonth =
                       todayObj.getFullYear() === remYear && todayObj.getMonth() + 1 === remMonth;
-                    const selectedWeekdayIdx =
-                      (new Date(remYear, remMonth - 1, safeDay).getDay() + 1) % 7;
                     const cells: Array<number | null> = [];
                     for (let i = 0; i < firstOffset; i += 1) cells.push(null);
                     for (let d = 1; d <= daysInMonth; d += 1) cells.push(d);
@@ -1315,7 +1266,7 @@ export const RemindersPlansScreen: React.FC = () => {
                           })}
                         </View>
 
-                        {/* Selected Date Summary + Compact Sleek Time Picker */}
+                        {/* Compact Sleek Time Picker */}
                         <View
                           style={{
                             marginTop: 4,
@@ -1325,17 +1276,6 @@ export const RemindersPlansScreen: React.FC = () => {
                             gap: 10,
                           }}
                         >
-                          <Text
-                            style={{
-                              fontFamily: FONTS.bold,
-                              fontSize: 12.5,
-                              color: theme.primary,
-                              textAlign: 'center',
-                            }}
-                          >
-                            📅 {weekDays[selectedWeekdayIdx]} • {String(safeDay).padStart(2, '0')} /{' '}
-                            {String(remMonth).padStart(2, '0')} / {remYear}
-                          </Text>
 
                           <View
                             style={{
