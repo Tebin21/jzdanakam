@@ -867,11 +867,11 @@ el('saveUpgradeBtn').onclick = async () => {
 
 const PUSH_API_URL = 'https://jzdanakam-bexdre.vercel.app/api/send-push';
 
-function renderSingleUserPicker() {
-  const sel = el('broadcastTargetUser');
-  if (!sel) return;
-  const q = (el('broadcastUserSearch')?.value || '').trim().toLowerCase();
-  const prevVal = sel.value;
+function renderPushUserPickerList() {
+  const listEl = el('pushPickerList');
+  if (!listEl) return;
+  const q = (el('pushPickerSearch')?.value || '').trim().toLowerCase();
+  const selectedId = el('broadcastTargetUserId')?.value || '';
   const matched = users
     .filter((u) => {
       if (!q) return true;
@@ -884,30 +884,65 @@ function renderSingleUserPicker() {
     })
     .sort((a, b) => (b.lastLoginAt || '').localeCompare(a.lastLoginAt || ''));
 
-  sel.innerHTML = matched.length
+  listEl.innerHTML = matched.length
     ? matched
         .map((u) => {
-          const pIcon = u.platform === 'ios' ? '🍎' : u.platform === 'android' ? '🤖' : '📱';
-          const pushTag =
-            u.expoPushToken && u.expoPushToken.startsWith('ExponentPushToken[')
-              ? 'Push ئامادەیە'
-              : 'تەنها ناو ئەپ';
-          return `<option value="${esc(u.id)}">${pIcon} ${esc(u.fullName)} (@${esc(u.username)} • #${esc(
-            u.shortId || ''
-          )}) — ${pushTag}</option>`;
+          const isSelected = u.id === selectedId;
+          const pBadge =
+            u.platform === 'ios'
+              ? '<span class="badge ios">🍎 iOS</span>'
+              : u.platform === 'android'
+              ? '<span class="badge android">🤖 Android</span>'
+              : '<span class="badge">📱</span>';
+          const hasPush = u.expoPushToken && u.expoPushToken.startsWith('ExponentPushToken[');
+          const pushBadge = hasPush
+            ? '<span class="badge pro">Push ئامادەیە</span>'
+            : '<span class="badge">ناو ئەپ</span>';
+          return `
+            <button type="button" onclick="selectPushTargetUser('${esc(u.id)}')" style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:right;padding:10px 12px;border-radius:12px;border:1px solid ${
+              isSelected ? 'var(--primary)' : 'var(--border)'
+            };background:${isSelected ? 'rgba(56,189,248,0.14)' : 'var(--card-bg)'};color:var(--text);cursor:pointer;">
+              <div style="display:flex;flex-direction:column;gap:2px;">
+                <strong>${isSelected ? '✅ ' : '⚪ '}${esc(u.fullName)}</strong>
+                <span class="muted small-txt">@${esc(u.username)} • #${esc(u.shortId || '')}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                ${pBadge}
+                ${pushBadge}
+              </div>
+            </button>
+          `;
         })
         .join('')
-    : '<option value="">هیچ بەکارهێنەرێک نەدۆزرایەوە</option>';
+    : '<div class="muted" style="padding:14px;text-align:center;">هیچ بەکارهێنەرێک نەدۆزرایەوە</div>';
+}
 
-  if (prevVal && matched.some((u) => u.id === prevVal)) {
-    sel.value = prevVal;
-  }
+window.selectPushTargetUser = (uid) => {
+  if (el('broadcastTargetUserId')) el('broadcastTargetUserId').value = uid;
+  if (el('pushUserPickerModal')) el('pushUserPickerModal').classList.add('hidden');
+  updateBroadcastBadge();
+};
+
+if (el('openUserPickerModalBtn')) {
+  el('openUserPickerModalBtn').onclick = () => {
+    if (el('pushPickerSearch')) el('pushPickerSearch').value = '';
+    renderPushUserPickerList();
+    if (el('pushUserPickerModal')) el('pushUserPickerModal').classList.remove('hidden');
+  };
+}
+if (el('closePushUserPickerBtn')) {
+  el('closePushUserPickerBtn').onclick = () => {
+    if (el('pushUserPickerModal')) el('pushUserPickerModal').classList.add('hidden');
+  };
+}
+if (el('pushPickerSearch')) {
+  el('pushPickerSearch').oninput = renderPushUserPickerList;
 }
 
 function getBroadcastTargets() {
   const aud = el('broadcastAudience')?.value || 'all';
   if (aud === 'single') {
-    const uid = el('broadcastTargetUser')?.value || '';
+    const uid = el('broadcastTargetUserId')?.value || '';
     const u = users.find((x) => x.id === uid);
     return u ? [u] : [];
   }
@@ -925,43 +960,34 @@ function updateBroadcastBadge() {
   const badge = el('broadcastPushBadge');
   const aud = el('broadcastAudience')?.value || 'all';
   const wrap = el('singleUserPickerWrap');
+  const lbl = el('selectedTargetUserLabel');
   const btn = el('sendBroadcastPushBtn');
   if (wrap) wrap.classList.toggle('hidden', aud !== 'single');
-  if (aud === 'single') renderSingleUserPicker();
   if (btn && !btn.disabled) {
     btn.textContent =
       aud === 'single' ? '🎯 ناردنی نۆتیفیکەیشن بۆ ئەم کەسە' : '📣 ناردنی نۆتیفیکەیشن بۆ هەمووان';
   }
-  if (!badge) return;
   const targets = getBroadcastTargets();
   const withToken = targets.filter((u) => u.expoPushToken && u.expoPushToken.startsWith('ExponentPushToken[')).length;
   if (aud === 'single') {
     const u = targets[0];
-    badge.textContent = u
-      ? `🎯 تایبەت: ${u.fullName} • ${withToken ? 'ئامادەی Push' : 'بێ Push (ناو ئەپ)'}`
-      : '🎯 کەس هەڵنەبژێردراوە';
-  } else {
+    if (lbl) {
+      lbl.textContent = u
+        ? `✅ ${u.fullName} (@${u.username} • #${u.shortId || ''})`
+        : 'هیچ کەس هەڵنەبژێردراوە';
+    }
+    if (badge) {
+      badge.textContent = u
+        ? `🎯 تایبەت: ${u.fullName} • ${withToken ? 'ئامادەی Push' : 'بێ Push (ناو ئەپ)'}`
+        : '🎯 کەس هەڵنەبژێردراوە';
+    }
+  } else if (badge) {
     badge.textContent = `ئامادەی ناردن: ${withToken} مۆبایل (کۆی ${targets.length})`;
   }
 }
 
 if (el('broadcastAudience')) {
   el('broadcastAudience').onchange = updateBroadcastBadge;
-}
-if (el('broadcastUserSearch')) {
-  el('broadcastUserSearch').oninput = updateBroadcastBadge;
-}
-if (el('broadcastTargetUser')) {
-  el('broadcastTargetUser').onchange = () => {
-    const badge = el('broadcastPushBadge');
-    if (!badge || el('broadcastAudience')?.value !== 'single') return;
-    const targets = getBroadcastTargets();
-    const u = targets[0];
-    const hasTok = Boolean(u?.expoPushToken && u.expoPushToken.startsWith('ExponentPushToken['));
-    badge.textContent = u
-      ? `🎯 تایبەت: ${u.fullName} • ${hasTok ? 'ئامادەی Push' : 'بێ Push (ناو ئەپ)'}`
-      : '🎯 کەس هەڵنەبژێردراوە';
-  };
 }
 
 if (el('sendBroadcastPushBtn')) {

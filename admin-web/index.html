@@ -415,15 +415,10 @@
                 </select>
               </div>
             </div>
-            <div id="singleUserPickerWrap" class="grid-2 hidden" style="margin-top:8px;">
-              <div>
-                <label>گەڕان بۆ بەکارهێنەر (ناو، @یوزەرنەیم، یان #ID)</label>
-                <input id="broadcastUserSearch" type="text" placeholder="نموونە: tebin یان 12345..." />
-              </div>
-              <div>
-                <label>بەکارهێنەری مەبەست هەڵبژێرە</label>
-                <select id="broadcastTargetUser" class="select-input"></select>
-              </div>
+            <div id="singleUserPickerWrap" class="hidden" style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <button type="button" id="openUserPickerModalBtn" class="btn-pill">👥 هەڵبژاردنی بەکارهێنەر لە لیستەکە</button>
+              <span id="selectedTargetUserLabel" class="badge pro" style="font-size:13px;padding:8px 12px;">هیچ کەس هەڵنەبژێردراوە</span>
+              <input id="broadcastTargetUserId" type="hidden" value="" />
             </div>
             <div style="margin-top:8px;">
               <label>ناوەڕۆکی پەیام (Message Body)</label>
@@ -849,6 +844,20 @@
     </div>
   </div>
 
-  <script src="./app.js?v=22"></script>
+  <!-- Push Target User Picker Modal -->
+  <div id="pushUserPickerModal" class="modal-overlay hidden">
+    <div class="glass-card modal-box" style="max-width:560px;">
+      <div class="modal-head">
+        <h3>🎯 هەڵبژاردنی بەکارهێنەر بۆ نۆتیفیکەیشن</h3>
+        <button type="button" id="closePushUserPickerBtn" class="btn-ghost">✕</button>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <input id="pushPickerSearch" type="text" placeholder="گەڕان بە ناو، @یوزەرنەیم، #ID، یان ئیمەیڵ..." />
+      </div>
+      <div id="pushPickerList" style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <script src="./app.js?v=24"></script>
 </body>
 </html>
