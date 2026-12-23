@@ -210,7 +210,11 @@ export const RemindersPlansScreen: React.FC = () => {
   const [customAmPm, setCustomAmPm] = useState<'AM' | 'PM'>(() =>
     new Date().getHours() >= 12 ? 'PM' : 'AM'
   );
-  const [useExactClock, setUseExactClock] = useState(false);
+  const [useExactClock, setUseExactClock] = useState(true);
+  const [remYear, setRemYear] = useState(() => new Date().getFullYear());
+  const [remMonth, setRemMonth] = useState(() => new Date().getMonth() + 1);
+  const [remDay, setRemDay] = useState(() => new Date().getDate());
+  const [remFilter, setRemFilter] = useState<'all' | 'today' | 'upcoming' | 'done'>('all');
   const [repeatCount, setRepeatCount] = useState(1);
   const [alertStyle, setAlertStyle] = useState<AlertStyle>('alarm');
 
@@ -387,9 +391,20 @@ export const RemindersPlansScreen: React.FC = () => {
     if (useExactClock) {
       let h24 = customHour % 12;
       if (customAmPm === 'PM') h24 += 12;
+      const maxDaysInMonth = new Date(remYear, remMonth, 0).getDate();
+      const safeDay = Math.min(remDay, maxDaysInMonth);
+      triggerDate.setFullYear(remYear, remMonth - 1, safeDay);
       triggerDate.setHours(h24, customMin, 0, 0);
       if (triggerDate.getTime() <= Date.now()) {
-        triggerDate.setDate(triggerDate.getDate() + 1);
+        Alert.alert(
+          t('remindersTitle'),
+          language === 'ku'
+            ? 'تکایە کات و بەروارێکی داهاتوو هەڵبژێرە.'
+            : language === 'ar'
+            ? 'يرجى اختيار تاريخ ووقت في المستقبل.'
+            : 'Please select a future date and time.'
+        );
+        return;
       }
     } else {
       triggerDate.setMinutes(triggerDate.getMinutes() + delayMinutes);
@@ -508,17 +523,64 @@ export const RemindersPlansScreen: React.FC = () => {
         </GlassCard>
 
         {section === 'reminders' ? (
-          reminders.length === 0 ? (
-            <GlassCard>
-              <View style={styles.emptyInner}>
-                <BellRing size={32} color={theme.textMuted} style={{ marginBottom: 8 }} />
-                <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-                  {t('noReminders')}
-                </Text>
+          <>
+            {reminders.length > 0 && (
+              <View style={[styles.presetRow, { flexDirection: rtl ? 'row-reverse' : 'row', marginBottom: 12 }]}>
+                {(
+                  [
+                    { id: 'all', label: language === 'ku' ? 'هەموو' : language === 'ar' ? 'الكل' : 'All' },
+                    { id: 'today', label: language === 'ku' ? 'ئەمڕۆ' : language === 'ar' ? 'اليوم' : 'Today' },
+                    { id: 'upcoming', label: language === 'ku' ? 'داهاتوو' : language === 'ar' ? 'القادم' : 'Upcoming' },
+                    { id: 'done', label: language === 'ku' ? 'تەواوبوو' : language === 'ar' ? 'مكتمل' : 'Done' },
+                  ] as const
+                ).map((f) => {
+                  const active = remFilter === f.id;
+                  return (
+                    <Pressable
+                      key={f.id}
+                      onPress={() => setRemFilter(f.id)}
+                      style={[
+                        styles.presetPill,
+                        {
+                          backgroundColor: active ? theme.primary : theme.glassBg,
+                          borderColor: active ? theme.primary : theme.glassBorder,
+                        },
+                      ]}
+                    >
+                      <Text style={{ color: active ? '#FFFFFF' : theme.text, fontFamily: FONTS.bold, fontSize: 12 }}>
+                        {f.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
-            </GlassCard>
-          ) : (
-            reminders.map((rem) => (
+            )}
+            {(() => {
+              const now = new Date();
+              const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+              const filteredRems = reminders.filter((r) => {
+                if (remFilter === 'done') return r.isDone;
+                if (remFilter === 'today') {
+                  const rd = new Date(r.triggerAt);
+                  const rKey = `${rd.getFullYear()}-${String(rd.getMonth() + 1).padStart(2, '0')}-${String(rd.getDate()).padStart(2, '0')}`;
+                  return rKey === todayKey && !r.isDone;
+                }
+                if (remFilter === 'upcoming') return !r.isDone && new Date(r.triggerAt).getTime() >= Date.now();
+                return true;
+              });
+              if (filteredRems.length === 0) {
+                return (
+                  <GlassCard>
+                    <View style={styles.emptyInner}>
+                      <BellRing size={32} color={theme.textMuted} style={{ marginBottom: 8 }} />
+                      <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+                        {t('noReminders')}
+                      </Text>
+                    </View>
+                  </GlassCard>
+                );
+              }
+              return filteredRems.map((rem) => (
               <GlassCard key={rem.id} style={styles.itemCard}>
                 <View style={[styles.itemTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                   <Pressable onPress={() => toggleReminder(rem.id)} style={{ padding: 2 }}>
@@ -599,8 +661,9 @@ export const RemindersPlansScreen: React.FC = () => {
                   </Pressable>
                 </View>
               </GlassCard>
-            ))
-          )
+              ));
+            })()}
+          </>
         ) : (
           <>
             {/* Monthly / Yearly Filter & Progress */}
@@ -995,38 +1058,134 @@ export const RemindersPlansScreen: React.FC = () => {
                   })}
                 </View>
               ) : (
-                <View style={styles.clockPickerRow}>
-                  <View style={styles.stepperBox}>
-                    <Pressable onPress={() => setCustomHour((h) => (h >= 12 ? 1 : h + 1))} style={styles.stepBtn}>
-                      <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
-                    </Pressable>
-                    <Text style={[styles.clockNum, { color: theme.text }]}>
-                      {String(customHour).padStart(2, '0')}
-                    </Text>
-                    <Pressable onPress={() => setCustomHour((h) => (h <= 1 ? 12 : h - 1))} style={styles.stepBtn}>
-                      <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
+                <View style={{ gap: 10, marginTop: 4 }}>
+                  {/* Quick Date Presets */}
+                  <View style={[styles.presetRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                    {[
+                      { label: language === 'ku' ? 'ئەمڕۆ' : language === 'ar' ? 'اليوم' : 'Today', addDays: 0 },
+                      { label: language === 'ku' ? 'سبەینێ' : language === 'ar' ? 'غداً' : 'Tomorrow', addDays: 1 },
+                      { label: language === 'ku' ? '+٧ ڕۆژ' : language === 'ar' ? '+٧ أيام' : '+7d', addDays: 7 },
+                      { label: language === 'ku' ? '+١ مانگ' : language === 'ar' ? '+شهر' : '+1m', addDays: 30 },
+                    ].map((preset) => (
+                      <Pressable
+                        key={preset.label}
+                        onPress={() => {
+                          const d = new Date();
+                          d.setDate(d.getDate() + preset.addDays);
+                          setRemYear(d.getFullYear());
+                          setRemMonth(d.getMonth() + 1);
+                          setRemDay(d.getDate());
+                        }}
+                        style={[
+                          styles.presetPill,
+                          { backgroundColor: theme.inputBg, borderColor: theme.glassBorder },
+                        ]}
+                      >
+                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 12 }}>
+                          {preset.label}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+
+                  {/* Date Picker: Day / Month / Year */}
+                  <View style={styles.clockPickerRow}>
+                    <View style={styles.stepperBox}>
+                      <Pressable
+                        onPress={() => {
+                          const maxD = new Date(remYear, remMonth, 0).getDate();
+                          setRemDay((d) => (d >= maxD ? 1 : d + 1));
+                        }}
+                        style={styles.stepBtn}
+                      >
+                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
+                      </Pressable>
+                      <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 10 }}>
+                        {language === 'ku' ? 'ڕۆژ' : language === 'ar' ? 'يوم' : 'Day'}
+                      </Text>
+                      <Text style={[styles.clockNum, { color: theme.text }]}>
+                        {String(Math.min(remDay, new Date(remYear, remMonth, 0).getDate())).padStart(2, '0')}
+                      </Text>
+                      <Pressable
+                        onPress={() => {
+                          const maxD = new Date(remYear, remMonth, 0).getDate();
+                          setRemDay((d) => (d <= 1 ? maxD : d - 1));
+                        }}
+                        style={styles.stepBtn}
+                      >
+                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
+                      </Pressable>
+                    </View>
+
+                    <Text style={[styles.clockNum, { color: theme.textMuted }]}>/</Text>
+
+                    <View style={styles.stepperBox}>
+                      <Pressable onPress={() => setRemMonth((m) => (m >= 12 ? 1 : m + 1))} style={styles.stepBtn}>
+                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
+                      </Pressable>
+                      <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 10 }}>
+                        {language === 'ku' ? 'مانگ' : language === 'ar' ? 'شهر' : 'Mon'}
+                      </Text>
+                      <Text style={[styles.clockNum, { color: theme.text }]}>
+                        {String(remMonth).padStart(2, '0')}
+                      </Text>
+                      <Pressable onPress={() => setRemMonth((m) => (m <= 1 ? 12 : m - 1))} style={styles.stepBtn}>
+                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
+                      </Pressable>
+                    </View>
+
+                    <Text style={[styles.clockNum, { color: theme.textMuted }]}>/</Text>
+
+                    <View style={styles.stepperBox}>
+                      <Pressable onPress={() => setRemYear((y) => y + 1)} style={styles.stepBtn}>
+                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
+                      </Pressable>
+                      <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 10 }}>
+                        {language === 'ku' ? 'ساڵ' : language === 'ar' ? 'سنة' : 'Year'}
+                      </Text>
+                      <Text style={[styles.clockNum, { color: theme.text, fontSize: 17 }]}>
+                        {remYear}
+                      </Text>
+                      <Pressable onPress={() => setRemYear((y) => Math.max(new Date().getFullYear(), y - 1))} style={styles.stepBtn}>
+                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+
+                  {/* Time Picker: Hour : Minute AM/PM */}
+                  <View style={styles.clockPickerRow}>
+                    <View style={styles.stepperBox}>
+                      <Pressable onPress={() => setCustomHour((h) => (h >= 12 ? 1 : h + 1))} style={styles.stepBtn}>
+                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
+                      </Pressable>
+                      <Text style={[styles.clockNum, { color: theme.text }]}>
+                        {String(customHour).padStart(2, '0')}
+                      </Text>
+                      <Pressable onPress={() => setCustomHour((h) => (h <= 1 ? 12 : h - 1))} style={styles.stepBtn}>
+                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
+                      </Pressable>
+                    </View>
+                    <Text style={[styles.clockNum, { color: theme.text }]}>:</Text>
+                    <View style={styles.stepperBox}>
+                      <Pressable onPress={() => setCustomMin((m) => (m >= 59 ? 0 : m + 1))} style={styles.stepBtn}>
+                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
+                      </Pressable>
+                      <Text style={[styles.clockNum, { color: theme.text }]}>
+                        {String(customMin).padStart(2, '0')}
+                      </Text>
+                      <Pressable onPress={() => setCustomMin((m) => (m <= 0 ? 59 : m - 1))} style={styles.stepBtn}>
+                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
+                      </Pressable>
+                    </View>
+                    <Pressable
+                      onPress={() => setCustomAmPm((p) => (p === 'AM' ? 'PM' : 'AM'))}
+                      style={[styles.ampmBtn, { backgroundColor: theme.primarySoft }]}
+                    >
+                      <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 14 }}>
+                        {customAmPm}
+                      </Text>
                     </Pressable>
                   </View>
-                  <Text style={[styles.clockNum, { color: theme.text }]}>:</Text>
-                  <View style={styles.stepperBox}>
-                    <Pressable onPress={() => setCustomMin((m) => (m >= 55 ? 0 : m + 5))} style={styles.stepBtn}>
-                      <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
-                    </Pressable>
-                    <Text style={[styles.clockNum, { color: theme.text }]}>
-                      {String(customMin).padStart(2, '0')}
-                    </Text>
-                    <Pressable onPress={() => setCustomMin((m) => (m <= 0 ? 55 : m - 5))} style={styles.stepBtn}>
-                      <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
-                    </Pressable>
-                  </View>
-                  <Pressable
-                    onPress={() => setCustomAmPm((p) => (p === 'AM' ? 'PM' : 'AM'))}
-                    style={[styles.ampmBtn, { backgroundColor: theme.primarySoft }]}
-                  >
-                    <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 14 }}>
-                      {customAmPm}
-                    </Text>
-                  </Pressable>
                 </View>
               )}
 
@@ -1091,38 +1250,6 @@ export const RemindersPlansScreen: React.FC = () => {
                   );
                 })}
               </View>
-
-              <Pressable
-                onPress={async () => {
-                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-                  const testDate = new Date(Date.now() + 2000);
-                  await scheduleReminderNotifications(
-                    remTitle.trim() || 'زەنگی تاقیکردنەوە',
-                    remNote.trim() || 'تاقیکردنەوەی زەنگی بیرخەرەوەی جزدانەکەم',
-                    Number(remAmount) || 0,
-                    testDate,
-                    1,
-                    alertStyle
-                  );
-                  Alert.alert(
-                    t('remindersTitle'),
-                    'زەنگی تاقیکردنەوە دوای ٢ چرکە لێدەدات (دڵنیابە لەوەی مۆڵەتی نۆتیفیکەیشن چالاکە).'
-                  );
-                }}
-                style={{
-                  marginTop: 10,
-                  paddingVertical: 9,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: theme.warning + '66',
-                  backgroundColor: theme.warningSoft,
-                  alignItems: 'center',
-                }}
-              >
-                <Text style={{ color: theme.warning, fontFamily: FONTS.bold, fontSize: 12.5 }}>
-                  🔔 تاقیکردنەوەی دەنگ و زەنگ
-                </Text>
-              </Pressable>
             </GlassCard>
 
             <Pressable onPress={handleSaveReminder} style={styles.saveWrap}>
