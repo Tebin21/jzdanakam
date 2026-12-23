@@ -178,6 +178,15 @@ async function fetchUsers() {
         adminNotifAt: str('adminNotifAt'),
         expoPushToken: str('expoPushToken'),
         recoveryEmail: str('recoveryEmail'),
+        phone: str('phone'),
+        subscriptionHistory: (() => {
+          try {
+            const raw = str('subscriptionHistoryJson');
+            return raw ? JSON.parse(raw) : [];
+          } catch {
+            return [];
+          }
+        })(),
         wallets,
         surveyAnswers,
       };
@@ -252,23 +261,17 @@ function renderCharts(stats) {
     });
   }
 
-  // 3. Wallet Distribution Bar Chart
-  const ctx3 = el('walletChart')?.getContext('2d');
+  // 3. Subscription Status Chart
+  const ctx3 = el('subStatusChart')?.getContext('2d');
   if (ctx3) {
-    const wTotals = { cash: 0, fib: 0, fastpay: 0, qi: 0, asiapay: 0 };
-    for (const u of users) {
-      for (const k of Object.keys(wTotals)) {
-        wTotals[k] += Number(u.wallets?.[k]?.iqd || 0);
-      }
-    }
-    charts.wallet = new Chart(ctx3, {
+    charts.subStatus = new Chart(ctx3, {
       type: 'bar',
       data: {
-        labels: ['Cash (کاش)', 'FIB', 'FastPay', 'Qi Card', 'AsiaPay'],
+        labels: ['چالاک (Pro)', 'نزیک لە بەسەرچوون', 'بەسەرچوو', 'ڕاگیراو'],
         datasets: [{
-          label: 'کۆی باڵانس (IQD)',
-          data: [wTotals.cash, wTotals.fib, wTotals.fastpay, wTotals.qi, wTotals.asiapay],
-          backgroundColor: ['#4ade80', '#38bdf8', '#fb7185', '#fcd34d', '#c084fc'],
+          label: 'ژمارە',
+          data: [stats.pro || 0, stats.expiringSoon || 0, stats.expired || 0, stats.paused || 0],
+          backgroundColor: ['#38bdf8', '#f59e0b', '#fb7185', '#94a3b8'],
           borderRadius: 10,
         }],
       },
@@ -277,7 +280,7 @@ function renderCharts(stats) {
         maintainAspectRatio: false,
         scales: {
           x: { ticks: { color: txtColor }, grid: { display: false } },
-          y: { ticks: { color: txtColor }, grid: { color: gridColor } },
+          y: { ticks: { color: txtColor, precision: 0 }, grid: { color: gridColor } },
         },
         plugins: { legend: { display: false } },
       },
@@ -355,10 +358,15 @@ function renderAll() {
   el('statEntries').textContent = todayEntries;
   el('statEntriesTotal').textContent = `گشتی: ${totalEntries.toLocaleString('en-US')} مامەڵە`;
 
+  let expiringSoon = 0;
+  for (const u of users) {
+    const dLeft = getDaysLeft(u.planExpiresAt);
+    if (dLeft !== null && dLeft >= 0 && dLeft <= 7 && !u.isSuspended) expiringSoon++;
+  }
   el('reportRevenue').textContent = `${revenue.toLocaleString('en-US')} IQD`;
-  el('reportTotalBalances').textContent = `${totalBal.toLocaleString('en-US')} IQD`;
-  el('reportTotalIncome').textContent = `${totalInc.toLocaleString('en-US')} IQD`;
-  el('reportTotalExpense').textContent = `${totalExp.toLocaleString('en-US')} IQD`;
+  if (el('reportActivePro')) el('reportActivePro').textContent = pro;
+  if (el('reportExpiringSoon')) el('reportExpiringSoon').textContent = expiringSoon;
+  if (el('reportExpiredOrPaused')) el('reportExpiredOrPaused').textContent = expired + paused;
   if (typeof updateBroadcastBadge === 'function') updateBroadcastBadge();
 
   // Expiring Soon & Recent
@@ -491,40 +499,199 @@ function renderAll() {
       }).join('')
     : `<div class="glass-card muted">هیچ بەکارهێنەرێک نەدۆزرایەوە</div>`;
 
-  // Paid Users List
-  const paid = users
-    .filter((u) => (u.paidAmount || 0) > 0 || Boolean(u.planExpiresAt))
-    .sort((a, b) => (b.paidAmount || 0) - (a.paidAmount || 0));
-  el('paidUsersList').innerHTML = paid.length
-    ? paid.map((u) => {
-        const isPro = u.planExpiresAt && new Date(u.planExpiresAt).getTime() > now;
-        const dLeft = getDaysLeft(u.planExpiresAt);
-        const statusBadge = isPro
-          ? `<span class="badge pro">👑 بەرزکراوەتەوە (${dLeft} ڕۆژ)</span>`
-          : u.planExpiresAt
-          ? `<span class="badge expired">⏰ بەسەرچوو</span>`
-          : `<span class="badge active">پارەدان</span>`;
-        return `
-        <div class="glass-card user-card ${isPro ? 'pro-card' : ''}">
-          <div class="user-head">
-            <div class="user-meta">
-              <strong>${esc(u.fullName)} <span class="muted">(@${esc(u.username)})</span></strong>
-              <span class="muted small-txt">${u.planExpiresAt ? 'تا: ' + u.planExpiresAt.slice(0, 10) : '-'}${u.adminNote ? ' • ' + esc(u.adminNote) : ''}</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              ${statusBadge}
-              <strong style="color:var(--success);font-size:16px;">${(u.paidAmount || 0).toLocaleString('en-US')} IQD</strong>
-              <button type="button" class="btn-ghost" onclick="openUserModal('${esc(u.id)}')">دەستکاری</button>
-            </div>
-          </div>
-        </div>
-      `;
-      }).join('')
-    : `<div class="glass-card muted">هێشتا هیچ پارەدانێک تۆمار نەکراوە</div>`;
+  // Paid / Subscription Accounting List
+  renderSubscribersList();
 
-  renderCharts({ freeActive, pro, expired, paused });
+  renderCharts({ freeActive, pro, expired, paused, expiringSoon });
   updateGlobalImpact();
   if (typeof renderSurveySection === 'function') renderSurveySection();
+}
+
+let subFilter = 'all';
+let renewingUserId = null;
+
+function formatUsageDuration(createdAt) {
+  if (!createdAt) return 'نادیار';
+  const diffDays = Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 86400000));
+  const months = Math.floor(diffDays / 30);
+  const days = diffDays % 30;
+  if (months > 0 && days > 0) return `${months} مانگ و ${days} ڕۆژ`;
+  if (months > 0) return `${months} مانگ`;
+  return `${days} ڕۆژ`;
+}
+
+function renderSubscribersList() {
+  const container = el('paidUsersList');
+  if (!container) return;
+  const now = Date.now();
+  const q = (el('reportSubSearch')?.value || '').trim().toLowerCase();
+  const subs = users
+    .filter((u) => (u.paidAmount || 0) > 0 || Boolean(u.planExpiresAt) || Boolean(u.phone) || (u.subscriptionHistory && u.subscriptionHistory.length > 0))
+    .filter((u) => {
+      if (q) {
+        const match =
+          (u.fullName || '').toLowerCase().includes(q) ||
+          (u.username || '').toLowerCase().includes(q) ||
+          String(u.shortId || '').includes(q) ||
+          (u.phone || '').toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      const isPro = u.planExpiresAt && new Date(u.planExpiresAt).getTime() > now;
+      const dLeft = getDaysLeft(u.planExpiresAt);
+      if (subFilter === 'active') return isPro && !u.isSuspended;
+      if (subFilter === 'expiring') return isPro && !u.isSuspended && dLeft !== null && dLeft <= 7;
+      if (subFilter === 'expired') return Boolean(u.planExpiresAt && new Date(u.planExpiresAt).getTime() <= now);
+      if (subFilter === 'suspended') return Boolean(u.isSuspended);
+      return true;
+    })
+    .sort((a, b) => (b.paidAmount || 0) - (a.paidAmount || 0));
+
+  container.innerHTML = subs.length
+    ? subs
+        .map((u) => {
+          const isPro = u.planExpiresAt && new Date(u.planExpiresAt).getTime() > now;
+          const dLeft = getDaysLeft(u.planExpiresAt);
+          const statusBadge = u.isSuspended
+            ? '<span class="badge suspended">⏸️ ڕاگیراو</span>'
+            : isPro
+            ? `<span class="badge pro">👑 چالاک (${dLeft} ڕۆژ ماوە)</span>`
+            : u.planExpiresAt
+            ? '<span class="badge expired">⏰ بەسەرچوو</span>'
+            : '<span class="badge active">تۆمارکراو</span>';
+          const hist = Array.isArray(u.subscriptionHistory) ? u.subscriptionHistory : [];
+          const histHtml = hist.length
+            ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border);display:flex;flex-direction:column;gap:4px;">
+                 <strong class="small-txt">📜 مێژووی نوێکردنەوە و پارەدان (${hist.length}):</strong>
+                 ${hist
+                   .slice(0, 5)
+                   .map(
+                     (h) =>
+                       `<div class="muted small-txt" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                         <span>• ${esc((h.at || '').slice(0, 10))} — ${esc(h.action || 'نوێکردنەوە')} (${h.days || 0} ڕۆژ)${h.note ? ' • ' + esc(h.note) : ''}</span>
+                         <strong style="color:var(--success);">${Number(h.amount || 0).toLocaleString('en-US')} IQD</strong>
+                       </div>`
+                   )
+                   .join('')}
+               </div>`
+            : '';
+
+          return `
+            <div class="glass-card user-card ${isPro && !u.isSuspended ? 'pro-card' : ''}">
+              <div class="user-head">
+                <div class="user-meta">
+                  <strong>${esc(u.fullName)} <span class="muted">(@${esc(u.username)} • #${esc(u.shortId || '')})</span></strong>
+                  <span class="muted small-txt">
+                    📞 ${u.phone ? `<a href="tel:${esc(u.phone)}" style="color:var(--primary);text-decoration:none;">${esc(u.phone)}</a>` : 'ژمارەی مۆبایل نەنووسراوە'}
+                    • ⏳ بەکارهێنانی ئەپ: <strong>${esc(formatUsageDuration(u.createdAt))}</strong>
+                    • 📅 کۆتایی پلان: <strong>${u.planExpiresAt ? u.planExpiresAt.slice(0, 10) : '-'}</strong>
+                  </span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  ${statusBadge}
+                  <strong style="color:var(--success);font-size:16px;">${(u.paidAmount || 0).toLocaleString('en-US')} IQD</strong>
+                </div>
+              </div>
+              ${histHtml}
+              <div class="user-actions" style="margin-top:8px;">
+                <button type="button" class="btn-pill" onclick="openRenewModal('${esc(u.id)}')">🔄 نوێکردنەوە</button>
+                <button type="button" class="btn-ghost" onclick="editSubscriberPhone('${esc(u.id)}')">📞 ژمارەی مۆبایل</button>
+                <button type="button" class="btn-danger" onclick="toggleSuspend('${esc(u.id)}')">${u.isSuspended ? '▶️ چالاککردنەوە' : '⏸️ ڕاگرتن'}</button>
+                <button type="button" class="btn-notify" onclick="promptSendNotification('${esc(u.id)}')">🔔 نۆتیفیکەیشن</button>
+                <button type="button" class="btn-ghost" onclick="openUserModal('${esc(u.id)}')">⚙️ دەستکاری</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('')
+    : '<div class="glass-card muted">هیچ بەشداربوویەک لەم فلتەرەدا نەدۆزرایەوە</div>';
+}
+
+if (el('reportSubSearch')) {
+  el('reportSubSearch').oninput = renderSubscribersList;
+}
+document.querySelectorAll('.sub-filter').forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll('.sub-filter').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    subFilter = btn.dataset.sub;
+    renderSubscribersList();
+  };
+});
+
+window.editSubscriberPhone = async (id) => {
+  const u = users.find((x) => x.id === id);
+  if (!u) return;
+  const val = window.prompt(`ژمارەی مۆبایلی ${u.fullName} (@${u.username}) بنووسە:`, u.phone || '0750');
+  if (val === null) return;
+  u.phone = val.trim();
+  await patchFirestore(`users/${u.id}`, { phone: u.phone });
+  renderAll();
+  showToast('📞 ژمارەی مۆبایل پاشەکەوت کرا');
+};
+
+window.openRenewModal = (id) => {
+  const u = users.find((x) => x.id === id);
+  if (!u) return;
+  renewingUserId = id;
+  if (el('renewModalTitle')) el('renewModalTitle').textContent = `🔄 نوێکردنەوە: ${u.fullName} (@${u.username})`;
+  if (el('renewDays')) el('renewDays').value = '30';
+  if (el('renewAmount')) el('renewAmount').value = '';
+  if (el('renewPhone')) el('renewPhone').value = u.phone || '';
+  if (el('renewNote')) el('renewNote').value = '';
+  if (el('renewSubModal')) el('renewSubModal').classList.remove('hidden');
+};
+
+if (el('closeRenewModalBtn')) {
+  el('closeRenewModalBtn').onclick = () => {
+    if (el('renewSubModal')) el('renewSubModal').classList.add('hidden');
+  };
+}
+document.querySelectorAll('.renew-preset').forEach((b) => {
+  b.onclick = () => {
+    if (el('renewDays')) el('renewDays').value = b.dataset.days;
+  };
+});
+if (el('confirmRenewBtn')) {
+  el('confirmRenewBtn').onclick = async () => {
+    const u = users.find((x) => x.id === renewingUserId);
+    if (!u) return;
+    const days = Math.max(1, parseInt(el('renewDays')?.value, 10) || 30);
+    const amount = Math.max(0, parseFloat(el('renewAmount')?.value) || 0);
+    const phone = (el('renewPhone')?.value || '').trim();
+    const note = (el('renewNote')?.value || '').trim();
+
+    const baseTime = u.planExpiresAt && new Date(u.planExpiresAt).getTime() > Date.now() ? new Date(u.planExpiresAt).getTime() : Date.now();
+    const newExp = new Date(baseTime + days * 86400000).toISOString();
+    u.planExpiresAt = newExp;
+    u.paidAmount = (u.paidAmount || 0) + amount;
+    if (phone) u.phone = phone;
+    if (note) u.adminNote = note;
+    u.isSuspended = false;
+    u.isCustomOverride = true;
+    const hist = Array.isArray(u.subscriptionHistory) ? u.subscriptionHistory : [];
+    hist.unshift({
+      at: new Date().toISOString(),
+      action: 'نوێکردنەوەی پلان',
+      days,
+      amount,
+      phone: u.phone || '',
+      note,
+    });
+    u.subscriptionHistory = hist.slice(0, 50);
+
+    await patchFirestore(`users/${u.id}`, {
+      planExpiresAt: u.planExpiresAt,
+      paidAmount: u.paidAmount,
+      phone: u.phone || '',
+      adminNote: u.adminNote || '',
+      isSuspended: false,
+      isCustomOverride: true,
+      subscriptionHistoryJson: JSON.stringify(u.subscriptionHistory),
+    });
+    if (el('renewSubModal')) el('renewSubModal').classList.add('hidden');
+    renderAll();
+    showToast(`✅ بەشداریکردن بۆ ${u.fullName} نوێکرایەوە (+${days} ڕۆژ)`);
+  };
 }
 
 window.openUserModal = (id) => {
@@ -546,6 +713,7 @@ window.openUserModal = (id) => {
   }
   el('uDays').value = '30';
   el('uPaid').value = editingUser.paidAmount || '';
+  if (el('uPhone')) el('uPhone').value = editingUser.phone || '';
   el('uNote').value = editingUser.adminNote || '';
   el('uDaily').value = editingUser.dailyLimit;
   el('uTotal').value = editingUser.totalLimit;
@@ -834,6 +1002,7 @@ el('saveUpgradeBtn').onclick = async () => {
   exp.setDate(exp.getDate() + days);
   editingUser.planExpiresAt = exp.toISOString();
   editingUser.paidAmount = parseFloat(el('uPaid').value) || 0;
+  if (el('uPhone')) editingUser.phone = el('uPhone').value.trim();
   editingUser.adminNote = el('uNote').value.trim();
   editingUser.dailyLimit = parseInt(el('uDaily').value, 10);
   editingUser.totalLimit = parseInt(el('uTotal').value, 10);
@@ -845,10 +1014,23 @@ el('saveUpgradeBtn').onclick = async () => {
   editingUser.isCustomOverride = true;
   editingUser.isSuspended = false;
 
+  const uHist = Array.isArray(editingUser.subscriptionHistory) ? editingUser.subscriptionHistory : [];
+  uHist.unshift({
+    at: new Date().toISOString(),
+    action: 'بەرزکردنەوە / دەستکاری',
+    days,
+    amount: editingUser.paidAmount,
+    phone: editingUser.phone || '',
+    note: editingUser.adminNote || '',
+  });
+  editingUser.subscriptionHistory = uHist.slice(0, 50);
+
   await patchFirestore(`users/${editingUser.id}`, {
     planExpiresAt: editingUser.planExpiresAt,
     paidAmount: editingUser.paidAmount,
+    phone: editingUser.phone || '',
     adminNote: editingUser.adminNote,
+    subscriptionHistoryJson: JSON.stringify(editingUser.subscriptionHistory),
     dailyLimit: editingUser.dailyLimit,
     totalLimit: editingUser.totalLimit,
     aiEnabled: editingUser.aiEnabled,

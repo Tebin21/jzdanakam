@@ -440,7 +440,7 @@
           </div>
         </section>
 
-        <!-- Tab 4: Reports & Revenue -->
+        <!-- Tab 4: Reports & Subscription Accounting -->
         <section id="tab-reports" class="tab-panel hidden">
           <div class="stats-grid">
             <div class="stat-card emerald">
@@ -448,26 +448,26 @@
               <div id="reportRevenue" class="stat-num">0 IQD</div>
             </div>
             <div class="stat-card blue">
-              <span class="stat-lbl">کۆی باڵانسی ناو ئەپ (گشت بەکارهێنەران)</span>
-              <div id="reportTotalBalances" class="stat-num">0 IQD</div>
+              <span class="stat-lbl">بەشداربووانی چالاک (Pro)</span>
+              <div id="reportActivePro" class="stat-num">0</div>
             </div>
-            <div class="stat-card green">
-              <span class="stat-lbl">کۆی داهاتی تۆمارکراو</span>
-              <div id="reportTotalIncome" class="stat-num">0 IQD</div>
+            <div class="stat-card amber">
+              <span class="stat-lbl">نزیک لە بەسەرچوون (≤٧ ڕۆژ)</span>
+              <div id="reportExpiringSoon" class="stat-num">0</div>
             </div>
             <div class="stat-card red">
-              <span class="stat-lbl">کۆی خەرجی تۆمارکراو</span>
-              <div id="reportTotalExpense" class="stat-num">0 IQD</div>
+              <span class="stat-lbl">بەسەرچوو / ڕاگیراو</span>
+              <div id="reportExpiredOrPaused" class="stat-num">0</div>
             </div>
           </div>
 
           <div class="charts-grid">
             <div class="glass-card chart-card">
               <div class="card-head">
-                <h3>دابەشبوونی پارەی جزدانەکان (Cash, FIB, FastPay, Qi, AsiaPay)</h3>
+                <h3>دۆخی بەشداربوونەکان</h3>
               </div>
               <div class="chart-wrap">
-                <canvas id="walletChart"></canvas>
+                <canvas id="subStatusChart"></canvas>
               </div>
             </div>
             <div class="glass-card chart-card">
@@ -482,10 +482,23 @@
 
           <div class="glass-card">
             <div class="card-head">
-              <h3>لیستی بەشداربووان و پارەدانەکان</h3>
+              <div>
+                <h3>حیسابات، ژمارەی مۆبایل و مێژووی بەشداربووان</h3>
+                <span class="muted small-txt">تەنها زانیاری بەشداریکردن، نوێکردنەوە، و پارەدانەکان (بێ هیچ داتایەکی تایبەتی بەکارهێنەران)</span>
+              </div>
               <div class="topbar-actions">
                 <button id="exportFinanceBtn" class="btn-pill">⬇ هەناردەکردنی ڕاپۆرت (CSV)</button>
                 <button id="printReportBtn" class="btn-ghost">🖨️ چاپکردن</button>
+              </div>
+            </div>
+            <div class="toolbar-row" style="margin:12px 0;">
+              <input id="reportSubSearch" type="text" placeholder="گەڕان بە ناو، @یوزەرنەیم، #ID، یان ژمارەی مۆبایل..." style="flex:1;min-width:220px;" />
+              <div class="filter-pills">
+                <button type="button" class="filter-btn sub-filter active" data-sub="all">هەمووان</button>
+                <button type="button" class="filter-btn sub-filter" data-sub="active">👑 چالاک</button>
+                <button type="button" class="filter-btn sub-filter" data-sub="expiring">⏳ نزیک لە بەسەرچوون</button>
+                <button type="button" class="filter-btn sub-filter" data-sub="expired">⏰ بەسەرچوو</button>
+                <button type="button" class="filter-btn sub-filter" data-sub="suspended">⏸️ ڕاگیراو</button>
               </div>
             </div>
             <div id="paidUsersList" class="users-grid"></div>
@@ -757,12 +770,26 @@
         <button type="button" class="btn-pill day-preset" data-days="365">١ ساڵ</button>
       </div>
       <div class="form-group">
-        <label>ماوە بە ڕۆژ (30, 90, 365)</label>
-        <input id="uDays" type="number" value="30" />
-        <label>بڕی پارەی وەرگیراو (IQD)</label>
-        <input id="uPaid" type="number" placeholder="10000" />
-        <label>تێبینی ئەدمین</label>
-        <input id="uNote" type="text" placeholder="تێبینی..." />
+        <div class="grid-2">
+          <div>
+            <label>ماوە بە ڕۆژ (30, 90, 365)</label>
+            <input id="uDays" type="number" value="30" />
+          </div>
+          <div>
+            <label>بڕی پارەی وەرگیراو (IQD)</label>
+            <input id="uPaid" type="number" placeholder="10000" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label>📞 ژمارەی مۆبایلی بەکارهێنەر</label>
+            <input id="uPhone" type="tel" placeholder="0750..." />
+          </div>
+          <div>
+            <label>تێبینی ئەدمین</label>
+            <input id="uNote" type="text" placeholder="تێبینی..." />
+          </div>
+        </div>
         <div class="grid-2">
           <div>
             <label>لیمیتی ڕۆژانە (-1 بێ سنوور)</label>
@@ -844,6 +871,41 @@
     </div>
   </div>
 
+  <!-- Subscription Renewal Modal -->
+  <div id="renewSubModal" class="modal-overlay hidden">
+    <div class="glass-card modal-box" style="max-width:480px;">
+      <div class="modal-head">
+        <h3 id="renewModalTitle">🔄 نوێکردنەوەی بەشداریکردن</h3>
+        <button type="button" id="closeRenewModalBtn" class="btn-ghost">✕</button>
+      </div>
+      <div class="preset-row" style="margin-bottom:10px;">
+        <button type="button" class="btn-pill renew-preset" data-days="30">١ مانگ (٣٠ ڕۆژ)</button>
+        <button type="button" class="btn-pill renew-preset" data-days="90">٣ مانگ (٩٠ ڕۆژ)</button>
+        <button type="button" class="btn-pill renew-preset" data-days="180">٦ مانگ (١٨٠ ڕۆژ)</button>
+        <button type="button" class="btn-pill renew-preset" data-days="365">١ ساڵ (٣٦٥ ڕۆژ)</button>
+      </div>
+      <div class="form-group">
+        <div class="grid-2">
+          <div>
+            <label>ماوەی زیادکراو (ڕۆژ)</label>
+            <input id="renewDays" type="number" min="1" value="30" />
+          </div>
+          <div>
+            <label>بڕی پارەی ئەم نوێکردنەوەیە (IQD)</label>
+            <input id="renewAmount" type="number" min="0" placeholder="10000" />
+          </div>
+        </div>
+        <label>📞 ژمارەی مۆبایل</label>
+        <input id="renewPhone" type="tel" placeholder="0750..." />
+        <label>تێبینی بۆ مێژووی پارەدان</label>
+        <input id="renewNote" type="text" placeholder="نموونە: پارەدانی مانگی ١٢ بە FIB..." />
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="confirmRenewBtn" class="btn-primary">✅ تۆمارکردن و نوێکردنەوە</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Push Target User Picker Modal -->
   <div id="pushUserPickerModal" class="modal-overlay hidden">
     <div class="glass-card modal-box" style="max-width:560px;">
@@ -858,6 +920,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=24"></script>
+  <script src="./app.js?v=25"></script>
 </body>
 </html>
