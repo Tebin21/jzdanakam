@@ -688,3 +688,39 @@ export async function fetchAlarmSoundFromFirebase(): Promise<AlarmSoundName> {
   if (cached && valid(cached)) return cached;
   return 'alarm_ring.wav';
 }
+
+export interface AppUpdatePolicy {
+  forceUpdateEnabled: boolean;
+  forceUpdateMandatory: boolean;
+  minRequiredVersion: string;
+  updateMessage: string;
+  iosStoreUrl: string;
+  androidStoreUrl: string;
+}
+
+export async function fetchAppUpdatePolicyFromFirebase(): Promise<AppUpdatePolicy | null> {
+  const cfg = await getFirebaseConfig();
+  if (!cfg.projectId || !cfg.apiKey) return null;
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/admin_config/global_policy?key=${cfg.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const doc = (await res.json()) as { fields?: Record<string, Record<string, unknown>> };
+    const f = doc.fields;
+    if (!f) return null;
+    return {
+      forceUpdateEnabled: Boolean(f.forceUpdateEnabled?.booleanValue ?? false),
+      forceUpdateMandatory: Boolean(f.forceUpdateMandatory?.booleanValue ?? false),
+      minRequiredVersion: ((f.minRequiredVersion?.stringValue as string) || '').trim(),
+      updateMessage: ((f.updateMessage?.stringValue as string) || '').trim(),
+      iosStoreUrl:
+        ((f.iosStoreUrl?.stringValue as string) || '').trim() ||
+        'https://apps.apple.com/app/id6849871828',
+      androidStoreUrl:
+        ((f.androidStoreUrl?.stringValue as string) || '').trim() ||
+        'https://play.google.com/store/apps/details?id=com.jzdanakam.app',
+    };
+  } catch {
+    return null;
+  }
+}

@@ -355,6 +355,38 @@
                   <input id="maintenanceMode" type="checkbox" />
                   <span>دۆخی چاکسازی (Maintenance Mode)</span>
                 </label>
+
+                <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+                  <h3 style="margin:0 0 8px;">🚀 ئەپدەیتی ئەپ (App Store / Google Play)</h3>
+                  <label class="checkbox-row">
+                    <input id="forceUpdateEnabled" type="checkbox" />
+                    <span>چالاککردنی شاشەی ئەپدەیت (داوای نوێکردنەوە بکات)</span>
+                  </label>
+                  <label class="checkbox-row">
+                    <input id="forceUpdateMandatory" type="checkbox" />
+                    <span>ئەپدەیتی زۆرەملێ (نەتوانن دایبخەن هەتا ئەپدەیت دەکەن)</span>
+                  </label>
+                  <div class="grid-2" style="margin-top:6px;">
+                    <div>
+                      <label>کەمترین وەشانی داواکراو</label>
+                      <input id="minRequiredVersion" type="text" placeholder="1.0.1" />
+                    </div>
+                    <div>
+                      <label>پەیامی ئەپدەیت</label>
+                      <input id="updateMessage" type="text" placeholder="وەشانێکی نوێ بەردەستە! تکایە ئەپەکە نوێ بکەرەوە." />
+                    </div>
+                  </div>
+                  <div class="grid-2" style="margin-top:6px;">
+                    <div>
+                      <label>لینکی App Store (iOS)</label>
+                      <input id="iosStoreUrl" type="text" value="https://apps.apple.com/app/id6849871828" />
+                    </div>
+                    <div>
+                      <label>لینکی Google Play (Android)</label>
+                      <input id="androidStoreUrl" type="text" value="https://play.google.com/store/apps/details?id=com.jzdanakam.app" />
+                    </div>
+                  </div>
+                </div>
               </div>
               <button id="saveSystemCfgBtn" class="btn-primary">پاشەکەوتکردنی ڕێکخستنی سیستەم</button>
             </div>
@@ -774,6 +806,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=21"></script>
+  <script src="./app.js?v=22"></script>
 </body>
 </html>

@@ -105,6 +105,12 @@ async function fetchGlobalPolicy() {
     el('supportPhone').value = str('supportPhone', '07508229696');
     el('globalNotice').value = str('globalNotice', '');
     el('maintenanceMode').checked = bool('maintenanceMode');
+    if (el('forceUpdateEnabled')) el('forceUpdateEnabled').checked = bool('forceUpdateEnabled');
+    if (el('forceUpdateMandatory')) el('forceUpdateMandatory').checked = bool('forceUpdateMandatory');
+    if (el('minRequiredVersion')) el('minRequiredVersion').value = str('minRequiredVersion', '');
+    if (el('updateMessage')) el('updateMessage').value = str('updateMessage', '');
+    if (el('iosStoreUrl')) el('iosStoreUrl').value = str('iosStoreUrl', 'https://apps.apple.com/app/id6849871828') || 'https://apps.apple.com/app/id6849871828';
+    if (el('androidStoreUrl')) el('androidStoreUrl').value = str('androidStoreUrl', 'https://play.google.com/store/apps/details?id=com.jzdanakam.app') || 'https://play.google.com/store/apps/details?id=com.jzdanakam.app';
   } catch {}
 }
 
@@ -780,9 +786,15 @@ el('saveSystemCfgBtn').onclick = async () => {
     supportPhone: el('supportPhone').value.trim(),
     globalNotice: el('globalNotice').value.trim(),
     maintenanceMode: el('maintenanceMode').checked,
+    forceUpdateEnabled: Boolean(el('forceUpdateEnabled')?.checked),
+    forceUpdateMandatory: Boolean(el('forceUpdateMandatory')?.checked),
+    minRequiredVersion: (el('minRequiredVersion')?.value || '').trim(),
+    updateMessage: (el('updateMessage')?.value || '').trim(),
+    iosStoreUrl: (el('iosStoreUrl')?.value || '').trim() || 'https://apps.apple.com/app/id6849871828',
+    androidStoreUrl: (el('androidStoreUrl')?.value || '').trim() || 'https://play.google.com/store/apps/details?id=com.jzdanakam.app',
     updatedAt: new Date().toISOString(),
   });
-  showToast('ڕێکخستنەکانی سیستەم پاشەکەوت کران');
+  showToast('ڕێکخستنەکانی سیستەم و ئەپدەیت پاشەکەوت کران');
 };
 
 el('bulkActivateAllBtn').onclick = async () => {

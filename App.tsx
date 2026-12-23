@@ -17,6 +17,7 @@ import { GlassTabBar, LiquidBackground, TabItem } from './src/components/LiquidG
 import { TransactionModal } from './src/components/TransactionModal';
 import { TransactionDetailModal } from './src/components/TransactionDetailModal';
 import { UpgradeLimitModal } from './src/components/UpgradeLimitModal';
+import { AppUpdateModal } from './src/components/AppUpdateModal';
 import { AlarmRingingModal } from './src/components/AlarmRingingModal';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -199,6 +200,7 @@ export default function App() {
     <SafeAreaProvider>
       <AppProvider>
         <MainAppShell />
+        <AppUpdateModal />
       </AppProvider>
     </SafeAreaProvider>
   );
