@@ -26,6 +26,8 @@ import {
   Car,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Film,
   Flame,
@@ -1088,104 +1090,371 @@ export const RemindersPlansScreen: React.FC = () => {
                     ))}
                   </View>
 
-                  {/* Date Picker: Day / Month / Year */}
-                  <View style={styles.clockPickerRow}>
-                    <View style={styles.stepperBox}>
-                      <Pressable
-                        onPress={() => {
-                          const maxD = new Date(remYear, remMonth, 0).getDate();
-                          setRemDay((d) => (d >= maxD ? 1 : d + 1));
+                  {/* Kurdish Calendar Table */}
+                  {(() => {
+                    const monthNamesKu = [
+                      'کانوونی دووەم',
+                      'شوبات',
+                      'ئازار',
+                      'نیسان',
+                      'ئایار',
+                      'حوزەیران',
+                      'تەممووز',
+                      'ئاب',
+                      'ئەیلوول',
+                      'تشرینی یەکەم',
+                      'تشرینی دووەم',
+                      'کانوونی یەکەم',
+                    ];
+                    const monthNamesAr = [
+                      'يناير',
+                      'فبراير',
+                      'مارس',
+                      'أبريل',
+                      'مايو',
+                      'يونيو',
+                      'يوليو',
+                      'أغسطس',
+                      'سبتمبر',
+                      'أكتوبر',
+                      'نوفمبر',
+                      'ديسمبر',
+                    ];
+                    const monthNamesEn = [
+                      'January',
+                      'February',
+                      'March',
+                      'April',
+                      'May',
+                      'June',
+                      'July',
+                      'August',
+                      'September',
+                      'October',
+                      'November',
+                      'December',
+                    ];
+                    const weekDays =
+                      language === 'ku'
+                        ? ['شەممە', '١ شەمە', '٢ شەمە', '٣ شەمە', '٤ شەمە', '٥ شەمە', 'هەینی']
+                        : language === 'ar'
+                        ? ['سبت', 'أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة']
+                        : ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+                    const monthTitle =
+                      language === 'ku'
+                        ? `${monthNamesKu[remMonth - 1]} ${remYear}`
+                        : language === 'ar'
+                        ? `${monthNamesAr[remMonth - 1]} ${remYear}`
+                        : `${monthNamesEn[remMonth - 1]} ${remYear}`;
+
+                    const daysInMonth = new Date(remYear, remMonth, 0).getDate();
+                    const safeDay = Math.min(remDay, daysInMonth);
+                    // Saturday-first offset: JS getDay() is 0=Sun..6=Sat => (getDay() + 1) % 7 makes Sat=0
+                    const firstOffset = (new Date(remYear, remMonth - 1, 1).getDay() + 1) % 7;
+                    const todayObj = new Date();
+                    const isCurrentMonth =
+                      todayObj.getFullYear() === remYear && todayObj.getMonth() + 1 === remMonth;
+                    const selectedWeekdayIdx =
+                      (new Date(remYear, remMonth - 1, safeDay).getDay() + 1) % 7;
+                    const cells: Array<number | null> = [];
+                    for (let i = 0; i < firstOffset; i += 1) cells.push(null);
+                    for (let d = 1; d <= daysInMonth; d += 1) cells.push(d);
+                    while (cells.length % 7 !== 0) cells.push(null);
+
+                    const goPrevMonth = () => {
+                      if (remMonth <= 1) {
+                        setRemMonth(12);
+                        setRemYear((y) => Math.max(todayObj.getFullYear(), y - 1));
+                      } else {
+                        setRemMonth((m) => m - 1);
+                      }
+                    };
+                    const goNextMonth = () => {
+                      if (remMonth >= 12) {
+                        setRemMonth(1);
+                        setRemYear((y) => y + 1);
+                      } else {
+                        setRemMonth((m) => m + 1);
+                      }
+                    };
+
+                    return (
+                      <View
+                        style={{
+                          borderRadius: 16,
+                          borderWidth: 1,
+                          borderColor: theme.glassBorder,
+                          backgroundColor: theme.inputBg,
+                          padding: 12,
+                          gap: 10,
                         }}
-                        style={styles.stepBtn}
                       >
-                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
-                      </Pressable>
-                      <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 10 }}>
-                        {language === 'ku' ? 'ڕۆژ' : language === 'ar' ? 'يوم' : 'Day'}
-                      </Text>
-                      <Text style={[styles.clockNum, { color: theme.text }]}>
-                        {String(Math.min(remDay, new Date(remYear, remMonth, 0).getDate())).padStart(2, '0')}
-                      </Text>
-                      <Pressable
-                        onPress={() => {
-                          const maxD = new Date(remYear, remMonth, 0).getDate();
-                          setRemDay((d) => (d <= 1 ? maxD : d - 1));
-                        }}
-                        style={styles.stepBtn}
-                      >
-                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
-                      </Pressable>
-                    </View>
+                        {/* Month Header */}
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                          }}
+                        >
+                          <Pressable
+                            onPress={goPrevMonth}
+                            style={{
+                              width: 34,
+                              height: 34,
+                              borderRadius: 11,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: theme.glassBg,
+                              borderWidth: 1,
+                              borderColor: theme.glassBorder,
+                            }}
+                          >
+                            <ChevronLeft size={18} color={theme.primary} />
+                          </Pressable>
 
-                    <Text style={[styles.clockNum, { color: theme.textMuted }]}>/</Text>
+                          <Text style={{ fontFamily: FONTS.bold, fontSize: 15, color: theme.text }}>
+                            {monthTitle}
+                          </Text>
 
-                    <View style={styles.stepperBox}>
-                      <Pressable onPress={() => setRemMonth((m) => (m >= 12 ? 1 : m + 1))} style={styles.stepBtn}>
-                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
-                      </Pressable>
-                      <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 10 }}>
-                        {language === 'ku' ? 'مانگ' : language === 'ar' ? 'شهر' : 'Mon'}
-                      </Text>
-                      <Text style={[styles.clockNum, { color: theme.text }]}>
-                        {String(remMonth).padStart(2, '0')}
-                      </Text>
-                      <Pressable onPress={() => setRemMonth((m) => (m <= 1 ? 12 : m - 1))} style={styles.stepBtn}>
-                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
-                      </Pressable>
-                    </View>
+                          <Pressable
+                            onPress={goNextMonth}
+                            style={{
+                              width: 34,
+                              height: 34,
+                              borderRadius: 11,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: theme.glassBg,
+                              borderWidth: 1,
+                              borderColor: theme.glassBorder,
+                            }}
+                          >
+                            <ChevronRight size={18} color={theme.primary} />
+                          </Pressable>
+                        </View>
 
-                    <Text style={[styles.clockNum, { color: theme.textMuted }]}>/</Text>
+                        {/* Weekday Table Header */}
+                        <View
+                          style={{
+                            flexDirection: rtl ? 'row-reverse' : 'row',
+                            borderBottomWidth: 1,
+                            borderBottomColor: theme.glassBorder,
+                            paddingBottom: 6,
+                          }}
+                        >
+                          {weekDays.map((wd) => (
+                            <View key={wd} style={{ width: '14.285%', alignItems: 'center' }}>
+                              <Text
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                style={{
+                                  fontFamily: FONTS.bold,
+                                  fontSize: 10.5,
+                                  color: theme.textSecondary,
+                                }}
+                              >
+                                {wd}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
 
-                    <View style={styles.stepperBox}>
-                      <Pressable onPress={() => setRemYear((y) => y + 1)} style={styles.stepBtn}>
-                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
-                      </Pressable>
-                      <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 10 }}>
-                        {language === 'ku' ? 'ساڵ' : language === 'ar' ? 'سنة' : 'Year'}
-                      </Text>
-                      <Text style={[styles.clockNum, { color: theme.text, fontSize: 17 }]}>
-                        {remYear}
-                      </Text>
-                      <Pressable onPress={() => setRemYear((y) => Math.max(new Date().getFullYear(), y - 1))} style={styles.stepBtn}>
-                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
-                      </Pressable>
-                    </View>
-                  </View>
+                        {/* Calendar Grid */}
+                        <View
+                          style={{
+                            flexDirection: rtl ? 'row-reverse' : 'row',
+                            flexWrap: 'wrap',
+                            rowGap: 6,
+                          }}
+                        >
+                          {cells.map((dayNum, idx) => {
+                            if (dayNum === null) {
+                              return <View key={`empty-${idx}`} style={{ width: '14.285%', height: 38 }} />;
+                            }
+                            const isSelected = dayNum === safeDay;
+                            const isToday = isCurrentMonth && dayNum === todayObj.getDate();
+                            return (
+                              <View
+                                key={`day-${dayNum}`}
+                                style={{ width: '14.285%', alignItems: 'center', justifyContent: 'center' }}
+                              >
+                                <Pressable
+                                  onPress={() => setRemDay(dayNum)}
+                                  style={{
+                                    width: 36,
+                                    height: 36,
+                                    borderRadius: 11,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    backgroundColor: isSelected
+                                      ? theme.primary
+                                      : isToday
+                                      ? theme.primarySoft
+                                      : 'transparent',
+                                    borderWidth: isToday && !isSelected ? 1 : 0,
+                                    borderColor: theme.primary,
+                                  }}
+                                >
+                                  <Text
+                                    style={{
+                                      fontFamily: FONTS.bold,
+                                      fontSize: 13.5,
+                                      color: isSelected
+                                        ? '#FFFFFF'
+                                        : isToday
+                                        ? theme.primary
+                                        : theme.text,
+                                    }}
+                                  >
+                                    {dayNum}
+                                  </Text>
+                                </Pressable>
+                              </View>
+                            );
+                          })}
+                        </View>
 
-                  {/* Time Picker: Hour : Minute AM/PM */}
-                  <View style={styles.clockPickerRow}>
-                    <View style={styles.stepperBox}>
-                      <Pressable onPress={() => setCustomHour((h) => (h >= 12 ? 1 : h + 1))} style={styles.stepBtn}>
-                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
-                      </Pressable>
-                      <Text style={[styles.clockNum, { color: theme.text }]}>
-                        {String(customHour).padStart(2, '0')}
-                      </Text>
-                      <Pressable onPress={() => setCustomHour((h) => (h <= 1 ? 12 : h - 1))} style={styles.stepBtn}>
-                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
-                      </Pressable>
-                    </View>
-                    <Text style={[styles.clockNum, { color: theme.text }]}>:</Text>
-                    <View style={styles.stepperBox}>
-                      <Pressable onPress={() => setCustomMin((m) => (m >= 59 ? 0 : m + 1))} style={styles.stepBtn}>
-                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
-                      </Pressable>
-                      <Text style={[styles.clockNum, { color: theme.text }]}>
-                        {String(customMin).padStart(2, '0')}
-                      </Text>
-                      <Pressable onPress={() => setCustomMin((m) => (m <= 0 ? 59 : m - 1))} style={styles.stepBtn}>
-                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
-                      </Pressable>
-                    </View>
-                    <Pressable
-                      onPress={() => setCustomAmPm((p) => (p === 'AM' ? 'PM' : 'AM'))}
-                      style={[styles.ampmBtn, { backgroundColor: theme.primarySoft }]}
-                    >
-                      <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 14 }}>
-                        {customAmPm}
-                      </Text>
-                    </Pressable>
-                  </View>
+                        {/* Selected Date Summary + Compact Sleek Time Picker */}
+                        <View
+                          style={{
+                            marginTop: 4,
+                            paddingTop: 10,
+                            borderTopWidth: 1,
+                            borderTopColor: theme.glassBorder,
+                            gap: 10,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontFamily: FONTS.bold,
+                              fontSize: 12.5,
+                              color: theme.primary,
+                              textAlign: 'center',
+                            }}
+                          >
+                            📅 {weekDays[selectedWeekdayIdx]} • {String(safeDay).padStart(2, '0')} /{' '}
+                            {String(remMonth).padStart(2, '0')} / {remYear}
+                          </Text>
+
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 10,
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            {/* Hour Box */}
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 6,
+                                paddingHorizontal: 8,
+                                paddingVertical: 5,
+                                borderRadius: 12,
+                                backgroundColor: theme.glassBg,
+                                borderWidth: 1,
+                                borderColor: theme.glassBorder,
+                              }}
+                            >
+                              <Pressable
+                                onPress={() => setCustomHour((h) => (h <= 1 ? 12 : h - 1))}
+                                style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                              >
+                                <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
+                              </Pressable>
+                              <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 18, minWidth: 26, textAlign: 'center' }}>
+                                {String(customHour).padStart(2, '0')}
+                              </Text>
+                              <Pressable
+                                onPress={() => setCustomHour((h) => (h >= 12 ? 1 : h + 1))}
+                                style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                              >
+                                <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
+                              </Pressable>
+                            </View>
+
+                            <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 18 }}>:</Text>
+
+                            {/* Minute Box */}
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 6,
+                                paddingHorizontal: 8,
+                                paddingVertical: 5,
+                                borderRadius: 12,
+                                backgroundColor: theme.glassBg,
+                                borderWidth: 1,
+                                borderColor: theme.glassBorder,
+                              }}
+                            >
+                              <Pressable
+                                onPress={() => setCustomMin((m) => (m <= 0 ? 59 : m - 1))}
+                                style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                              >
+                                <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
+                              </Pressable>
+                              <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 18, minWidth: 26, textAlign: 'center' }}>
+                                {String(customMin).padStart(2, '0')}
+                              </Text>
+                              <Pressable
+                                onPress={() => setCustomMin((m) => (m >= 59 ? 0 : m + 1))}
+                                style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                              >
+                                <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
+                              </Pressable>
+                            </View>
+
+                            {/* AM / PM Toggle */}
+                            <Pressable
+                              onPress={() => setCustomAmPm((p) => (p === 'AM' ? 'PM' : 'AM'))}
+                              style={[styles.ampmBtn, { backgroundColor: theme.primarySoft, paddingVertical: 8, paddingHorizontal: 14 }]}
+                            >
+                              <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 14 }}>
+                                {customAmPm}
+                              </Text>
+                            </Pressable>
+                          </View>
+
+                          {/* Quick Minute Chips */}
+                          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
+                            {[0, 15, 30, 45].map((m) => {
+                              const active = customMin === m;
+                              return (
+                                <Pressable
+                                  key={m}
+                                  onPress={() => setCustomMin(m)}
+                                  style={{
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 4,
+                                    borderRadius: 10,
+                                    backgroundColor: active ? theme.primary : theme.glassBg,
+                                    borderWidth: 1,
+                                    borderColor: active ? theme.primary : theme.glassBorder,
+                                  }}
+                                >
+                                  <Text
+                                    style={{
+                                      fontFamily: FONTS.bold,
+                                      fontSize: 11,
+                                      color: active ? '#FFFFFF' : theme.textSecondary,
+                                    }}
+                                  >
+                                    :{String(m).padStart(2, '0')}
+                                  </Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      </View>
+                    );
+                  })()}
                 </View>
               )}
 
