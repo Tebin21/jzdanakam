@@ -205,12 +205,13 @@ export const RemindersPlansScreen: React.FC = () => {
   const [remAmount, setRemAmount] = useState('');
   const [delayMinutes, setDelayMinutes] = useState(15);
   const [customHour, setCustomHour] = useState(() => {
-    const h = new Date().getHours();
+    const d = new Date(Date.now() + 5 * 60000);
+    const h = d.getHours();
     return h % 12 === 0 ? 12 : h % 12;
   });
-  const [customMin, setCustomMin] = useState(() => new Date().getMinutes());
+  const [customMin, setCustomMin] = useState(() => new Date(Date.now() + 5 * 60000).getMinutes());
   const [customAmPm, setCustomAmPm] = useState<'AM' | 'PM'>(() =>
-    new Date().getHours() >= 12 ? 'PM' : 'AM'
+    new Date(Date.now() + 5 * 60000).getHours() >= 12 ? 'PM' : 'AM'
   );
   const [useExactClock, setUseExactClock] = useState(true);
   const [remYear, setRemYear] = useState(() => new Date().getFullYear());
@@ -1105,19 +1106,55 @@ export const RemindersPlansScreen: React.FC = () => {
                     // Saturday-first offset: JS getDay() is 0=Sun..6=Sat => (getDay() + 1) % 7 makes Sat=0
                     const firstOffset = (new Date(remYear, remMonth - 1, 1).getDay() + 1) % 7;
                     const todayObj = new Date();
-                    const isCurrentMonth =
-                      todayObj.getFullYear() === remYear && todayObj.getMonth() + 1 === remMonth;
+                    const todayYear = todayObj.getFullYear();
+                    const todayMonth = todayObj.getMonth() + 1;
+                    const todayDate = todayObj.getDate();
+                    const isCurrentMonth = todayYear === remYear && todayMonth === remMonth;
+                    const canGoPrevMonth =
+                      remYear > todayYear || (remYear === todayYear && remMonth > todayMonth);
+
+                    const isCandidateFuture = (
+                      y: number,
+                      m: number,
+                      d: number,
+                      h12: number,
+                      min: number,
+                      ampm: 'AM' | 'PM'
+                    ) => {
+                      let h24 = h12 % 12;
+                      if (ampm === 'PM') h24 += 12;
+                      const cand = new Date(y, m - 1, d, h24, min, 0, 0);
+                      return cand.getTime() > Date.now();
+                    };
+
+                    const ensureFutureTimeForDate = (y: number, m: number, d: number) => {
+                      if (!isCandidateFuture(y, m, d, customHour, customMin, customAmPm)) {
+                        const nxt = new Date(Date.now() + 5 * 60000);
+                        const h = nxt.getHours();
+                        setCustomHour(h % 12 === 0 ? 12 : h % 12);
+                        setCustomMin(nxt.getMinutes());
+                        setCustomAmPm(h >= 12 ? 'PM' : 'AM');
+                      }
+                    };
+
                     const cells: Array<number | null> = [];
                     for (let i = 0; i < firstOffset; i += 1) cells.push(null);
                     for (let d = 1; d <= daysInMonth; d += 1) cells.push(d);
                     while (cells.length % 7 !== 0) cells.push(null);
 
                     const goPrevMonth = () => {
-                      if (remMonth <= 1) {
-                        setRemMonth(12);
-                        setRemYear((y) => Math.max(todayObj.getFullYear(), y - 1));
-                      } else {
-                        setRemMonth((m) => m - 1);
+                      if (!canGoPrevMonth) return;
+                      let targetYear = remYear;
+                      let targetMonth = remMonth - 1;
+                      if (targetMonth < 1) {
+                        targetMonth = 12;
+                        targetYear = Math.max(todayYear, remYear - 1);
+                      }
+                      setRemYear(targetYear);
+                      setRemMonth(targetMonth);
+                      if (targetYear === todayYear && targetMonth === todayMonth && remDay < todayDate) {
+                        setRemDay(todayDate);
+                        ensureFutureTimeForDate(targetYear, targetMonth, todayDate);
                       }
                     };
                     const goNextMonth = () => {
@@ -1128,6 +1165,17 @@ export const RemindersPlansScreen: React.FC = () => {
                         setRemMonth((m) => m + 1);
                       }
                     };
+
+                    const prevHourVal = customHour <= 1 ? 12 : customHour - 1;
+                    const nextHourVal = customHour >= 12 ? 1 : customHour + 1;
+                    const prevMinVal = customMin <= 0 ? 59 : customMin - 1;
+                    const nextMinVal = customMin >= 59 ? 0 : customMin + 1;
+                    const toggledAmPm: 'AM' | 'PM' = customAmPm === 'AM' ? 'PM' : 'AM';
+                    const canDecHour = isCandidateFuture(remYear, remMonth, safeDay, prevHourVal, customMin, customAmPm);
+                    const canIncHour = isCandidateFuture(remYear, remMonth, safeDay, nextHourVal, customMin, customAmPm);
+                    const canDecMin = isCandidateFuture(remYear, remMonth, safeDay, customHour, prevMinVal, customAmPm);
+                    const canIncMin = isCandidateFuture(remYear, remMonth, safeDay, customHour, nextMinVal, customAmPm);
+                    const canToggleAmPm = isCandidateFuture(remYear, remMonth, safeDay, customHour, customMin, toggledAmPm);
 
                     return (
                       <View
@@ -1150,6 +1198,7 @@ export const RemindersPlansScreen: React.FC = () => {
                         >
                           <Pressable
                             onPress={goPrevMonth}
+                            disabled={!canGoPrevMonth}
                             style={{
                               width: 34,
                               height: 34,
@@ -1159,6 +1208,7 @@ export const RemindersPlansScreen: React.FC = () => {
                               backgroundColor: theme.glassBg,
                               borderWidth: 1,
                               borderColor: theme.glassBorder,
+                              opacity: canGoPrevMonth ? 1 : 0.3,
                             }}
                           >
                             <ChevronLeft size={18} color={theme.primary} />
@@ -1223,21 +1273,30 @@ export const RemindersPlansScreen: React.FC = () => {
                             if (dayNum === null) {
                               return <View key={`empty-${idx}`} style={{ width: '14.285%', height: 38 }} />;
                             }
-                            const isSelected = dayNum === safeDay;
-                            const isToday = isCurrentMonth && dayNum === todayObj.getDate();
+                            const isPastDay =
+                              remYear < todayYear ||
+                              (remYear === todayYear && remMonth < todayMonth) ||
+                              (isCurrentMonth && dayNum < todayDate);
+                            const isSelected = dayNum === safeDay && !isPastDay;
+                            const isToday = isCurrentMonth && dayNum === todayDate;
                             return (
                               <View
                                 key={`day-${dayNum}`}
                                 style={{ width: '14.285%', alignItems: 'center', justifyContent: 'center' }}
                               >
                                 <Pressable
-                                  onPress={() => setRemDay(dayNum)}
+                                  disabled={isPastDay}
+                                  onPress={() => {
+                                    setRemDay(dayNum);
+                                    ensureFutureTimeForDate(remYear, remMonth, dayNum);
+                                  }}
                                   style={{
                                     width: 36,
                                     height: 36,
                                     borderRadius: 11,
                                     alignItems: 'center',
                                     justifyContent: 'center',
+                                    opacity: isPastDay ? 0.25 : 1,
                                     backgroundColor: isSelected
                                       ? theme.primary
                                       : isToday
@@ -1301,8 +1360,9 @@ export const RemindersPlansScreen: React.FC = () => {
                               }}
                             >
                               <Pressable
-                                onPress={() => setCustomHour((h) => (h <= 1 ? 12 : h - 1))}
-                                style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                                disabled={!canDecHour}
+                                onPress={() => canDecHour && setCustomHour(prevHourVal)}
+                                style={{ paddingHorizontal: 6, paddingVertical: 2, opacity: canDecHour ? 1 : 0.28 }}
                               >
                                 <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
                               </Pressable>
@@ -1310,8 +1370,9 @@ export const RemindersPlansScreen: React.FC = () => {
                                 {String(customHour).padStart(2, '0')}
                               </Text>
                               <Pressable
-                                onPress={() => setCustomHour((h) => (h >= 12 ? 1 : h + 1))}
-                                style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                                disabled={!canIncHour}
+                                onPress={() => canIncHour && setCustomHour(nextHourVal)}
+                                style={{ paddingHorizontal: 6, paddingVertical: 2, opacity: canIncHour ? 1 : 0.28 }}
                               >
                                 <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
                               </Pressable>
@@ -1334,8 +1395,9 @@ export const RemindersPlansScreen: React.FC = () => {
                               }}
                             >
                               <Pressable
-                                onPress={() => setCustomMin((m) => (m <= 0 ? 59 : m - 1))}
-                                style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                                disabled={!canDecMin}
+                                onPress={() => canDecMin && setCustomMin(prevMinVal)}
+                                style={{ paddingHorizontal: 6, paddingVertical: 2, opacity: canDecMin ? 1 : 0.28 }}
                               >
                                 <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>-</Text>
                               </Pressable>
@@ -1343,8 +1405,9 @@ export const RemindersPlansScreen: React.FC = () => {
                                 {String(customMin).padStart(2, '0')}
                               </Text>
                               <Pressable
-                                onPress={() => setCustomMin((m) => (m >= 59 ? 0 : m + 1))}
-                                style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                                disabled={!canIncMin}
+                                onPress={() => canIncMin && setCustomMin(nextMinVal)}
+                                style={{ paddingHorizontal: 6, paddingVertical: 2, opacity: canIncMin ? 1 : 0.28 }}
                               >
                                 <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 16 }}>+</Text>
                               </Pressable>
@@ -1352,8 +1415,17 @@ export const RemindersPlansScreen: React.FC = () => {
 
                             {/* AM / PM Toggle */}
                             <Pressable
-                              onPress={() => setCustomAmPm((p) => (p === 'AM' ? 'PM' : 'AM'))}
-                              style={[styles.ampmBtn, { backgroundColor: theme.primarySoft, paddingVertical: 8, paddingHorizontal: 14 }]}
+                              disabled={!canToggleAmPm}
+                              onPress={() => canToggleAmPm && setCustomAmPm(toggledAmPm)}
+                              style={[
+                                styles.ampmBtn,
+                                {
+                                  backgroundColor: theme.primarySoft,
+                                  paddingVertical: 8,
+                                  paddingHorizontal: 14,
+                                  opacity: canToggleAmPm ? 1 : 0.3,
+                                },
+                              ]}
                             >
                               <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 14 }}>
                                 {customAmPm}
@@ -1365,10 +1437,12 @@ export const RemindersPlansScreen: React.FC = () => {
                           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
                             {[0, 15, 30, 45].map((m) => {
                               const active = customMin === m;
+                              const allowed = isCandidateFuture(remYear, remMonth, safeDay, customHour, m, customAmPm);
                               return (
                                 <Pressable
                                   key={m}
-                                  onPress={() => setCustomMin(m)}
+                                  disabled={!allowed}
+                                  onPress={() => allowed && setCustomMin(m)}
                                   style={{
                                     paddingHorizontal: 10,
                                     paddingVertical: 4,
@@ -1376,6 +1450,7 @@ export const RemindersPlansScreen: React.FC = () => {
                                     backgroundColor: active ? theme.primary : theme.glassBg,
                                     borderWidth: 1,
                                     borderColor: active ? theme.primary : theme.glassBorder,
+                                    opacity: allowed ? 1 : 0.28,
                                   }}
                                 >
                                   <Text
