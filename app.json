@@ -48,6 +48,10 @@
       [
         "expo-notifications",
         {
+          "icon": "./assets/icon-android.png",
+          "color": "#007AFF",
+          "mode": "production",
+          "enableBackgroundRemoteNotifications": true,
           "sounds": [
             "./assets/sounds/alarm_ring.wav",
             "./assets/sounds/alarm_chime.wav",

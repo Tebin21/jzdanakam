@@ -16,9 +16,10 @@ function hasExpoNativeModule(moduleName: string): boolean {
 
 export function getNotificationsSafe(): typeof import('expo-notifications') | null {
   try {
-    if (!hasExpoNativeModule('ExpoPushTokenManager')) return null;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-notifications') as typeof import('expo-notifications');
+    const mod = require('expo-notifications') as typeof import('expo-notifications');
+    if (!mod || typeof mod.getExpoPushTokenAsync !== 'function') return null;
+    return mod;
   } catch {
     return null;
   }
