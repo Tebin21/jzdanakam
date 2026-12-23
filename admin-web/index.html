@@ -394,10 +394,10 @@
 
           <div class="glass-card" style="margin-top:16px;">
             <div class="card-head">
-              <h2>📣 ناردنی نۆتیفیکەیشنی گشتی (Push بۆ هەموو مۆبایلەکان)</h2>
+              <h2>📣 ناردنی نۆتیفیکەیشن (گشتی یان تایبەت بۆ کەسێک)</h2>
               <span class="badge pro" id="broadcastPushBadge">ئامادەی ناردن: 0 مۆبایل</span>
             </div>
-            <p class="muted">ئەم نۆتیفیکەیشنە ڕاستەوخۆ دەچێتە سەر شاشەی مۆبایلی بەکارهێنەران (iOS و Android) تەنانەت ئەگەر ئەپەکەشیان نەکردبێتەوە.</p>
+            <p class="muted">ئەم نۆتیفیکەیشنە ڕاستەوخۆ دەچێتە سەر شاشەی مۆبایلی بەکارهێنەران (iOS و Android) تەنانەت ئەگەر ئەپەکەشیان نەکردبێتەوە. دەتوانیت بۆ هەمووان یان تەنها بۆ کەسێکی دیاریکراو بینێریت.</p>
             <div class="grid-2">
               <div>
                 <label>سەردێڕی نۆتیفیکەیشن (Title)</label>
@@ -407,11 +407,22 @@
                 <label>کێ وەریبگرێت (Audience)</label>
                 <select id="broadcastAudience" class="select-input">
                   <option value="all">هەموو بەکارهێنەران (iOS + Android)</option>
+                  <option value="single">🎯 تەنها بۆ یەک بەکارهێنەری دیاریکراو (تایبەت)</option>
                   <option value="ios">تەنها بەکارهێنەرانی ئایفۆن (iOS)</option>
                   <option value="android">تەنها بەکارهێنەرانی ئەندرۆید (Android)</option>
                   <option value="free">تەنها هەژمارە خۆڕاییەکان (Free)</option>
                   <option value="pro">تەنها هەژمارە بەشداربووەکان (Pro)</option>
                 </select>
+              </div>
+            </div>
+            <div id="singleUserPickerWrap" class="grid-2 hidden" style="margin-top:8px;">
+              <div>
+                <label>گەڕان بۆ بەکارهێنەر (ناو، @یوزەرنەیم، یان #ID)</label>
+                <input id="broadcastUserSearch" type="text" placeholder="نموونە: tebin یان 12345..." />
+              </div>
+              <div>
+                <label>بەکارهێنەری مەبەست هەڵبژێرە</label>
+                <select id="broadcastTargetUser" class="select-input"></select>
               </div>
             </div>
             <div style="margin-top:8px;">

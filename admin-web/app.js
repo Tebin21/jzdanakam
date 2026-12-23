@@ -867,8 +867,50 @@ el('saveUpgradeBtn').onclick = async () => {
 
 const PUSH_API_URL = 'https://jzdanakam-bexdre.vercel.app/api/send-push';
 
+function renderSingleUserPicker() {
+  const sel = el('broadcastTargetUser');
+  if (!sel) return;
+  const q = (el('broadcastUserSearch')?.value || '').trim().toLowerCase();
+  const prevVal = sel.value;
+  const matched = users
+    .filter((u) => {
+      if (!q) return true;
+      return (
+        (u.fullName || '').toLowerCase().includes(q) ||
+        (u.username || '').toLowerCase().includes(q) ||
+        String(u.shortId || '').includes(q) ||
+        (u.recoveryEmail || '').toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => (b.lastLoginAt || '').localeCompare(a.lastLoginAt || ''));
+
+  sel.innerHTML = matched.length
+    ? matched
+        .map((u) => {
+          const pIcon = u.platform === 'ios' ? '🍎' : u.platform === 'android' ? '🤖' : '📱';
+          const pushTag =
+            u.expoPushToken && u.expoPushToken.startsWith('ExponentPushToken[')
+              ? 'Push ئامادەیە'
+              : 'تەنها ناو ئەپ';
+          return `<option value="${esc(u.id)}">${pIcon} ${esc(u.fullName)} (@${esc(u.username)} • #${esc(
+            u.shortId || ''
+          )}) — ${pushTag}</option>`;
+        })
+        .join('')
+    : '<option value="">هیچ بەکارهێنەرێک نەدۆزرایەوە</option>';
+
+  if (prevVal && matched.some((u) => u.id === prevVal)) {
+    sel.value = prevVal;
+  }
+}
+
 function getBroadcastTargets() {
   const aud = el('broadcastAudience')?.value || 'all';
+  if (aud === 'single') {
+    const uid = el('broadcastTargetUser')?.value || '';
+    const u = users.find((x) => x.id === uid);
+    return u ? [u] : [];
+  }
   const now = Date.now();
   return users.filter((u) => {
     if (aud === 'ios') return u.platform === 'ios';
@@ -881,18 +923,51 @@ function getBroadcastTargets() {
 
 function updateBroadcastBadge() {
   const badge = el('broadcastPushBadge');
+  const aud = el('broadcastAudience')?.value || 'all';
+  const wrap = el('singleUserPickerWrap');
+  const btn = el('sendBroadcastPushBtn');
+  if (wrap) wrap.classList.toggle('hidden', aud !== 'single');
+  if (aud === 'single') renderSingleUserPicker();
+  if (btn && !btn.disabled) {
+    btn.textContent =
+      aud === 'single' ? '🎯 ناردنی نۆتیفیکەیشن بۆ ئەم کەسە' : '📣 ناردنی نۆتیفیکەیشن بۆ هەمووان';
+  }
   if (!badge) return;
   const targets = getBroadcastTargets();
   const withToken = targets.filter((u) => u.expoPushToken && u.expoPushToken.startsWith('ExponentPushToken[')).length;
-  badge.textContent = `ئامادەی ناردن: ${withToken} مۆبایل (کۆی ${targets.length})`;
+  if (aud === 'single') {
+    const u = targets[0];
+    badge.textContent = u
+      ? `🎯 تایبەت: ${u.fullName} • ${withToken ? 'ئامادەی Push' : 'بێ Push (ناو ئەپ)'}`
+      : '🎯 کەس هەڵنەبژێردراوە';
+  } else {
+    badge.textContent = `ئامادەی ناردن: ${withToken} مۆبایل (کۆی ${targets.length})`;
+  }
 }
 
 if (el('broadcastAudience')) {
   el('broadcastAudience').onchange = updateBroadcastBadge;
 }
+if (el('broadcastUserSearch')) {
+  el('broadcastUserSearch').oninput = updateBroadcastBadge;
+}
+if (el('broadcastTargetUser')) {
+  el('broadcastTargetUser').onchange = () => {
+    const badge = el('broadcastPushBadge');
+    if (!badge || el('broadcastAudience')?.value !== 'single') return;
+    const targets = getBroadcastTargets();
+    const u = targets[0];
+    const hasTok = Boolean(u?.expoPushToken && u.expoPushToken.startsWith('ExponentPushToken['));
+    badge.textContent = u
+      ? `🎯 تایبەت: ${u.fullName} • ${hasTok ? 'ئامادەی Push' : 'بێ Push (ناو ئەپ)'}`
+      : '🎯 کەس هەڵنەبژێردراوە';
+  };
+}
 
 if (el('sendBroadcastPushBtn')) {
   el('sendBroadcastPushBtn').onclick = async () => {
+    const aud = el('broadcastAudience')?.value || 'all';
+    const isSingle = aud === 'single';
     const title = (el('broadcastPushTitle')?.value || '').trim() || 'جزدانەکەم';
     const body = (el('broadcastPushBody')?.value || '').trim();
     if (!body) {
@@ -901,7 +976,7 @@ if (el('sendBroadcastPushBtn')) {
     }
     const targets = getBroadcastTargets();
     if (!targets.length) {
-      showToast('هیچ بەکارهێنەرێک لەم گرووپەدا نییە', true);
+      showToast(isSingle ? 'تکایە بەکارهێنەرێک هەڵبژێرە' : 'هیچ بەکارهێنەرێک لەم گرووپەدا نییە', true);
       return;
     }
     const btn = el('sendBroadcastPushBtn');
@@ -911,18 +986,25 @@ if (el('sendBroadcastPushBtn')) {
     if (resEl) resEl.textContent = '';
 
     const nowIso = new Date().toISOString();
-    const notifId = `broadcast_${Date.now()}`;
-    const messages = targets
-      .filter((u) => u.expoPushToken && u.expoPushToken.startsWith('ExponentPushToken['))
-      .map((u) => ({
+    const notifId = isSingle ? `private_${targets[0].id}_${Date.now()}` : `broadcast_${Date.now()}`;
+    const seenTokens = new Set();
+    const messages = [];
+    for (const u of targets) {
+      if (!u.expoPushToken || !u.expoPushToken.startsWith('ExponentPushToken[')) continue;
+      if (seenTokens.has(u.expoPushToken)) continue;
+      seenTokens.add(u.expoPushToken);
+      messages.push({
         to: u.expoPushToken,
         sound: 'default',
         title,
         body,
         channelId: 'admin_alerts',
         priority: 'high',
-        data: { notifId, isBroadcast: true },
-      }));
+        data: isSingle
+          ? { notifId, isPrivate: true, targetUserId: u.id }
+          : { notifId, isBroadcast: true },
+      });
+    }
 
     try {
       let pushRes = { ok: true, total: messages.length, sent: 0, errors: 0, details: [] };
@@ -948,15 +1030,19 @@ if (el('sendBroadcastPushBtn')) {
         );
       }
 
-      const summary = `✅ نێردرا بۆ ${pushRes.sent || 0} مۆبایل (Push) • کۆی گشتی: ${targets.length} هەژمار${pushRes.errors ? ` • هەڵە: ${pushRes.errors}` : ''}`;
+      const summary = isSingle
+        ? `✅ نێردرا بە تایبەت بۆ ${targets[0].fullName} (${pushRes.sent ? 'Push + ناو ئەپ' : 'تەنها ناو ئەپ'})`
+        : `✅ نێردرا بۆ ${pushRes.sent || 0} مۆبایل (Push) • کۆی گشتی: ${targets.length} هەژمار${
+            pushRes.errors ? ` • هەڵە: ${pushRes.errors}` : ''
+          }`;
       if (resEl) resEl.textContent = summary;
-      showToast(`📣 نۆتیفیکەیشن نێردرا (${pushRes.sent || 0} Push)`);
+      showToast(isSingle ? `🎯 نێردرا بۆ ${targets[0].fullName}` : `📣 نۆتیفیکەیشن نێردرا (${pushRes.sent || 0} Push)`);
     } catch (err) {
       if (resEl) resEl.textContent = '❌ کێشە لە ناردندا ڕوویدا';
       showToast('کێشە لە ناردنی نۆتیفیکەیشن ڕوویدا', true);
     } finally {
       btn.disabled = false;
-      btn.textContent = '📣 ناردنی نۆتیفیکەیشن بۆ هەمووان';
+      btn.textContent = isSingle ? '🎯 ناردنی نۆتیفیکەیشن بۆ ئەم کەسە' : '📣 ناردنی نۆتیفیکەیشن بۆ هەمووان';
     }
   };
 }
