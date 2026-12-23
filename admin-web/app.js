@@ -1517,6 +1517,7 @@ async function fetchFeedback() {
         optionalName: str('optionalName'),
         message: str('message'),
         username: str('username'),
+        imageDataUrl: str('imageDataUrl'),
         platform: str('platform').toLowerCase(),
         createdAt: str('createdAt'),
       };
@@ -1546,6 +1547,15 @@ function renderFeedbackList() {
               </div>
             </div>
             <div class="tut-caption-box">${esc(item.message)}</div>
+            ${
+              item.imageDataUrl && item.imageDataUrl.startsWith('data:image/')
+                ? `<div style="margin-top:8px;">
+                     <a href="${esc(item.imageDataUrl)}" target="_blank" rel="noopener noreferrer" title="کردنەوەی وێنە بە قەبارەی تەواو">
+                       <img src="${esc(item.imageDataUrl)}" alt="وێنەی فیدباک" style="max-width:100%;max-height:220px;border-radius:10px;border:1px solid var(--border);object-fit:cover;cursor:pointer;" />
+                     </a>
+                   </div>`
+                : ''
+            }
             <div class="user-actions">
               <button class="btn-danger" onclick="deleteFeedback('${esc(item.id)}')">سڕینەوە</button>
             </div>

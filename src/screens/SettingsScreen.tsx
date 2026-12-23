@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
+import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import {
@@ -26,9 +27,11 @@ import {
   CloudDownload,
   CloudUpload,
   Download,
+  ImagePlus,
   Play,
   Send,
   Upload,
+  X,
 } from 'lucide-react-native';
 import {
   MxCurrency,
@@ -131,9 +134,53 @@ export const SettingsScreen: React.FC = () => {
   const [loadingTutorials, setLoadingTutorials] = useState(false);
   const [helpName, setHelpName] = useState('');
   const [helpMsg, setHelpMsg] = useState('');
+  const [helpImage, setHelpImage] = useState<{ uri: string; dataUrl: string } | null>(null);
   const [fbName, setFbName] = useState('');
   const [fbMsg, setFbMsg] = useState('');
+  const [fbImage, setFbImage] = useState<{ uri: string; dataUrl: string } | null>(null);
   const [sendingFb, setSendingFb] = useState(false);
+
+  const pickFeedbackImage = async (target: 'help' | 'feedback') => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          language === 'ku' ? 'ڕێگەپێدان' : language === 'ar' ? 'الإذن' : 'Permission',
+          language === 'ku'
+            ? 'تکایە ڕێگە بە ئەپەکە بدە بۆ هەڵبژاردنی وێنە.'
+            : language === 'ar'
+            ? 'يرجى السماح للتطبيق بالوصول إلى الصور.'
+            : 'Please allow photo library access.'
+        );
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.35,
+        base64: true,
+      });
+      if (res.canceled || !res.assets?.[0]) return;
+      const asset = res.assets[0];
+      if (!asset.base64) return;
+      if (asset.base64.length > 750000) {
+        Alert.alert(
+          language === 'ku' ? 'وێنەکە زۆر گەورەیە' : language === 'ar' ? 'الصورة كبيرة جداً' : 'Image too large',
+          language === 'ku'
+            ? 'تکایە وێنەیەکی قەبارە بچووکتر هەڵبژێرە.'
+            : language === 'ar'
+            ? 'يرجى اختيار صورة أصغر حجماً.'
+            : 'Please pick a smaller image.'
+        );
+        return;
+      }
+      const mime = asset.mimeType && asset.mimeType.startsWith('image/') ? asset.mimeType : 'image/jpeg';
+      const picked = { uri: asset.uri, dataUrl: `data:${mime};base64,${asset.base64}` };
+      if (target === 'help') setHelpImage(picked);
+      else setFbImage(picked);
+    } catch {
+      Alert.alert(t('syncError'));
+    }
+  };
   const [showCustomPalette, setShowCustomPalette] = useState(false);
   const [hexInput, setHexInput] = useState(() => accentColor ?? '#007AFF');
   const [spectrumWidth, setSpectrumWidth] = useState(260);
@@ -1400,6 +1447,37 @@ export const SettingsScreen: React.FC = () => {
                 placeholderTextColor={theme.textMuted}
                 style={[styles.input, { minHeight: 84, textAlignVertical: 'top', color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' }]}
               />
+              {helpImage ? (
+                <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
+                  <Image
+                    source={{ uri: helpImage.uri }}
+                    style={{ width: 64, height: 64, borderRadius: 12, borderWidth: 1, borderColor: theme.glassBorder }}
+                  />
+                  <Pressable
+                    onPress={() => setHelpImage(null)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: theme.dangerSoft }}
+                  >
+                    <X size={15} color={theme.danger} />
+                    <Text style={{ fontFamily: FONTS.bold, fontSize: 12, color: theme.danger }}>
+                      {language === 'ku' ? 'لابردنی وێنە' : language === 'ar' ? 'إزالة الصورة' : 'Remove photo'}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Pressable
+                  onPress={() => void pickFeedbackImage('help')}
+                  style={{ flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.glassBorder, backgroundColor: theme.inputBg }}
+                >
+                  <ImagePlus size={17} color={theme.primary} />
+                  <Text style={{ fontFamily: FONTS.bold, fontSize: 13, color: theme.textSecondary }}>
+                    {language === 'ku'
+                      ? 'هاوپێچکردنی وێنە (ئیختیاری • تەنها ١ وێنە)'
+                      : language === 'ar'
+                      ? 'إرفاق صورة (اختياري • صورة واحدة)'
+                      : 'Attach a photo (optional • 1 image)'}
+                  </Text>
+                </Pressable>
+              )}
               <Pressable
                 disabled={sendingFb}
                 onPress={async () => {
@@ -1414,11 +1492,13 @@ export const SettingsScreen: React.FC = () => {
                     message: helpMsg,
                     userId: user?.id,
                     username: user?.username,
+                    imageDataUrl: helpImage?.dataUrl,
                   });
                   setSendingFb(false);
                   if (ok) {
                     setHelpName('');
                     setHelpMsg('');
+                    setHelpImage(null);
                     Alert.alert(
                       language === 'ku' ? 'نێردرا' : language === 'ar' ? 'تم الإرسال' : 'Sent',
                       language === 'ku' ? 'داواکاری یارمەتییەکەت گەیشتە بەڕێوەبەر.' : 'Your help request has been sent.'
@@ -1481,6 +1561,37 @@ export const SettingsScreen: React.FC = () => {
                 placeholderTextColor={theme.textMuted}
                 style={[styles.input, { minHeight: 84, textAlignVertical: 'top', color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.glassBorder, textAlign: rtl ? 'right' : 'left' }]}
               />
+              {fbImage ? (
+                <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
+                  <Image
+                    source={{ uri: fbImage.uri }}
+                    style={{ width: 64, height: 64, borderRadius: 12, borderWidth: 1, borderColor: theme.glassBorder }}
+                  />
+                  <Pressable
+                    onPress={() => setFbImage(null)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: theme.dangerSoft }}
+                  >
+                    <X size={15} color={theme.danger} />
+                    <Text style={{ fontFamily: FONTS.bold, fontSize: 12, color: theme.danger }}>
+                      {language === 'ku' ? 'لابردنی وێنە' : language === 'ar' ? 'إزالة الصورة' : 'Remove photo'}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Pressable
+                  onPress={() => void pickFeedbackImage('feedback')}
+                  style={{ flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.glassBorder, backgroundColor: theme.inputBg }}
+                >
+                  <ImagePlus size={17} color={theme.info} />
+                  <Text style={{ fontFamily: FONTS.bold, fontSize: 13, color: theme.textSecondary }}>
+                    {language === 'ku'
+                      ? 'هاوپێچکردنی وێنە (ئیختیاری • تەنها ١ وێنە)'
+                      : language === 'ar'
+                      ? 'إرفاق صورة (اختياري • صورة واحدة)'
+                      : 'Attach a photo (optional • 1 image)'}
+                  </Text>
+                </Pressable>
+              )}
               <Pressable
                 disabled={sendingFb}
                 onPress={async () => {
@@ -1495,11 +1606,13 @@ export const SettingsScreen: React.FC = () => {
                     message: fbMsg,
                     userId: user?.id,
                     username: user?.username,
+                    imageDataUrl: fbImage?.dataUrl,
                   });
                   setSendingFb(false);
                   if (ok) {
                     setFbName('');
                     setFbMsg('');
+                    setFbImage(null);
                     Alert.alert(
                       language === 'ku' ? 'سوپاس!' : language === 'ar' ? 'شكراً لك!' : 'Thank You!',
                       language === 'ku' ? 'پێشنیارەکەت بە سەرکەوتوویی نێردرا.' : 'Your feedback was sent successfully.'

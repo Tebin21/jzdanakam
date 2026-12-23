@@ -495,6 +495,7 @@ export async function submitUserFeedback(input: {
   message: string;
   userId?: string;
   username?: string;
+  imageDataUrl?: string;
 }): Promise<boolean> {
   const cfg = await getFirebaseConfig();
   if (!cfg.projectId || !cfg.apiKey) return false;
@@ -507,6 +508,7 @@ export async function submitUserFeedback(input: {
       message: input.message.trim(),
       userId: input.userId || '',
       username: input.username || '',
+      imageDataUrl: input.imageDataUrl || '',
       platform: Platform.OS,
       createdAt: new Date().toISOString(),
     });
