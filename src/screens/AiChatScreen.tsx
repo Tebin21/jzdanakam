@@ -29,11 +29,9 @@ import {
   Menu,
   MessageCircle,
   MessageSquarePlus,
-  Mic,
   PhoneCall,
   Send,
   Sparkles,
-  Square,
   Trash2,
   User as UserIcon,
   X,
@@ -47,7 +45,7 @@ import {
   fetchUserAiQuota,
   incrementUserAiUsage,
 } from '../services/firebaseAdmin';
-import { getExpoAudioSafe, getExpoClipboardSafe } from '../services/nativeModules';
+import { getExpoClipboardSafe } from '../services/nativeModules';
 import { FONTS } from '../theme/theme';
 import { Currency, Language, ThemeMode, TransactionType, WalletId } from '../types';
 
@@ -139,12 +137,9 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
   } = useApp();
 
   const listRef = useRef<FlatList<ChatMessage>>(null);
-  const recorderRef = useRef<any>(null);
 
   const [loadingInit, setLoadingInit] = useState(false);
   const [sending, setSending] = useState(false);
-  const [recording, setRecording] = useState(false);
-  const [transcribing, setTranscribing] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [aiHealthOk, setAiHealthOk] = useState(true);
@@ -540,75 +535,6 @@ export const AiChatScreen: React.FC<Props> = ({ visible, onClose }) => {
     return { cleanText, doneLabels };
   };
 
-  const transcribeAudioToText = async (cfg: AiConfig, audioBase64: string): Promise<string> => {
-    if (cfg.provider === 'openai') {
-      const form = new FormData();
-      form.append('file', {
-        uri: `data:audio/mp4;base64,${audioBase64}`,
-        name: 'voice.m4a',
-        type: 'audio/mp4',
-      } as any);
-      form.append('model', 'whisper-1');
-      const resp = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${cfg.apiKey}` },
-        body: form,
-      });
-      const json = (await resp.json()) as { text?: string; error?: { message?: string } };
-      if (!resp.ok) throw new Error(json.error?.message || 'Whisper transcription failed');
-      return (json.text || '').trim();
-    }
-
-    if (cfg.provider === 'claude') {
-      throw new Error(
-        language === 'ku'
-          ? 'گۆڕینی دەنگ بۆ نووسین لەگەڵ مۆدێلی Gemini یان OpenAI کاردەکات.'
-          : 'Voice-to-text requires Gemini or OpenAI provider in Admin Panel.'
-      );
-    }
-
-    const candidates =
-      !cfg.model || cfg.model === 'auto'
-        ? ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest']
-        : [cfg.model.replace(/^models\//, ''), 'gemini-2.5-flash'];
-    let lastErr = 'Transcription failed';
-    for (const mdl of candidates) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${mdl}:generateContent?key=${encodeURIComponent(
-          cfg.apiKey
-        )}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: 'user',
-                parts: [
-                  {
-                    text: 'Transcribe the spoken audio accurately into plain text in its original language (Kurdish Sorani, Arabic, or English). Return ONLY the exact spoken words with no quotes, markdown, or extra commentary.',
-                  },
-                  { inlineData: { mimeType: 'audio/mp4', data: audioBase64 } },
-                ],
-              },
-            ],
-            generationConfig: { temperature: 0.1 },
-          }),
-        }
-      );
-      const data = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        error?: { message?: string };
-      };
-      if (res.ok) {
-        const txt = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
-        if (txt) return txt;
-      }
-      lastErr = data.error?.message || `HTTP ${res.status}`;
-    }
-    throw new Error(lastErr);
-  };
-
   const callAiProvider = async (
     cfg: AiConfig,
     history: ChatMessage[],
@@ -917,65 +843,6 @@ Rules for clean & accurate records:
         { text: language === 'ku' ? 'پاشگەزبوونەوە' : 'Cancel', style: 'cancel' },
       ]
     );
-  };
-
-  const toggleVoiceRecording = async () => {
-    const AudioMod = getExpoAudioSafe();
-    if (!AudioMod) {
-      Alert.alert(
-        'Voice',
-        language === 'ku'
-          ? 'بۆ تۆمارکردنی دەنگ، پێویستە ئەپەکە بیلدێکی نوێی پێ بکرێت (expo-audio).'
-          : 'Audio module requires a fresh development/EAS build.'
-      );
-      return;
-    }
-
-    if (recording && recorderRef.current) {
-      try {
-        await recorderRef.current.stop();
-        const uri: string | null = recorderRef.current.uri ?? null;
-        recorderRef.current = null;
-        setRecording(false);
-        await AudioMod.setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
-        if (uri && aiConfig?.apiKey) {
-          setTranscribing(true);
-          setErrorText('');
-          const b64 = await uriToBase64(uri);
-          const transcript = await transcribeAudioToText(aiConfig, b64);
-          if (transcript) {
-            setInput((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
-          } else {
-            setErrorText(
-              language === 'ku'
-                ? 'دەنگەکە نەناسرایەوە، تکایە دووبارە هەوڵبدەرەوە.'
-                : 'Could not recognize speech, please try again.'
-            );
-          }
-        }
-      } catch (err) {
-        setErrorText(String(err instanceof Error ? err.message : err));
-        setRecording(false);
-        recorderRef.current = null;
-      } finally {
-        setTranscribing(false);
-      }
-      return;
-    }
-
-    try {
-      const perm = await AudioMod.requestRecordingPermissionsAsync();
-      if (!perm.granted) return;
-      await AudioMod.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      const rec = new AudioMod.AudioModule.AudioRecorder(AudioMod.RecordingPresets.HIGH_QUALITY);
-      await rec.prepareToRecordAsync();
-      rec.record();
-      recorderRef.current = rec;
-      setRecording(true);
-    } catch {
-      setRecording(false);
-      recorderRef.current = null;
-    }
   };
 
   const renderContactBox = (title: string, body: string) => (
@@ -1319,24 +1186,6 @@ Rules for clean & accurate records:
                       </View>
                     )}
 
-                    {(recording || transcribing) && (
-                      <View
-                        style={[
-                          styles.recordingBar,
-                          { backgroundColor: recording ? theme.dangerSoft : theme.primarySoft },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.recordingText,
-                            { color: recording ? theme.danger : theme.primary },
-                          ]}
-                        >
-                          {recording ? `🔴 ${labels.recordingHint}` : `⏳ ${labels.transcribingHint}`}
-                        </Text>
-                      </View>
-                    )}
-
                     <View
                       style={[
                         styles.inputBar,
@@ -1351,23 +1200,6 @@ Rules for clean & accurate records:
                         style={[styles.toolIconBtn, { backgroundColor: theme.inputBg }]}
                       >
                         <ImageIcon size={18} color={theme.primary} />
-                      </Pressable>
-
-                      <Pressable
-                        onPress={toggleVoiceRecording}
-                        disabled={transcribing || sending}
-                        style={[
-                          styles.toolIconBtn,
-                          { backgroundColor: recording ? theme.danger : theme.inputBg },
-                        ]}
-                      >
-                        {transcribing ? (
-                          <ActivityIndicator size="small" color={theme.primary} />
-                        ) : recording ? (
-                          <Square size={16} color="#FFFFFF" />
-                        ) : (
-                          <Mic size={18} color={theme.primary} />
-                        )}
                       </Pressable>
 
                       <TextInput
