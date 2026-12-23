@@ -832,7 +832,7 @@ async function handleLoginSubmit(e) {
   el('loginError').classList.add('hidden');
   el('loginView').classList.add('hidden');
   el('dashboardView').classList.remove('hidden');
-  await Promise.allSettled([fetchGlobalPolicy(), fetchAiConfigAdmin(), fetchUsers(), fetchTutorials(), fetchSurveyConfig(), fetchFeedback()]);
+  await Promise.allSettled([fetchGlobalPolicy(), fetchAiConfigAdmin(), fetchUsers(), fetchTutorials(), fetchSurveyConfig(), fetchFeedback(), fetchAdminNotifications()]);
 }
 
 el('loginForm').onsubmit = handleLoginSubmit;
@@ -854,7 +854,7 @@ el('langBtn').onclick = () => {
 };
 
 el('refreshBtn').onclick = async () => {
-  await Promise.allSettled([fetchGlobalPolicy(), fetchAiConfigAdmin(), fetchUsers(), fetchTutorials(), fetchSurveyConfig(), fetchFeedback()]);
+  await Promise.allSettled([fetchGlobalPolicy(), fetchAiConfigAdmin(), fetchUsers(), fetchTutorials(), fetchSurveyConfig(), fetchFeedback(), fetchAdminNotifications()]);
   showToast('داتاکان نوێ کرانەوە');
 };
 
@@ -1172,6 +1172,200 @@ if (el('broadcastAudience')) {
   el('broadcastAudience').onchange = updateBroadcastBadge;
 }
 
+let adminNotifHistory = [];
+
+async function fetchAdminNotifications() {
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${fbCfg.projectId}/databases/(default)/documents/admin_notifications?pageSize=100&key=${fbCfg.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const json = await res.json();
+    adminNotifHistory = (json.documents || [])
+      .map((d) => {
+        const f = d.fields || {};
+        const str = (k) => (f[k] && f[k].stringValue) || '';
+        const num = (k) => Number(f[k]?.integerValue ?? f[k]?.doubleValue ?? 0) || 0;
+        const docId = d.name ? d.name.split('/').pop() : '';
+        return {
+          id: str('id') || docId,
+          title: str('title'),
+          body: str('body'),
+          audience: str('audience') || 'all',
+          targetUserId: str('targetUserId'),
+          targetUserName: str('targetUserName'),
+          sentPushCount: num('sentPushCount'),
+          targetCount: num('targetCount'),
+          errors: num('errors'),
+          errorDetail: str('errorDetail'),
+          createdAt: str('createdAt'),
+        };
+      })
+      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    renderAdminNotifHistory();
+  } catch {}
+}
+
+function getAudienceLabel(aud, targetName) {
+  if (aud === 'single') return `🎯 تایبەت: ${targetName || 'بەکارهێنەر'}`;
+  if (aud === 'ios') return '🍎 تەنها iOS';
+  if (aud === 'android') return '🤖 تەنها Android';
+  if (aud === 'pro') return '👑 تەنها Pro';
+  if (aud === 'free') return '🆓 تەنها Free';
+  return '📣 هەمووان';
+}
+
+function renderAdminNotifHistory() {
+  const listEl = el('adminNotifHistoryList');
+  const countEl = el('adminNotifHistoryCount');
+  if (countEl) countEl.textContent = adminNotifHistory.length;
+  if (!listEl) return;
+  listEl.innerHTML = adminNotifHistory.length
+    ? adminNotifHistory
+        .map((n) => {
+          const audBadge = `<span class="badge ${n.audience === 'single' ? 'pro' : ''}">${esc(
+            getAudienceLabel(n.audience, n.targetUserName)
+          )}</span>`;
+          const statusBadge =
+            n.errors > 0
+              ? `<span class="badge suspended">Push: ${n.sentPushCount}/${n.targetCount} • هەڵە: ${n.errors}</span>`
+              : `<span class="badge active">Push: ${n.sentPushCount}/${n.targetCount}</span>`;
+          return `
+            <div style="padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,0.03);display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <strong>${esc(n.title)}</strong>
+                  <span class="muted small-txt" style="margin-inline-start:8px;">${
+                    n.createdAt ? n.createdAt.slice(0, 16).replace('T', ' ') : ''
+                  }</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  ${audBadge}
+                  ${statusBadge}
+                </div>
+              </div>
+              <div class="muted small-txt">${esc(n.body)}</div>
+              ${n.errorDetail ? `<div class="small-txt" style="color:var(--danger);">${esc(n.errorDetail)}</div>` : ''}
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">
+                <button type="button" class="btn-pill" onclick="replayAdminNotification('${esc(n.id)}')">🔁 دووبارە ناردنەوە (Replay)</button>
+                <button type="button" class="btn-danger" onclick="deleteAdminNotification('${esc(n.id)}')">🗑️ سڕینەوە</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('')
+    : '<div class="muted small-txt">هێشتا هیچ نۆتیفیکەیشنێک نەنێردراوە</div>';
+}
+
+async function executeAdminNotificationSend({ aud, targetUserId, title, body }) {
+  const isSingle = aud === 'single';
+  let targets = [];
+  if (isSingle) {
+    const u = users.find((x) => x.id === targetUserId);
+    targets = u ? [u] : [];
+  } else {
+    const now = Date.now();
+    targets = users.filter((u) => {
+      if (aud === 'ios') return u.platform === 'ios';
+      if (aud === 'android') return u.platform === 'android';
+      if (aud === 'pro') return Boolean(u.planExpiresAt && new Date(u.planExpiresAt).getTime() > now);
+      if (aud === 'free') return !(u.planExpiresAt && new Date(u.planExpiresAt).getTime() > now);
+      return true;
+    });
+  }
+  if (!targets.length) {
+    showToast(isSingle ? 'بەکارهێنەری دیاریکراو نەدۆزرایەوە' : 'هیچ بەکارهێنەرێک لەم گرووپەدا نییە', true);
+    return null;
+  }
+
+  const nowIso = new Date().toISOString();
+  const notifId = isSingle ? `private_${targets[0].id}_${Date.now()}` : `broadcast_${Date.now()}`;
+  const seenTokens = new Set();
+  const messages = [];
+  for (const u of targets) {
+    if (!u.expoPushToken || !u.expoPushToken.startsWith('ExponentPushToken[')) continue;
+    if (seenTokens.has(u.expoPushToken)) continue;
+    seenTokens.add(u.expoPushToken);
+    messages.push({
+      to: u.expoPushToken,
+      sound: 'default',
+      title,
+      body,
+      channelId: 'admin_alerts',
+      priority: 'high',
+      data: isSingle
+        ? { notifId, isPrivate: true, targetUserId: u.id }
+        : { notifId, isBroadcast: true },
+    });
+  }
+
+  let pushRes = { ok: true, total: messages.length, sent: 0, errors: 0, details: [] };
+  if (messages.length > 0) {
+    const resp = await fetch(PUSH_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages }),
+    });
+    pushRes = await resp.json().catch(() => pushRes);
+  }
+
+  for (let i = 0; i < targets.length; i += 10) {
+    await Promise.all(
+      targets.slice(i, i + 10).map((u) =>
+        patchFirestore(`users/${u.id}`, {
+          adminNotifId: notifId,
+          adminNotifTitle: title,
+          adminNotifBody: body,
+          adminNotifAt: nowIso,
+        }).catch(() => {})
+      )
+    );
+  }
+
+  const histRecord = {
+    id: notifId,
+    title,
+    body,
+    audience: aud,
+    targetUserId: isSingle ? targets[0].id : '',
+    targetUserName: isSingle ? targets[0].fullName : '',
+    sentPushCount: pushRes.sent || 0,
+    targetCount: targets.length,
+    errors: pushRes.errors || 0,
+    errorDetail: pushRes.details?.[0] ? JSON.stringify(pushRes.details[0]).slice(0, 220) : '',
+    createdAt: nowIso,
+  };
+  await patchFirestore(`admin_notifications/${notifId}`, histRecord).catch(() => {});
+  adminNotifHistory.unshift(histRecord);
+  renderAdminNotifHistory();
+
+  return { isSingle, targets, pushRes, histRecord };
+}
+
+window.replayAdminNotification = async (id) => {
+  const item = adminNotifHistory.find((x) => x.id === id);
+  if (!item) return;
+  try {
+    const result = await executeAdminNotificationSend({
+      aud: item.audience,
+      targetUserId: item.targetUserId,
+      title: item.title,
+      body: item.body,
+    });
+    if (result) {
+      showToast(`🔁 نۆتیفیکەیشن دووبارە نێردرایەوە (${result.pushRes.sent || 0} Push)`);
+    }
+  } catch {
+    showToast('کێشە لە دووبارە ناردنەوەدا ڕوویدا', true);
+  }
+};
+
+window.deleteAdminNotification = async (id) => {
+  await deleteFirestore(`admin_notifications/${id}`).catch(() => {});
+  adminNotifHistory = adminNotifHistory.filter((x) => x.id !== id);
+  renderAdminNotifHistory();
+  showToast('تۆماری نۆتیفیکەیشن سڕایەوە');
+};
+
 if (el('sendBroadcastPushBtn')) {
   el('sendBroadcastPushBtn').onclick = async () => {
     const aud = el('broadcastAudience')?.value || 'all';
@@ -1182,69 +1376,25 @@ if (el('sendBroadcastPushBtn')) {
       showToast('تکایە ناوەڕۆکی پەیامەکە بنووسە', true);
       return;
     }
-    const targets = getBroadcastTargets();
-    if (!targets.length) {
-      showToast(isSingle ? 'تکایە بەکارهێنەرێک هەڵبژێرە' : 'هیچ بەکارهێنەرێک لەم گرووپەدا نییە', true);
-      return;
-    }
+    const targetUserId = el('broadcastTargetUserId')?.value || '';
     const btn = el('sendBroadcastPushBtn');
     const resEl = el('broadcastPushResult');
     btn.disabled = true;
     btn.textContent = 'خەریکی ناردنە...';
     if (resEl) resEl.textContent = '';
 
-    const nowIso = new Date().toISOString();
-    const notifId = isSingle ? `private_${targets[0].id}_${Date.now()}` : `broadcast_${Date.now()}`;
-    const seenTokens = new Set();
-    const messages = [];
-    for (const u of targets) {
-      if (!u.expoPushToken || !u.expoPushToken.startsWith('ExponentPushToken[')) continue;
-      if (seenTokens.has(u.expoPushToken)) continue;
-      seenTokens.add(u.expoPushToken);
-      messages.push({
-        to: u.expoPushToken,
-        sound: 'default',
-        title,
-        body,
-        channelId: 'admin_alerts',
-        priority: 'high',
-        data: isSingle
-          ? { notifId, isPrivate: true, targetUserId: u.id }
-          : { notifId, isBroadcast: true },
-      });
-    }
-
     try {
-      let pushRes = { ok: true, total: messages.length, sent: 0, errors: 0, details: [] };
-      if (messages.length > 0) {
-        const resp = await fetch(PUSH_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages }),
-        });
-        pushRes = await resp.json().catch(() => pushRes);
+      const result = await executeAdminNotificationSend({ aud, targetUserId, title, body });
+      if (result) {
+        const { targets, pushRes } = result;
+        const summary = isSingle
+          ? `✅ نێردرا بە تایبەت بۆ ${targets[0].fullName} (${pushRes.sent ? 'Push + ناو ئەپ' : 'تەنها ناو ئەپ'})`
+          : `✅ نێردرا بۆ ${pushRes.sent || 0} مۆبایل (Push) • کۆی گشتی: ${targets.length} هەژمار${
+              pushRes.errors ? ` • هەڵە: ${pushRes.errors}` : ''
+            }`;
+        if (resEl) resEl.textContent = summary;
+        showToast(isSingle ? `🎯 نێردرا بۆ ${targets[0].fullName}` : `📣 نۆتیفیکەیشن نێردرا (${pushRes.sent || 0} Push)`);
       }
-
-      for (let i = 0; i < targets.length; i += 10) {
-        await Promise.all(
-          targets.slice(i, i + 10).map((u) =>
-            patchFirestore(`users/${u.id}`, {
-              adminNotifId: notifId,
-              adminNotifTitle: title,
-              adminNotifBody: body,
-              adminNotifAt: nowIso,
-            }).catch(() => {})
-          )
-        );
-      }
-
-      const summary = isSingle
-        ? `✅ نێردرا بە تایبەت بۆ ${targets[0].fullName} (${pushRes.sent ? 'Push + ناو ئەپ' : 'تەنها ناو ئەپ'})`
-        : `✅ نێردرا بۆ ${pushRes.sent || 0} مۆبایل (Push) • کۆی گشتی: ${targets.length} هەژمار${
-            pushRes.errors ? ` • هەڵە: ${pushRes.errors}` : ''
-          }`;
-      if (resEl) resEl.textContent = summary;
-      showToast(isSingle ? `🎯 نێردرا بۆ ${targets[0].fullName}` : `📣 نۆتیفیکەیشن نێردرا (${pushRes.sent || 0} Push)`);
     } catch (err) {
       if (resEl) resEl.textContent = '❌ کێشە لە ناردندا ڕوویدا';
       showToast('کێشە لە ناردنی نۆتیفیکەیشن ڕوویدا', true);
@@ -1409,7 +1559,7 @@ el('createUserBtn').onclick = async () => {
 if (localStorage.getItem(SESSION_KEY) === 'true') {
   el('loginView').classList.add('hidden');
   el('dashboardView').classList.remove('hidden');
-  Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials(), fetchSurveyConfig(), fetchFeedback()]);
+  Promise.allSettled([fetchGlobalPolicy(), fetchUsers(), fetchTutorials(), fetchSurveyConfig(), fetchFeedback(), fetchAdminNotifications()]);
 }
 
 setInterval(() => {
