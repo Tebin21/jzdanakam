@@ -168,8 +168,10 @@ const MainAppShell: React.FC = () => {
         onClose={() => setSelectedTx(null)}
         onEdit={(tx) => {
           setSelectedTx(null);
-          setEditingTx(tx);
-          setAddOpen(true);
+          setTimeout(() => {
+            setEditingTx(tx);
+            setAddOpen(true);
+          }, 300);
         }}
       />
 

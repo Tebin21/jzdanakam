@@ -192,10 +192,17 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
   }, [transactions, selectedDateKey]);
 
   const stats = useMemo(() => {
-    let total = 0;
-    for (const w of wallets) {
-      total += systemCurrency === 'USD' ? w.balanceUSD : w.balanceIQD;
+    let cashBalance = 0;
+    let paymentsBalance = 0;
+    for (const w of activeWallets) {
+      const val = systemCurrency === 'USD' ? w.balanceUSD : w.balanceIQD;
+      if (w.walletId === 'cash') {
+        cashBalance += val;
+      } else {
+        paymentsBalance += val;
+      }
     }
+    const total = cashBalance + paymentsBalance;
 
     const activeDayKey = selectedDateKey ?? localTodayKey;
     let income = 0;
@@ -217,8 +224,8 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
       }
     }
 
-    return { total, income, expense, owedToMe, iOwe };
-  }, [wallets, transactions, selectedDateKey, localTodayKey, systemCurrency]);
+    return { cashBalance, paymentsBalance, total, income, expense, owedToMe, iOwe };
+  }, [activeWallets, transactions, selectedDateKey, localTodayKey, systemCurrency]);
 
   const rawH = nowTime.getHours();
   const ampm = rawH >= 12 ? 'PM' : 'AM';
@@ -425,7 +432,11 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
         <GlassCard strong style={styles.heroCard}>
           <View style={[styles.heroTopRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
             <Text style={[styles.heroLabel, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
-              {t('totalBalance')}
+              {language === 'ku'
+                ? 'حسابی ناو جزدان (کاش)'
+                : language === 'ar'
+                ? 'رصيد المحفظة (كاش)'
+                : 'Wallet Cash Balance'}
             </Text>
             <View style={[styles.heroIconActions, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
               <Pressable
@@ -452,8 +463,81 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
             </View>
           </View>
           <Text style={[styles.heroIQD, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
-            {formatMoney(stats.total, systemCurrency)}
+            {formatMoney(stats.cashBalance, systemCurrency)}
           </Text>
+
+          {activeWallets.some((w) => w.walletId !== 'cash') && (
+            <View
+              style={[
+                styles.combinedRow,
+                { flexDirection: rtl ? 'row-reverse' : 'row' },
+              ]}
+            >
+              <View
+                style={[
+                  styles.combinedBox,
+                  {
+                    backgroundColor: theme.primarySoft,
+                    borderColor: `${theme.primary}38`,
+                  },
+                ]}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.combinedLabel,
+                    { color: theme.primary, textAlign: rtl ? 'right' : 'left' },
+                  ]}
+                >
+                  {language === 'ku'
+                    ? 'حسابات بە هەموو پەیمێنتەکانەوە'
+                    : language === 'ar'
+                    ? 'الإجمالي مع كل الدفعات'
+                    : 'All Wallets & Payments'}
+                </Text>
+                <Text
+                  style={[
+                    styles.combinedVal,
+                    { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                  ]}
+                >
+                  {formatMoney(stats.total, systemCurrency)}
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.combinedBox,
+                  {
+                    backgroundColor: theme.inputBg,
+                    borderColor: theme.glassBorder,
+                  },
+                ]}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.combinedLabel,
+                    { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
+                  ]}
+                >
+                  {language === 'ku'
+                    ? 'کۆی پەیمێنتەکان'
+                    : language === 'ar'
+                    ? 'مجموع الدفعات'
+                    : 'Payments Total'}
+                </Text>
+                <Text
+                  style={[
+                    styles.combinedVal,
+                    { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                  ]}
+                >
+                  {formatMoney(stats.paymentsBalance, systemCurrency)}
+                </Text>
+              </View>
+            </View>
+          )}
 
           {/* Income / Expense / Debts 2x2 Grid */}
           <View style={styles.miniGrid}>
@@ -735,6 +819,28 @@ const styles = StyleSheet.create({
   heroLabel: { fontFamily: FONTS.bold, fontSize: 13, lineHeight: 20 },
   heroIQD: { fontFamily: FONTS.bold, fontSize: 30, marginTop: 2, lineHeight: 38 },
   heroUSD: { fontFamily: FONTS.bold, fontSize: 15, marginTop: 2, lineHeight: 22 },
+  combinedRow: {
+    gap: 10,
+    marginTop: 12,
+  },
+  combinedBox: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 3,
+  },
+  combinedLabel: {
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  combinedVal: {
+    fontFamily: FONTS.bold,
+    fontSize: 15,
+    lineHeight: 21,
+  },
   miniGrid: {
     gap: 10,
     marginTop: 14,
