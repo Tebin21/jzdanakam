@@ -232,11 +232,22 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
               <Text style={[styles.exportChipText, { color: theme.success }]}>Excel</Text>
             </Pressable>
             <Pressable
-              onPress={() =>
-                exportTransactionsPrintableHtml(filteredTx, t('reportsTitle'), language).catch(() =>
+              onPress={() => {
+                const todayStr = new Date().toISOString().slice(0, 10);
+                const periodLabel =
+                  range === 'today'
+                    ? `${t('rangeToday')} (${todayStr})`
+                    : range === 'week'
+                    ? t('rangeWeek')
+                    : range === 'month'
+                    ? t('rangeMonth')
+                    : range === 'custom'
+                    ? `${customFrom || '...'} → ${customTo || '...'}`
+                    : t('rangeAll');
+                exportTransactionsPrintableHtml(filteredTx, t('reportsTitle'), language, periodLabel).catch(() =>
                   Alert.alert(t('reportsTitle'), t('syncError'))
-                )
-              }
+                );
+              }}
               style={[
                 styles.exportChip,
                 { backgroundColor: theme.primarySoft, borderColor: theme.primary + '55' },

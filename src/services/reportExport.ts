@@ -55,6 +55,28 @@ async function writeAndShare(filename: string, content: string, mimeType: string
   }
 }
 
+async function generateAndSharePdf(html: string, pdfFilename: string): Promise<void> {
+  const canShare = await Sharing.isAvailableAsync();
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Print = require('expo-print') as typeof import('expo-print');
+    if (Print && typeof Print.printToFileAsync === 'function') {
+      const { uri } = await Print.printToFileAsync({ html });
+      if (uri && canShare) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'application/pdf',
+          UTI: 'com.adobe.pdf',
+          dialogTitle: pdfFilename,
+        });
+        return;
+      }
+    }
+  } catch {
+    // Fallback to HTML share if running in an older binary without expo-print
+  }
+  await writeAndShare(pdfFilename.replace(/\.pdf$/i, '.html'), html, 'text/html');
+}
+
 export async function exportTransactionsExcelCsv(
   transactions: Transaction[],
   filename = `jzdanakam_report_${new Date().toISOString().slice(0, 10)}.csv`,
@@ -91,17 +113,26 @@ export async function exportTransactionsExcelCsv(
 export async function exportTransactionsPrintableHtml(
   transactions: Transaction[],
   reportTitle: string,
-  lang: Language = 'ku'
+  lang: Language = 'ku',
+  periodLabel?: string
 ): Promise<void> {
   const rtl = lang !== 'en';
-  let totalIncome = 0;
-  let totalExpense = 0;
+  let totalIncomeIQD = 0;
+  let totalExpenseIQD = 0;
+  let totalIncomeUSD = 0;
+  let totalExpenseUSD = 0;
   for (const tx of transactions) {
-    if (tx.currency !== 'IQD') continue;
-    if (tx.type === 'income') totalIncome += tx.amount;
-    if (tx.type === 'expense') totalExpense += tx.amount;
+    if (tx.currency === 'USD') {
+      if (tx.type === 'income') totalIncomeUSD += tx.amount;
+      if (tx.type === 'expense') totalExpenseUSD += tx.amount;
+    } else {
+      if (tx.type === 'income') totalIncomeIQD += tx.amount;
+      if (tx.type === 'expense') totalExpenseIQD += tx.amount;
+    }
   }
-  const net = totalIncome - totalExpense;
+  const netIQD = totalIncomeIQD - totalExpenseIQD;
+  const netUSD = totalIncomeUSD - totalExpenseUSD;
+  const hasUsd = totalIncomeUSD > 0 || totalExpenseUSD > 0;
 
   const L =
     lang === 'ar'
@@ -114,6 +145,7 @@ export async function exportTransactionsPrintableHtml(
           title: 'العنوان',
           wallet: 'المحفظة',
           amount: 'المبلغ',
+          empty: 'لا توجد معاملات في هذه الفترة',
           brand: 'تطبيق جزداناكەم • التقرير المالي',
         }
       : lang === 'en'
@@ -126,6 +158,7 @@ export async function exportTransactionsPrintableHtml(
           title: 'Title',
           wallet: 'Wallet',
           amount: 'Amount',
+          empty: 'No transactions found in this period',
           brand: 'Jzdanakam • Financial Report',
         }
       : {
@@ -137,43 +170,62 @@ export async function exportTransactionsPrintableHtml(
           title: 'ناونیشان',
           wallet: 'جزدان',
           amount: 'بڕ',
+          empty: 'هیچ مامەڵەیەک لەم ماوەیەدا تۆمار نەکراوە',
           brand: 'ئەپی جزدانەکەم • ڕاپۆرتی دارایی',
         };
 
-  const rowsHtml = transactions
-    .map((tx) => {
-      const badgeCls =
-        tx.type === 'income'
-          ? 'badge-inc'
-          : tx.type === 'expense'
-          ? 'badge-exp'
-          : 'badge-neu';
-      return `
+  const rowsHtml = transactions.length
+    ? transactions
+        .map((tx) => {
+          const badgeCls =
+            tx.type === 'income'
+              ? 'badge-inc'
+              : tx.type === 'expense'
+              ? 'badge-exp'
+              : 'badge-neu';
+          const detailParts = [tx.personName, tx.note].filter(Boolean).join(' • ');
+          return `
       <tr>
-        <td class="nowrap">${escHtml(tx.createdAt.slice(0, 10))}</td>
+        <td class="nowrap">${escHtml(tx.createdAt.slice(0, 16).replace('T', ' '))}</td>
         <td><span class="badge ${badgeCls}">${escHtml(getTypeLabel(tx.type, lang))}</span></td>
-        <td>${escHtml(tx.title)}</td>
+        <td>
+          <div><b>${escHtml(tx.title)}</b></div>
+          ${detailParts ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${escHtml(detailParts)}</div>` : ''}
+        </td>
         <td>${escHtml(getWalletLabel(tx.walletId, lang))}</td>
         <td class="nowrap num"><b>${tx.amount.toLocaleString('en-US')}</b> ${escHtml(tx.currency)}</td>
       </tr>`;
-    })
-    .join('');
+        })
+        .join('')
+    : `<tr><td colspan="5" style="text-align:center;color:#64748b;padding:24px;">${escHtml(L.empty)}</td></tr>`;
 
   const html = buildStyledHtmlDocument({
     lang,
     rtl,
     title: reportTitle,
-    subtitle: `${new Date().toISOString().slice(0, 10)} • ${L.brand}`,
+    subtitle: `${periodLabel ? `${periodLabel} • ` : ''}${L.brand}`,
     summaryHtml: `
-      <div class="stat-card inc"><div class="stat-lbl">${escHtml(L.income)}</div><div class="stat-val">${totalIncome.toLocaleString('en-US')} IQD</div></div>
-      <div class="stat-card exp"><div class="stat-lbl">${escHtml(L.expense)}</div><div class="stat-val">${totalExpense.toLocaleString('en-US')} IQD</div></div>
-      <div class="stat-card net"><div class="stat-lbl">${escHtml(L.net)}</div><div class="stat-val">${net.toLocaleString('en-US')} IQD</div></div>
+      <div class="stat-card inc">
+        <div class="stat-lbl">${escHtml(L.income)}</div>
+        <div class="stat-val">${totalIncomeIQD.toLocaleString('en-US')} IQD</div>
+        ${hasUsd ? `<div class="stat-sub">$${totalIncomeUSD.toLocaleString('en-US')} USD</div>` : ''}
+      </div>
+      <div class="stat-card exp">
+        <div class="stat-lbl">${escHtml(L.expense)}</div>
+        <div class="stat-val">${totalExpenseIQD.toLocaleString('en-US')} IQD</div>
+        ${hasUsd ? `<div class="stat-sub">$${totalExpenseUSD.toLocaleString('en-US')} USD</div>` : ''}
+      </div>
+      <div class="stat-card net">
+        <div class="stat-lbl">${escHtml(L.net)}</div>
+        <div class="stat-val">${netIQD.toLocaleString('en-US')} IQD</div>
+        ${hasUsd ? `<div class="stat-sub">$${netUSD.toLocaleString('en-US')} USD</div>` : ''}
+      </div>
     `,
     tableHeadHtml: `<tr><th>${escHtml(L.date)}</th><th>${escHtml(L.type)}</th><th>${escHtml(L.title)}</th><th>${escHtml(L.wallet)}</th><th>${escHtml(L.amount)}</th></tr>`,
     tableBodyHtml: rowsHtml,
   });
 
-  await writeAndShare(`jzdanakam_report_${new Date().toISOString().slice(0, 10)}.html`, html, 'text/html');
+  await generateAndSharePdf(html, `jzdanakam_report_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
 export async function exportDebtsExcelCsv(
@@ -294,7 +346,7 @@ export async function exportDebtsPrintableHtml(
     tableBodyHtml: rowsHtml,
   });
 
-  await writeAndShare(`jzdanakam_debts_${new Date().toISOString().slice(0, 10)}.html`, html, 'text/html');
+  await generateAndSharePdf(html, `jzdanakam_debts_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
 function buildStyledHtmlDocument(opts: {
@@ -347,17 +399,20 @@ function buildStyledHtmlDocument(opts: {
   h1 { margin: 0; font-size: 22px; font-weight: 700; color: #0f172a; }
   .sub { margin-top: 4px; font-size: 13px; color: #64748b; }
   .stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 12px;
     margin: 18px 0;
   }
   .stat-card {
+    flex: 1;
+    min-width: 150px;
     padding: 14px 16px;
     border-radius: 14px;
     border: 1px solid #e2e8f0;
     background: #f8fafc;
   }
+  .stat-sub { font-size: 12px; font-weight: 600; color: #475569; margin-top: 3px; }
   .stat-card.inc { background: #ecfdf5; border-color: #a7f3d0; }
   .stat-card.exp { background: #fef2f2; border-color: #fecaca; }
   .stat-card.net { background: #eff6ff; border-color: #bfdbfe; }
