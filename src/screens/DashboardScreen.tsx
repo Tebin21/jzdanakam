@@ -652,14 +652,17 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                       <View
                         style={{
                           flex: 1,
+                          minWidth: 0,
                           alignItems: rtl ? 'flex-end' : 'flex-start',
                         }}
                       >
                         <Text
                           numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.62}
                           style={[
                             styles.paymentAmount,
-                            { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                            { color: theme.text, textAlign: rtl ? 'right' : 'left', width: '100%' },
                           ]}
                         >
                           {formatMoney(
