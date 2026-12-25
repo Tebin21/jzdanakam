@@ -221,10 +221,15 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   const walletList: WalletId[] = React.useMemo(() => {
     const base = [...enabledWallets];
+    for (const w of wallets) {
+      if ((w.balanceIQD !== 0 || w.balanceUSD !== 0) && !base.includes(w.walletId)) {
+        base.push(w.walletId);
+      }
+    }
     if (initialWallet && !base.includes(initialWallet)) base.push(initialWallet);
     if (editTransaction?.walletId && !base.includes(editTransaction.walletId)) base.push(editTransaction.walletId);
     return base;
-  }, [enabledWallets, initialWallet, editTransaction?.walletId]);
+  }, [enabledWallets, wallets, initialWallet, editTransaction?.walletId]);
   const showWalletSelector = walletList.length > 1;
 
   return (
@@ -722,6 +727,40 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 </View>
               )}
             </GlassCard>
+
+            {/* Clear Expense Source Banner */}
+            {type === 'expense' && (() => {
+              const selMeta = WALLET_META[walletId];
+              const selWallet = wallets.find((x) => x.walletId === walletId);
+              const selBal = selWallet ? (currency === 'USD' ? selWallet.balanceUSD : selWallet.balanceIQD) : 0;
+              return (
+                <View
+                  style={{
+                    flexDirection: rtl ? 'row-reverse' : 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingHorizontal: 14,
+                    paddingVertical: 10,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: `${selMeta.accent}55`,
+                    backgroundColor: `${selMeta.accent}18`,
+                    marginBottom: 10,
+                  }}
+                >
+                  <Text style={{ fontFamily: FONTS.bold, fontSize: 12.5, color: selMeta.accent }}>
+                    {language === 'ku'
+                      ? `💸 خەرجکردن لە: ${t(walletId)}`
+                      : language === 'ar'
+                      ? `💸 الصرف من: ${t(walletId)}`
+                      : `💸 Deducting from: ${t(walletId)}`}
+                  </Text>
+                  <Text style={{ fontFamily: FONTS.bold, fontSize: 12.5, color: theme.text }}>
+                    {formatMoney(selBal, currency)}
+                  </Text>
+                </View>
+              );
+            })()}
 
             {/* Save Button */}
             <Pressable onPress={handleSave} disabled={saving} style={styles.saveWrap}>
