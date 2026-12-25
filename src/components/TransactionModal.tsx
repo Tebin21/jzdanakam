@@ -501,25 +501,28 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                             resizeMode="cover"
                           />
                         ) : (
-                          <Banknote size={22} color={active ? meta.accent : theme.textSecondary} />
+                          <Banknote size={28} color={active ? meta.accent : theme.textSecondary} />
                         )}
                         <Text
                           numberOfLines={1}
                           style={{
                             fontFamily: FONTS.bold,
-                            fontSize: 10.5,
+                            fontSize: 13,
                             color: active ? theme.text : theme.textSecondary,
-                            marginTop: 3,
+                            marginTop: 5,
                           }}
                         >
                           {t(wid)}
                         </Text>
                         <Text
                           numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.85}
                           style={{
-                            fontFamily: FONTS.regular,
-                            fontSize: 9.5,
-                            color: active ? meta.accent : theme.textMuted,
+                            fontFamily: FONTS.bold,
+                            fontSize: 12.5,
+                            color: active ? meta.accent : theme.textSecondary,
+                            marginTop: 2,
                           }}
                         >
                           {formatMoney(wBal, currency)}
@@ -1058,20 +1061,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   walletLogoBtn: {
-    minWidth: '18%',
+    minWidth: '30%',
     flexGrow: 1,
-    minHeight: 74,
-    borderRadius: 16,
+    minHeight: 92,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    paddingVertical: 6,
-    paddingHorizontal: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
   },
   walletLogoImg: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
+    width: 38,
+    height: 38,
+    borderRadius: 11,
   },
   availableCashRow: {
     alignItems: 'center',
