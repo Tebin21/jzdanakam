@@ -484,9 +484,11 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
               >
                 <Text
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
                   style={[
                     styles.combinedLabel,
-                    { color: theme.primary, textAlign: rtl ? 'right' : 'left' },
+                    { color: theme.primary, textAlign: 'center' },
                   ]}
                 >
                   {language === 'ku'
@@ -498,7 +500,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                 <Text
                   style={[
                     styles.combinedVal,
-                    { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                    { color: theme.text, textAlign: 'center' },
                   ]}
                 >
                   {formatMoney(stats.total, systemCurrency)}
@@ -516,9 +518,11 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
               >
                 <Text
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
                   style={[
                     styles.combinedLabel,
-                    { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' },
+                    { color: theme.textSecondary, textAlign: 'center' },
                   ]}
                 >
                   {language === 'ku'
@@ -530,7 +534,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                 <Text
                   style={[
                     styles.combinedVal,
-                    { color: theme.text, textAlign: rtl ? 'right' : 'left' },
+                    { color: theme.text, textAlign: 'center' },
                   ]}
                 >
                   {formatMoney(stats.paymentsBalance, systemCurrency)}
@@ -547,7 +551,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                   <ArrowDownLeft size={15} color={theme.success} />
                   <Text style={[styles.miniLabel, { color: theme.success }]}>{t('income')}</Text>
                 </View>
-                <Text style={[styles.miniVal, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                <Text style={[styles.miniVal, { color: theme.text, textAlign: 'center' }]}>
                   {formatMoney(stats.income, systemCurrency)}
                 </Text>
               </View>
@@ -557,7 +561,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                   <ArrowUpRight size={15} color={theme.danger} />
                   <Text style={[styles.miniLabel, { color: theme.danger }]}>{t('expense')}</Text>
                 </View>
-                <Text style={[styles.miniVal, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                <Text style={[styles.miniVal, { color: theme.text, textAlign: 'center' }]}>
                   {formatMoney(stats.expense, systemCurrency)}
                 </Text>
               </View>
@@ -569,7 +573,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                   <HandCoins size={15} color={theme.warning} />
                   <Text style={[styles.miniLabel, { color: theme.warning }]}>{t('owedToMe')}</Text>
                 </View>
-                <Text style={[styles.miniVal, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                <Text style={[styles.miniVal, { color: theme.text, textAlign: 'center' }]}>
                   {formatMoney(stats.owedToMe, systemCurrency)}
                 </Text>
               </View>
@@ -579,7 +583,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                   <HandCoins size={15} color={theme.info} />
                   <Text style={[styles.miniLabel, { color: theme.info }]}>{t('iOwe')}</Text>
                 </View>
-                <Text style={[styles.miniVal, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+                <Text style={[styles.miniVal, { color: theme.text, textAlign: 'center' }]}>
                   {formatMoney(stats.iOwe, systemCurrency)}
                 </Text>
               </View>
@@ -829,6 +833,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 3,
   },
   combinedLabel: {
@@ -852,9 +858,11 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 16,
     padding: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
   },
-  miniHeader: { alignItems: 'center', gap: 5 },
+  miniHeader: { alignItems: 'center', justifyContent: 'center', gap: 5 },
   miniLabel: { fontFamily: FONTS.bold, fontSize: 12, lineHeight: 18 },
   miniVal: { fontFamily: FONTS.bold, fontSize: 15, lineHeight: 22 },
   sectionHead: {
