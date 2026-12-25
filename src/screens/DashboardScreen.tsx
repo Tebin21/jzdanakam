@@ -607,11 +607,18 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                 { flexDirection: rtl ? 'row-reverse' : 'row' },
               ]}
             >
-              {activeWallets.map((w, idx) => {
-                const meta = WALLET_META[w.walletId];
-                const logoSource = WALLET_LOGOS[w.walletId];
-                const isLastOddMobile = !isTablet && activeWallets.length % 2 === 1 && idx === activeWallets.length - 1;
-                return (
+              {(() => {
+                const ordered = [...activeWallets];
+                const cashIdx = ordered.findIndex((x) => x.walletId === 'cash');
+                const fibIdx = ordered.findIndex((x) => x.walletId === 'fib');
+                if (cashIdx !== -1 && fibIdx !== -1) {
+                  [ordered[cashIdx], ordered[fibIdx]] = [ordered[fibIdx], ordered[cashIdx]];
+                }
+                return ordered.map((w, idx) => {
+                  const meta = WALLET_META[w.walletId];
+                  const logoSource = WALLET_LOGOS[w.walletId];
+                  const isLastOddMobile = !isTablet && ordered.length % 2 === 1 && idx === ordered.length - 1;
+                  return (
                   <Pressable
                     key={w.walletId}
                     onPress={() => onOpenAdd('expense', w.walletId)}
@@ -673,8 +680,9 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                       </View>
                     </View>
                   </Pressable>
-                );
-              })}
+                  );
+                });
+              })()}
             </View>
           </GlassCard>
         )}
