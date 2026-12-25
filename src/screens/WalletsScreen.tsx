@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowLeftRight, Banknote, Plus } from 'lucide-react-native';
+import { ArrowLeftRight, Banknote, Minus, Plus } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, ResponsiveContainer } from '../components/LiquidGlass';
 import { TransactionRow } from '../components/TransactionRow';
@@ -73,12 +73,20 @@ export const WalletsScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx }) => {
                         <Banknote size={18} color="#FFFFFF" />
                       </View>
                     )}
-                    <Pressable
-                      onPress={() => onOpenAdd('income', w.walletId)}
-                      style={styles.plusCircle}
-                    >
-                      <Plus size={16} color="#FFFFFF" />
-                    </Pressable>
+                    <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
+                      <Pressable
+                        onPress={() => onOpenAdd('expense', w.walletId)}
+                        style={[styles.plusCircle, { backgroundColor: 'rgba(239,68,68,0.34)' }]}
+                      >
+                        <Minus size={15} color="#FFFFFF" />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => onOpenAdd('income', w.walletId)}
+                        style={styles.plusCircle}
+                      >
+                        <Plus size={16} color="#FFFFFF" />
+                      </Pressable>
+                    </View>
                   </View>
 
                   <Text style={[styles.balanceIQD, { textAlign: rtl ? 'right' : 'left' }]}>

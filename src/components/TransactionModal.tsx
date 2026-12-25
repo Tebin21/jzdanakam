@@ -93,7 +93,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         setPhotoUri(editTransaction.photoUri ?? null);
       } else {
         setType(!hasMultipleWallets && initialType === 'transfer' ? 'expense' : initialType);
-        setWalletId(enabledWallets.includes(initialWallet) ? initialWallet : enabledWallets[0] ?? 'cash');
+        setWalletId(initialWallet || enabledWallets[0] || 'cash');
         setAmountText('');
         setTitle('');
         setPersonName('');
@@ -219,7 +219,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     { id: 'debt_taken', label: t('typeDebtTaken'), color: theme.info },
   ];
 
-  const walletList: WalletId[] = enabledWallets;
+  const walletList: WalletId[] = React.useMemo(() => {
+    const base = [...enabledWallets];
+    if (initialWallet && !base.includes(initialWallet)) base.push(initialWallet);
+    if (editTransaction?.walletId && !base.includes(editTransaction.walletId)) base.push(editTransaction.walletId);
+    return base;
+  }, [enabledWallets, initialWallet, editTransaction?.walletId]);
+  const showWalletSelector = walletList.length > 1;
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={resetAndClose}>
@@ -448,16 +454,26 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               )}
             </GlassCard>
 
-            {/* Wallet Selector (Shown only when multiple wallets enabled; otherwise show Available Cash Now) */}
-            {hasMultipleWallets ? (
+            {/* Wallet Selector (Shown when multiple wallets available; otherwise show Available Cash Now) */}
+            {showWalletSelector ? (
               <GlassCard style={styles.sectionCard}>
                 <Text style={[styles.label, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
-                  {type === 'transfer' ? t('fromWallet') : t('wallet')}
+                  {type === 'transfer'
+                    ? t('fromWallet')
+                    : type === 'expense'
+                    ? language === 'ku'
+                      ? 'لە کام پەیمێنت یان جزدان خەرج بکرێت؟'
+                      : language === 'ar'
+                      ? 'الصرف من أي محفظة أو طريقة دفع؟'
+                      : 'Deduct expense from'
+                    : t('wallet')}
                 </Text>
-                <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row', flexWrap: 'wrap' }]}>
                   {walletList.map((wid) => {
                     const meta = WALLET_META[wid];
                     const logoSource = WALLET_LOGOS[wid];
+                    const wObj = wallets.find((x) => x.walletId === wid);
+                    const wBal = wObj ? (currency === 'USD' ? wObj.balanceUSD : wObj.balanceIQD) : 0;
                     const active = walletId === wid;
                     return (
                       <Pressable
@@ -469,7 +485,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                             borderColor: active ? meta.accent : theme.glassBorder,
                             borderWidth: active ? 2.5 : 1,
                             backgroundColor: active ? `${meta.accent}24` : theme.inputBg,
-                            transform: [{ scale: active ? 1.04 : 1 }],
+                            transform: [{ scale: active ? 1.03 : 1 }],
                           },
                         ]}
                       >
@@ -480,8 +496,29 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                             resizeMode="cover"
                           />
                         ) : (
-                          <Banknote size={24} color={active ? meta.accent : theme.textSecondary} />
+                          <Banknote size={22} color={active ? meta.accent : theme.textSecondary} />
                         )}
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            fontFamily: FONTS.bold,
+                            fontSize: 10.5,
+                            color: active ? theme.text : theme.textSecondary,
+                            marginTop: 3,
+                          }}
+                        >
+                          {t(wid)}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            fontFamily: FONTS.regular,
+                            fontSize: 9.5,
+                            color: active ? meta.accent : theme.textMuted,
+                          }}
+                        >
+                          {formatMoney(wBal, currency)}
+                        </Text>
                       </Pressable>
                     );
                   })}
@@ -982,18 +1019,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   walletLogoBtn: {
-    flex: 1,
-    height: 54,
+    minWidth: '18%',
+    flexGrow: 1,
+    minHeight: 74,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    padding: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
   },
   walletLogoImg: {
-    width: 40,
-    height: 40,
-    borderRadius: 11,
+    width: 30,
+    height: 30,
+    borderRadius: 9,
   },
   availableCashRow: {
     alignItems: 'center',
