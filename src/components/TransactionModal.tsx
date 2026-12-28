@@ -228,8 +228,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     }
     if (initialWallet && !base.includes(initialWallet)) base.push(initialWallet);
     if (editTransaction?.walletId && !base.includes(editTransaction.walletId)) base.push(editTransaction.walletId);
+    if (editTransaction?.toWalletId && !base.includes(editTransaction.toWalletId)) base.push(editTransaction.toWalletId);
     return base;
-  }, [enabledWallets, wallets, initialWallet, editTransaction?.walletId]);
+  }, [enabledWallets, wallets, initialWallet, editTransaction]);
   const showWalletSelector = walletList.length > 1;
 
   return (
@@ -299,7 +300,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   return (
                     <Pressable
                       key={item.id}
-                      onPress={() => setType(item.id)}
+                      onPress={() => {
+                        setType(item.id);
+                        if (item.id === 'transfer' && walletId === toWalletId) {
+                          const alt = walletList.find((x) => x !== walletId);
+                          if (alt) setToWalletId(alt);
+                        }
+                      }}
                       style={[
                         styles.typeChip,
                         {

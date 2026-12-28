@@ -60,7 +60,9 @@ export const TransactionRow: React.FC<Props> = ({ item, onPress }) => {
           <View style={[styles.subRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
             <View style={[styles.walletTag, { backgroundColor: `${walletMeta.accent}22` }]}>
               <Text style={[styles.walletTagText, { color: walletMeta.accent }]}>
-                {t(item.walletId)}
+                {item.type === 'transfer' && item.toWalletId
+                  ? `${t(item.walletId)} ${rtl ? '←' : '→'} ${t(item.toWalletId)}`
+                  : t(item.walletId)}
               </Text>
             </View>
             {!!item.personName && (

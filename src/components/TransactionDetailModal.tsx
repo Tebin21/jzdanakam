@@ -74,12 +74,24 @@ export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose, 
               {formatMoney(transaction.amount, transaction.currency)}
             </Text>
 
-            <View style={[styles.metaRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <View style={[styles.metaRow, { flexDirection: rtl ? 'row-reverse' : 'row', gap: 8, alignItems: 'center' }]}>
               <View style={[styles.badge, { backgroundColor: `${walletMeta.accent}24` }]}>
                 <Text style={{ color: walletMeta.accent, fontFamily: FONTS.bold, fontSize: 12 }}>
                   {t(transaction.walletId)}
                 </Text>
               </View>
+              {transaction.type === 'transfer' && !!transaction.toWalletId && (
+                <>
+                  <Text style={{ color: theme.textMuted, fontFamily: FONTS.bold, fontSize: 13 }}>
+                    {rtl ? '←' : '→'}
+                  </Text>
+                  <View style={[styles.badge, { backgroundColor: `${WALLET_META[transaction.toWalletId].accent}24` }]}>
+                    <Text style={{ color: WALLET_META[transaction.toWalletId].accent, fontFamily: FONTS.bold, fontSize: 12 }}>
+                      {t(transaction.toWalletId)}
+                    </Text>
+                  </View>
+                </>
+              )}
             </View>
 
             <View style={styles.timeBox}>
