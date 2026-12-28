@@ -630,8 +630,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await recordDebtPayment(user.id, transactionId, amount);
       await loadUserData(user.id);
       setDriveDirty(true);
+      syncCurrentUserToCloud(user.id);
     },
-    [user, loadUserData]
+    [user, loadUserData, syncCurrentUserToCloud]
   );
 
   const removeTransaction = useCallback(
@@ -640,8 +641,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await deleteTransaction(user.id, transactionId);
       await loadUserData(user.id);
       setDriveDirty(true);
+      syncCurrentUserToCloud(user.id);
     },
-    [user, loadUserData]
+    [user, loadUserData, syncCurrentUserToCloud]
   );
 
   const editRecord = useCallback(

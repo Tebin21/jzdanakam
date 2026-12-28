@@ -483,7 +483,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     return (
                       <Pressable
                         key={wid}
-                        onPress={() => setWalletId(wid)}
+                        onPress={() => {
+                          setWalletId(wid);
+                          if (type === 'transfer' && wid === toWalletId) {
+                            const alt = walletList.find((x) => x !== wid);
+                            if (alt) setToWalletId(alt);
+                          }
+                        }}
                         style={[
                           styles.walletLogoBtn,
                           {
@@ -542,22 +548,27 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     >
                       {t('toWallet')}
                     </Text>
-                    <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                    <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row', flexWrap: 'wrap' }]}>
                       {walletList.map((wid) => {
                         const meta = WALLET_META[wid];
                         const logoSource = WALLET_LOGOS[wid];
+                        const wObj = wallets.find((x) => x.walletId === wid);
+                        const wBal = wObj ? (currency === 'USD' ? wObj.balanceUSD : wObj.balanceIQD) : 0;
                         const active = toWalletId === wid;
+                        const sameAsSource = wid === walletId;
                         return (
                           <Pressable
                             key={wid}
-                            onPress={() => setToWalletId(wid)}
+                            disabled={sameAsSource}
+                            onPress={() => !sameAsSource && setToWalletId(wid)}
                             style={[
                               styles.walletLogoBtn,
                               {
                                 borderColor: active ? meta.accent : theme.glassBorder,
                                 borderWidth: active ? 2.5 : 1,
                                 backgroundColor: active ? `${meta.accent}24` : theme.inputBg,
-                                transform: [{ scale: active ? 1.04 : 1 }],
+                                opacity: sameAsSource ? 0.32 : 1,
+                                transform: [{ scale: active ? 1.03 : 1 }],
                               },
                             ]}
                           >
@@ -568,8 +579,32 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                                 resizeMode="cover"
                               />
                             ) : (
-                              <Banknote size={24} color={active ? meta.accent : theme.textSecondary} />
+                              <Banknote size={28} color={active ? meta.accent : theme.textSecondary} />
                             )}
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                fontFamily: FONTS.bold,
+                                fontSize: 13,
+                                color: active ? theme.text : theme.textSecondary,
+                                marginTop: 5,
+                              }}
+                            >
+                              {t(wid)}
+                            </Text>
+                            <Text
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.85}
+                              style={{
+                                fontFamily: FONTS.bold,
+                                fontSize: 12.5,
+                                color: active ? meta.accent : theme.textSecondary,
+                                marginTop: 2,
+                              }}
+                            >
+                              {formatMoney(wBal, currency)}
+                            </Text>
                           </Pressable>
                         );
                       })}
@@ -764,6 +799,35 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 </View>
               );
             })()}
+
+            {/* Clear Transfer Banner */}
+            {type === 'transfer' && (
+              <View
+                style={{
+                  flexDirection: rtl ? 'row-reverse' : 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: `${theme.primary}55`,
+                  backgroundColor: theme.primarySoft,
+                  marginBottom: 10,
+                }}
+              >
+                <Text style={{ fontFamily: FONTS.bold, fontSize: 12.5, color: theme.primary }}>
+                  {language === 'ku'
+                    ? `🔄 گواستنەوە: ${t(walletId)} ← ${t(toWalletId)}`
+                    : language === 'ar'
+                    ? `🔄 تحويل: ${t(walletId)} ← ${t(toWalletId)}`
+                    : `🔄 Transfer: ${t(walletId)} → ${t(toWalletId)}`}
+                </Text>
+                <Text style={{ fontFamily: FONTS.bold, fontSize: 12.5, color: theme.text }}>
+                  {amountText ? `${amountText} ${currency}` : currency}
+                </Text>
+              </View>
+            )}
 
             {/* Save Button */}
             <Pressable onPress={handleSave} disabled={saving} style={styles.saveWrap}>
