@@ -78,6 +78,21 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const walletList: WalletId[] = React.useMemo(() => {
+    const base = [...enabledWallets];
+    if (!base.includes('cash')) base.unshift('cash');
+    for (const w of wallets) {
+      if ((w.balanceIQD !== 0 || w.balanceUSD !== 0) && !base.includes(w.walletId)) {
+        base.push(w.walletId);
+      }
+    }
+    if (initialWallet && !base.includes(initialWallet)) base.push(initialWallet);
+    if (editTransaction?.walletId && !base.includes(editTransaction.walletId)) base.push(editTransaction.walletId);
+    if (editTransaction?.toWalletId && !base.includes(editTransaction.toWalletId)) base.push(editTransaction.toWalletId);
+    return base;
+  }, [enabledWallets, wallets, initialWallet, editTransaction]);
+  const showWalletSelector = walletList.length > 1;
+
   useEffect(() => {
     if (!visible) return;
     const timer = setTimeout(() => {
@@ -92,8 +107,15 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         setNote(editTransaction.note || '');
         setPhotoUri(editTransaction.photoUri ?? null);
       } else {
-        setType(!hasMultipleWallets && initialType === 'transfer' ? 'expense' : initialType);
-        setWalletId(initialWallet || enabledWallets[0] || 'cash');
+        const nextType = !showWalletSelector && initialType === 'transfer' ? 'expense' : initialType;
+        const nextFrom = initialWallet || walletList[0] || 'cash';
+        setType(nextType);
+        setWalletId(nextFrom);
+        const fallbackTo =
+          nextFrom !== 'cash'
+            ? 'cash'
+            : walletList.find((w) => w !== nextFrom) ?? 'fastpay';
+        setToWalletId(fallbackTo);
         setAmountText('');
         setTitle('');
         setPersonName('');
@@ -102,7 +124,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [visible, editTransaction, initialType, initialWallet, hasMultipleWallets, enabledWallets]);
+  }, [visible, editTransaction, initialType, initialWallet, showWalletSelector, walletList]);
 
   const resetAndClose = () => {
     setAmountText('');
@@ -209,7 +231,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const topTypes: { id: TransactionType; label: string; color: string }[] = [
     { id: 'expense', label: t('typeExpense'), color: theme.danger },
     { id: 'income', label: t('typeIncome'), color: theme.success },
-    ...(hasMultipleWallets
+    ...(showWalletSelector
       ? [{ id: 'transfer' as TransactionType, label: t('typeTransfer'), color: theme.primary }]
       : []),
   ];
@@ -218,20 +240,6 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     { id: 'debt_given', label: t('typeDebtGiven'), color: theme.warning },
     { id: 'debt_taken', label: t('typeDebtTaken'), color: theme.info },
   ];
-
-  const walletList: WalletId[] = React.useMemo(() => {
-    const base = [...enabledWallets];
-    for (const w of wallets) {
-      if ((w.balanceIQD !== 0 || w.balanceUSD !== 0) && !base.includes(w.walletId)) {
-        base.push(w.walletId);
-      }
-    }
-    if (initialWallet && !base.includes(initialWallet)) base.push(initialWallet);
-    if (editTransaction?.walletId && !base.includes(editTransaction.walletId)) base.push(editTransaction.walletId);
-    if (editTransaction?.toWalletId && !base.includes(editTransaction.toWalletId)) base.push(editTransaction.toWalletId);
-    return base;
-  }, [enabledWallets, wallets, initialWallet, editTransaction]);
-  const showWalletSelector = walletList.length > 1;
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={resetAndClose}>
@@ -547,14 +555,41 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
                 {type === 'transfer' && (
                   <>
-                    <Text
-                      style={[
-                        styles.label,
-                        { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left', marginTop: 14 },
-                      ]}
+                    <View
+                      style={{
+                        flexDirection: rtl ? 'row-reverse' : 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginTop: 14,
+                        marginBottom: 8,
+                      }}
                     >
-                      {t('toWallet')}
-                    </Text>
+                      <Text style={[styles.label, { color: theme.textSecondary, marginBottom: 0 }]}>
+                        {t('toWallet')}
+                      </Text>
+                      <Pressable
+                        onPress={() => {
+                          const prevFrom = walletId;
+                          const prevTo = toWalletId;
+                          if (prevFrom !== prevTo) {
+                            setWalletId(prevTo);
+                            setToWalletId(prevFrom);
+                          }
+                        }}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 10,
+                          backgroundColor: theme.primarySoft,
+                          borderWidth: 1,
+                          borderColor: `${theme.primary}44`,
+                        }}
+                      >
+                        <Text style={{ fontFamily: FONTS.bold, fontSize: 11.5, color: theme.primary }}>
+                          ⇄ {language === 'ku' ? 'ئاڵوگۆڕکردن' : language === 'ar' ? 'تبديل' : 'Swap'}
+                        </Text>
+                      </Pressable>
+                    </View>
                     <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row', flexWrap: 'wrap' }]}>
                       {walletList.map((wid) => {
                         const meta = WALLET_META[wid];
