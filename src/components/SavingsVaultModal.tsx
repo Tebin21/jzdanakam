@@ -12,7 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ArrowDownLeft, ArrowUpRight, Banknote, PiggyBank, Trash2 } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight, Banknote, Landmark, Trash2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground, ModalHeaderBar } from './LiquidGlass';
@@ -39,7 +39,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
     removeSavings,
   } = useApp();
 
-  const [mode, setMode] = useState<'deposit' | 'withdraw'>('deposit');
+  const [mode, setMode] = useState<'deposit' | 'withdraw' | null>(null);
   const [amountText, setAmountText] = useState('');
   const [walletId, setWalletId] = useState<WalletId>('cash');
   const [note, setNote] = useState('');
@@ -110,6 +110,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
   }, [savingsLogs, systemCurrency, historyFilter]);
 
   const handleSubmit = async () => {
+    if (!mode) return;
     const amt = parseFloat(amountText.replace(/,/g, '')) || 0;
     if (amt <= 0) {
       Alert.alert(t('fillAllFields'));
@@ -138,6 +139,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setAmountText('');
       setNote('');
+      setMode(null);
     } finally {
       setSaving(false);
     }
@@ -170,7 +172,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
             <GlassCard strong style={styles.heroCard}>
               <View style={[styles.heroHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                 <View style={[styles.vaultIconBox, { backgroundColor: theme.primarySoft }]}>
-                  <PiggyBank size={26} color={theme.primary} />
+                  <Landmark size={26} color={theme.primary} />
                 </View>
                 <View style={{ flex: 1, alignItems: rtl ? 'flex-end' : 'flex-start' }}>
                   <Text style={{ fontFamily: FONTS.bold, fontSize: 13, color: theme.textSecondary }}>
@@ -214,11 +216,11 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
               </View>
             </GlassCard>
 
-            {/* Deposit / Withdraw Form */}
+            {/* Deposit / Withdraw Form (Collapsible until user taps one) */}
             <GlassCard style={styles.sectionCard}>
-              <View style={[styles.modeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.modeRow, { flexDirection: rtl ? 'row-reverse' : 'row', marginBottom: mode ? 12 : 0 }]}>
                 <Pressable
-                  onPress={() => setMode('deposit')}
+                  onPress={() => setMode((m) => (m === 'deposit' ? null : 'deposit'))}
                   style={[
                     styles.modeBtn,
                     {
@@ -238,7 +240,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                 </Pressable>
 
                 <Pressable
-                  onPress={() => setMode('withdraw')}
+                  onPress={() => setMode((m) => (m === 'withdraw' ? null : 'withdraw'))}
                   style={[
                     styles.modeBtn,
                     {
@@ -257,6 +259,9 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                   </Text>
                 </Pressable>
               </View>
+
+              {mode !== null && (
+                <>
 
               <Text style={[styles.label, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
                 {t('amount')} ({systemCurrency})
@@ -394,6 +399,8 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                     : '↩️ Withdraw to System'}
                 </Text>
               </Pressable>
+                </>
+              )}
             </GlassCard>
 
             {/* Detailed History & Monthly Report */}

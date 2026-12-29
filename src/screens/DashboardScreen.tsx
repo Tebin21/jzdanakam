@@ -20,8 +20,8 @@ import {
   Eye,
   EyeOff,
   HandCoins,
+  Landmark,
   Moon,
-  PiggyBank,
   Sun,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
@@ -295,7 +295,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
               onPress={() => setVaultOpen(true)}
               style={[styles.themeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
             >
-              <PiggyBank size={18} color={theme.primary} />
+              <Landmark size={18} color={theme.primary} />
             </Pressable>
 
             <Pressable
