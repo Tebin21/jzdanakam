@@ -254,14 +254,15 @@ export const TransactionDetailModal: React.FC<Props> = ({
                           key={wid}
                           onPress={() => setPayWalletOverride({ txId: transaction.id, walletId: wid })}
                           style={{
-                            flex: 1,
+                            flex: active ? 1.55 : 1,
                             flexBasis: 0,
                             width: 0,
                             minWidth: 0,
                             borderRadius: 14,
                             borderWidth: active ? 2 : 0,
                             borderColor: active ? meta.accent : 'transparent',
-                            backgroundColor: active ? `${meta.accent}18` : 'transparent',
+                            backgroundColor: active ? `${meta.accent}1C` : 'transparent',
+                            transform: [{ scale: active ? 1.05 : 1 }],
                             alignItems: 'center',
                             justifyContent: 'center',
                             paddingVertical: 6,
@@ -271,11 +272,11 @@ export const TransactionDetailModal: React.FC<Props> = ({
                           {logoSource ? (
                             <Image
                               source={logoSource}
-                              style={{ width: 34, height: 34, borderRadius: 10 }}
+                              style={{ width: active ? 42 : 30, height: active ? 42 : 30, borderRadius: active ? 12 : 9 }}
                               resizeMode="cover"
                             />
                           ) : (
-                            <Banknote size={24} color={active ? meta.accent : theme.textSecondary} />
+                            <Banknote size={active ? 28 : 20} color={active ? meta.accent : theme.textSecondary} />
                           )}
                           <Text
                             numberOfLines={1}
@@ -283,7 +284,7 @@ export const TransactionDetailModal: React.FC<Props> = ({
                             minimumFontScale={0.55}
                             style={{
                               fontFamily: FONTS.bold,
-                              fontSize: 10.5,
+                              fontSize: active ? 13 : 9.5,
                               color: active ? meta.accent : theme.textSecondary,
                               marginTop: 4,
                               textAlign: 'center',
