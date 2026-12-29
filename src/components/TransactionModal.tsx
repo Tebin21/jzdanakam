@@ -38,7 +38,7 @@ const ALL_DEFAULT_CATS = new Set([
   'catOther',
 ]);
 import { LinearGradient } from 'expo-linear-gradient';
-import { Banknote, Camera, Check, ChevronDown, Delete, Image as ImageIcon, Plus, Trash2, X } from 'lucide-react-native';
+import { Banknote, Camera, Check, ChevronDown, Delete, Image as ImageIcon, Percent, Plus, Trash2, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground, ModalHeaderBar } from './LiquidGlass';
@@ -84,6 +84,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   );
   const [amountText, setAmountText] = useState('');
   const [feeText, setFeeText] = useState('');
+  const [feeOpen, setFeeOpen] = useState(false);
   const currency: Currency = systemCurrency;
   const [walletId, setWalletId] = useState<WalletId>(
     enabledWallets.includes(initialWallet) ? initialWallet : enabledWallets[0] ?? 'cash'
@@ -169,6 +170,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             ? String(editTransaction.feeAmount)
             : ''
         );
+        setFeeOpen(Boolean(editTransaction.feeAmount && editTransaction.feeAmount > 0));
         setWalletId(editTransaction.walletId);
         if (editTransaction.toWalletId) setToWalletId(editTransaction.toWalletId);
         setCategory(editTransaction.category || 'catShopping');
@@ -188,6 +190,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         setToWalletId(fallbackTo);
         setAmountText('');
         setFeeText('');
+        setFeeOpen(false);
         setTitle('');
         setPersonName('');
         setNote('');
@@ -200,6 +203,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const resetAndClose = () => {
     setAmountText('');
     setFeeText('');
+    setFeeOpen(false);
     setTitle('');
     setPersonName('');
     setNote('');
@@ -246,7 +250,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       return;
     }
 
-    const showFeeInput = type === 'transfer' || (type === 'income' && walletId !== 'cash');
+    const showFeeInput = feeOpen && (type === 'transfer' || (type === 'income' && walletId !== 'cash'));
     const parsedFee = showFeeInput ? Math.max(0, parseFloat(feeText.replace(/,/g, '')) || 0) : 0;
     if (type === 'income' && parsedFee > parsedAmount) {
       Alert.alert(
@@ -438,9 +442,52 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
             {/* Amount (IQD only) + Inline Custom Touch Numpad */}
             <GlassCard strong style={styles.sectionCard}>
-              <Text style={[styles.label, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
-                {t('amount')}
-              </Text>
+              <View
+                style={{
+                  flexDirection: rtl ? 'row-reverse' : 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 8,
+                }}
+              >
+                <Text style={[styles.label, { color: theme.textSecondary, marginBottom: 0 }]}>
+                  {t('amount')}
+                </Text>
+                {(type === 'transfer' || (type === 'income' && walletId !== 'cash')) && (
+                  <Pressable
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setFeeOpen((prev) => {
+                        if (prev) setFeeText('');
+                        return !prev;
+                      });
+                    }}
+                    style={{
+                      flexDirection: rtl ? 'row-reverse' : 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 11,
+                      borderWidth: 1,
+                      borderColor: feeOpen ? theme.warning : theme.glassBorder,
+                      backgroundColor: feeOpen ? theme.warningSoft : theme.inputBg,
+                    }}
+                  >
+                    <Percent size={13} color={feeOpen ? theme.warning : theme.textSecondary} />
+                    <Text
+                      style={{
+                        fontFamily: FONTS.bold,
+                        fontSize: 12,
+                        color: feeOpen ? theme.warning : theme.textSecondary,
+                      }}
+                    >
+                      {language === 'ku' ? 'عمولە' : language === 'ar' ? 'عمولة' : 'Fee'}
+                      {Number(feeText || 0) > 0 ? `: ${feeText}` : ''}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
               <View style={[styles.amountRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                 <Pressable
                   onPress={() => {
@@ -570,80 +617,71 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   </View>
                 </View>
               )}
-            </GlassCard>
 
-            {/* Optional Commission / Fee for Transfers and Non-Cash Payment Income */}
-            {(type === 'transfer' || (type === 'income' && walletId !== 'cash')) && (
-              <GlassCard style={styles.sectionCard}>
-                <View
-                  style={{
-                    flexDirection: rtl ? 'row-reverse' : 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginBottom: 8,
-                  }}
-                >
-                  <Text style={[styles.label, { color: theme.textSecondary, marginBottom: 0 }]}>
-                    {language === 'ku'
-                      ? 'عمولەی ناردنەکە (ئیختیاری)'
-                      : language === 'ar'
-                      ? 'عمولة التحويل (اختياري)'
-                      : 'Transfer Fee / Commission (Optional)'}
-                  </Text>
-                  <Text style={{ fontFamily: FONTS.bold, fontSize: 11, color: theme.textMuted }}>
-                    {currency}
-                  </Text>
-                </View>
-                <TextInput
-                  value={feeText}
-                  onChangeText={(txt) => setFeeText(txt.replace(/[^0-9.]/g, ''))}
-                  keyboardType="decimal-pad"
-                  placeholder={
-                    language === 'ku'
-                      ? 'ئەگەر عمولە هەیە بینووسە، ئەگەر نییە بە بەتاڵی جێی بهێڵە...'
-                      : language === 'ar'
-                      ? 'أدخل العمولة إن وجدت أو اتركه فارغاً...'
-                      : 'Enter fee if any, or leave empty...'
-                  }
-                  placeholderTextColor={theme.textMuted}
-                  style={[
-                    {
+              {feeOpen && (type === 'transfer' || (type === 'income' && walletId !== 'cash')) && (
+                <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.glassBorder }}>
+                  <View
+                    style={{
+                      flexDirection: rtl ? 'row-reverse' : 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: 6,
+                    }}
+                  >
+                    <Text style={[styles.label, { color: theme.warning, marginBottom: 0 }]}>
+                      {language === 'ku'
+                        ? 'بڕی عمولە'
+                        : language === 'ar'
+                        ? 'مبلغ العمولة'
+                        : 'Commission Amount'}
+                    </Text>
+                    <Text style={{ fontFamily: FONTS.bold, fontSize: 11, color: theme.textMuted }}>
+                      {currency}
+                    </Text>
+                  </View>
+                  <TextInput
+                    value={feeText}
+                    onChangeText={(txt) => setFeeText(txt.replace(/[^0-9.]/g, ''))}
+                    keyboardType="decimal-pad"
+                    placeholder="0"
+                    placeholderTextColor={theme.textMuted}
+                    style={{
                       borderRadius: 14,
                       borderWidth: 1,
                       paddingHorizontal: 14,
-                      paddingVertical: 11,
+                      paddingVertical: 10,
                       fontFamily: FONTS.bold,
-                      fontSize: 15,
+                      fontSize: 16,
                       color: theme.text,
                       backgroundColor: theme.inputBg,
-                      borderColor: theme.glassBorder,
+                      borderColor: `${theme.warning}66`,
                       textAlign: rtl ? 'right' : 'left',
-                    },
-                  ]}
-                />
-                <Text
-                  style={{
-                    fontFamily: FONTS.regular,
-                    fontSize: 11,
-                    color: theme.textMuted,
-                    marginTop: 6,
-                    textAlign: rtl ? 'right' : 'left',
-                  }}
-                >
-                  {type === 'transfer'
-                    ? language === 'ku'
-                      ? `لە باڵانسی ${t(walletId)} لەگەڵ بڕەکە دەردەکرێت.`
+                    }}
+                  />
+                  <Text
+                    style={{
+                      fontFamily: FONTS.regular,
+                      fontSize: 11,
+                      color: theme.textMuted,
+                      marginTop: 5,
+                      textAlign: rtl ? 'right' : 'left',
+                    }}
+                  >
+                    {type === 'transfer'
+                      ? language === 'ku'
+                        ? `لە باڵانسی ${t(walletId)} لەگەڵ بڕەکە دەردەکرێت.`
+                        : language === 'ar'
+                        ? `سيتم خصمها مع المبلغ من ${t(walletId)}.`
+                        : `Deducted along with the amount from ${t(walletId)}.`
+                      : language === 'ku'
+                      ? `لە بڕی گەیشتوو بۆ ${t(walletId)} دەردەکرێت.`
                       : language === 'ar'
-                      ? `سيتم خصمها مع المبلغ من ${t(walletId)}.`
-                      : `Deducted along with the amount from ${t(walletId)}.`
-                    : language === 'ku'
-                    ? `لە بڕی گەیشتوو بۆ ${t(walletId)} دەردەکرێت.`
-                    : language === 'ar'
-                    ? `سيتم خصمها من المبلغ الواصل إلى ${t(walletId)}.`
-                    : `Deducted from the net amount added to ${t(walletId)}.`}
-                </Text>
-              </GlassCard>
-            )}
+                      ? `سيتم خصمها من المبلغ الواصل إلى ${t(walletId)}.`
+                      : `Deducted from the net amount added to ${t(walletId)}.`}
+                  </Text>
+                </View>
+              )}
+            </GlassCard>
 
             {/* Wallet Selector (Shown when multiple wallets available; otherwise show Available Cash Now) */}
             {showWalletSelector ? (
