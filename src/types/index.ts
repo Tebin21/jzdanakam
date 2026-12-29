@@ -120,6 +120,17 @@ export interface PlanItem {
   createdAt: string;
 }
 
+export interface SavingsEntry {
+  id: string;
+  userId: string;
+  type: 'deposit' | 'withdraw';
+  amount: number;
+  currency: Currency;
+  walletId: WalletId;
+  note: string;
+  createdAt: string;
+}
+
 export interface BackupPayload {
   version: number;
   exportedAt: string;

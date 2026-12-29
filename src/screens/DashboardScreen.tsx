@@ -21,10 +21,12 @@ import {
   EyeOff,
   HandCoins,
   Moon,
+  PiggyBank,
   Sun,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, ResponsiveContainer } from '../components/LiquidGlass';
+import { SavingsVaultModal } from '../components/SavingsVaultModal';
 import { TransactionRow } from '../components/TransactionRow';
 import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
 import { Transaction, TransactionType, WalletId } from '../types';
@@ -58,6 +60,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
   const [dayOffset, setDayOffset] = useState(0); // shifts the 5-day window left/right
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [showDateFilter, setShowDateFilter] = useState(false);
+  const [vaultOpen, setVaultOpen] = useState(false);
   const [nowTime, setNowTime] = useState(() => new Date());
   const [bexdreExpanded, setBexdreExpanded] = useState(false);
   const dateScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -286,6 +289,13 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
                   />
                 </Animated.View>
               </Animated.View>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setVaultOpen(true)}
+              style={[styles.themeBtn, { backgroundColor: theme.glassBg, borderColor: theme.glassBorder }]}
+            >
+              <PiggyBank size={18} color={theme.primary} />
             </Pressable>
 
             <Pressable
@@ -711,6 +721,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
             <TransactionRow key={tx.id} item={tx} onPress={() => onSelectTx(tx)} />
           ))
         )}
+        <SavingsVaultModal visible={vaultOpen} onClose={() => setVaultOpen(false)} />
       </ResponsiveContainer>
     </ScrollView>
   );

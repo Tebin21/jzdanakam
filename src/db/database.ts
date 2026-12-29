@@ -14,6 +14,7 @@ import {
   User,
   WalletBalance,
   WalletId,
+  SavingsEntry,
 } from '../types';
 
 const DB_NAME = 'jzdanakam_v1.db';
@@ -86,6 +87,16 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
       period TEXT NOT NULL DEFAULT 'monthly',
       periodLabel TEXT NOT NULL DEFAULT '',
       isCompleted INTEGER NOT NULL DEFAULT 0,
+      createdAt TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS savings_logs (
+      id TEXT PRIMARY KEY NOT NULL,
+      userId TEXT NOT NULL,
+      type TEXT NOT NULL,
+      amount REAL NOT NULL,
+      currency TEXT NOT NULL,
+      walletId TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
       createdAt TEXT NOT NULL
     );
   `);
@@ -270,6 +281,7 @@ export async function deleteUserAccount(userId: string): Promise<void> {
   await db.runAsync('DELETE FROM categories WHERE userId = ?', [userId]);
   await db.runAsync('DELETE FROM reminders WHERE userId = ?', [userId]);
   await db.runAsync('DELETE FROM plans WHERE userId = ?', [userId]);
+  await db.runAsync('DELETE FROM savings_logs WHERE userId = ?', [userId]);
   await db.runAsync('DELETE FROM users WHERE id = ?', [userId]);
 }
 
@@ -774,6 +786,61 @@ export async function toggleUserPlanCompleted(userId: string, planId: string): P
 export async function deleteUserPlan(userId: string, planId: string): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM plans WHERE id = ? AND userId = ?', [planId, userId]);
+}
+
+export async function getUserSavingsLogs(userId: string): Promise<SavingsEntry[]> {
+  const db = await getDb();
+  return db.getAllAsync<SavingsEntry>(
+    'SELECT * FROM savings_logs WHERE userId = ? ORDER BY createdAt DESC',
+    [userId]
+  );
+}
+
+export async function addSavingsEntry(input: {
+  userId: string;
+  type: 'deposit' | 'withdraw';
+  amount: number;
+  currency: Currency;
+  walletId: WalletId;
+  note: string;
+}): Promise<SavingsEntry> {
+  const db = await getDb();
+  const id = generateId('sav');
+  const createdAt = new Date().toISOString();
+
+  await db.runAsync(
+    `INSERT INTO savings_logs (id, userId, type, amount, currency, walletId, note, createdAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, input.userId, input.type, input.amount, input.currency, input.walletId, input.note, createdAt]
+  );
+
+  // Deposit moves money from wallet -> Safe; Withdraw moves money from Safe -> wallet
+  const delta = input.type === 'deposit' ? -input.amount : input.amount;
+  await adjustWalletBalance(input.userId, input.walletId, input.currency, delta);
+
+  return {
+    id,
+    userId: input.userId,
+    type: input.type,
+    amount: input.amount,
+    currency: input.currency,
+    walletId: input.walletId,
+    note: input.note,
+    createdAt,
+  };
+}
+
+export async function deleteSavingsEntry(userId: string, entryId: string): Promise<void> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<SavingsEntry>(
+    'SELECT * FROM savings_logs WHERE id = ? AND userId = ?',
+    [entryId, userId]
+  );
+  if (!row) return;
+
+  const reverseDelta = row.type === 'deposit' ? row.amount : -row.amount;
+  await adjustWalletBalance(userId, row.walletId, row.currency, reverseDelta);
+  await db.runAsync('DELETE FROM savings_logs WHERE id = ? AND userId = ?', [entryId, userId]);
 }
 
 export type LimitCheckResult =

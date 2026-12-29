@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { Alert, AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  addSavingsEntry,
   addTransaction,
   addUserCategory,
   addUserPlan,
@@ -10,6 +11,7 @@ import {
   checkUserCanAddTransaction,
   createUserAccount,
   CreateTransactionInput,
+  deleteSavingsEntry,
   deleteTransaction,
   deleteUserAccount,
   deleteUserCategory,
@@ -22,6 +24,7 @@ import {
   getUserCategories,
   getUserPlans,
   getUserReminders,
+  getUserSavingsLogs,
   getUserTransactions,
   getUserWallets,
   hashPassword,
@@ -67,6 +70,7 @@ import {
   PlanItem,
   PlanPeriod,
   ReminderItem,
+  SavingsEntry,
   ThemeMode,
   Transaction,
   User,
@@ -111,6 +115,7 @@ interface AppContextValue {
   categories: CategoryItem[];
   reminders: ReminderItem[];
   plans: PlanItem[];
+  savingsLogs: SavingsEntry[];
   signIn: (username: string, password: string) => Promise<void>;
   signUp: (fullName: string, username: string, password: string) => Promise<void>;
   quickSelectUser: (user: User) => Promise<void>;
@@ -145,6 +150,14 @@ interface AppContextValue {
   }) => Promise<void>;
   togglePlan: (id: string) => Promise<void>;
   removePlan: (id: string) => Promise<void>;
+  addSavings: (input: {
+    type: 'deposit' | 'withdraw';
+    amount: number;
+    currency: Currency;
+    walletId: WalletId;
+    note: string;
+  }) => Promise<void>;
+  removeSavings: (entryId: string) => Promise<void>;
   driveToken: string | null;
   driveEmail: string | null;
   driveLastSync: string | null;
@@ -183,6 +196,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [reminders, setReminders] = useState<ReminderItem[]>([]);
   const [plans, setPlans] = useState<PlanItem[]>([]);
+  const [savingsLogs, setSavingsLogs] = useState<SavingsEntry[]>([]);
   const [driveToken, setDriveToken] = useState<string | null>(null);
   const [driveRefreshToken, setDriveRefreshToken] = useState<string | null>(null);
   const [driveEmail, setDriveEmail] = useState<string | null>(null);
@@ -352,18 +366,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const loadUserData = useCallback(
     async (userId: string) => {
-      const [w, tx, cats, rems, plns] = await Promise.all([
+      const [w, tx, cats, rems, plns, sav] = await Promise.all([
         getUserWallets(userId),
         getUserTransactions(userId),
         getUserCategories(userId),
         getUserReminders(userId),
         getUserPlans(userId),
+        getUserSavingsLogs(userId),
       ]);
       setWallets(w);
       setTransactions(tx);
       setCategories(cats);
       setReminders(rems);
       setPlans(plns);
+      setSavingsLogs(sav);
       void syncRemoteNotificationsAndPolicy(userId);
     },
     [syncRemoteNotificationsAndPolicy]
@@ -568,6 +584,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCategories([]);
     setReminders([]);
     setPlans([]);
+    setSavingsLogs([]);
     await clearDriveSessionState();
     await AsyncStorage.removeItem(KEYS.activeUser);
   }, [clearDriveSessionState]);
@@ -581,6 +598,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCategories([]);
     setReminders([]);
     setPlans([]);
+    setSavingsLogs([]);
     await clearDriveSessionState();
     await AsyncStorage.removeItem(KEYS.activeUser);
     await refreshSavedUsers();
@@ -742,6 +760,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await loadUserData(user.id);
     },
     [user, loadUserData]
+  );
+
+  const addSavings = useCallback(
+    async (input: {
+      type: 'deposit' | 'withdraw';
+      amount: number;
+      currency: Currency;
+      walletId: WalletId;
+      note: string;
+    }) => {
+      if (!user) return;
+      await addSavingsEntry({ ...input, userId: user.id });
+      await loadUserData(user.id);
+      setDriveDirty(true);
+      syncCurrentUserToCloud(user.id);
+    },
+    [user, loadUserData, syncCurrentUserToCloud]
+  );
+
+  const removeSavings = useCallback(
+    async (entryId: string) => {
+      if (!user) return;
+      await deleteSavingsEntry(user.id, entryId);
+      await loadUserData(user.id);
+      setDriveDirty(true);
+      syncCurrentUserToCloud(user.id);
+    },
+    [user, loadUserData, syncCurrentUserToCloud]
   );
 
   const removePlan = useCallback(
@@ -1008,6 +1054,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         categories,
         reminders,
         plans,
+        savingsLogs,
         signIn,
         signUp,
         quickSelectUser,
@@ -1029,6 +1076,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createPlan,
         togglePlan,
         removePlan,
+        addSavings,
+        removeSavings,
         driveToken,
         driveEmail,
         driveLastSync,
