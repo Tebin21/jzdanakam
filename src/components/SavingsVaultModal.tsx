@@ -358,8 +358,8 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                     },
                   ]}
                 >
-                  <ArrowDownLeft size={16} color={mode === 'deposit' ? '#FFFFFF' : theme.success} />
-                  <Text style={{ fontFamily: FONTS.bold, fontSize: 13, color: mode === 'deposit' ? '#FFFFFF' : theme.text }}>
+                  <ArrowDownLeft size={16} color={mode === 'deposit' ? '#071A12' : theme.success} />
+                  <Text style={{ fontFamily: FONTS.bold, fontSize: 13, color: mode === 'deposit' ? '#071A12' : theme.text }}>
                     {language === 'ku'
                       ? 'خستنە ناو قاسە'
                       : language === 'ar'
@@ -526,18 +526,18 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                   { backgroundColor: mode === 'deposit' ? theme.success : theme.danger },
                 ]}
               >
-                <Text style={{ fontFamily: FONTS.bold, fontSize: 15, color: '#FFFFFF' }}>
+                <Text style={{ fontFamily: FONTS.bold, fontSize: 15, color: mode === 'deposit' ? '#071A12' : '#FFFFFF' }}>
                   {mode === 'deposit'
                     ? language === 'ku'
-                      ? '✅ خستنە ناو قاسە'
+                      ? 'خستنە ناو قاسە'
                       : language === 'ar'
-                      ? '✅ إيداع في الخزنة'
-                      : '✅ Deposit to Vault'
+                      ? 'إيداع في الخزنة'
+                      : 'Deposit to Vault'
                     : language === 'ku'
-                    ? '↩️ ڕاکێشان لە قاسەوە بۆ سیستەم'
+                    ? 'ڕاکێشان لە قاسەوە بۆ سیستەم'
                     : language === 'ar'
-                    ? '↩️ سحب إلى النظام'
-                    : '↩️ Withdraw to System'}
+                    ? 'سحب إلى النظام'
+                    : 'Withdraw to System'}
                 </Text>
               </Pressable>
                 </>
