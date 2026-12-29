@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Image,
@@ -9,12 +9,12 @@ import {
   Text,
   View,
 } from 'react-native';
-import { CheckCircle2, Pencil, Trash2 } from 'lucide-react-native';
+import { Banknote, CheckCircle2, Pencil, Trash2 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { InlineAmountKeypad } from './InlineAmountKeypad';
 import { GlassCard, LiquidBackground, ModalHeaderBar } from './LiquidGlass';
-import { FONTS, WALLET_META } from '../theme/theme';
-import { Transaction } from '../types';
+import { FONTS, WALLET_LOGOS, WALLET_META } from '../theme/theme';
+import { Transaction, WalletId } from '../types';
 
 interface Props {
   transaction: Transaction | null;
@@ -23,24 +23,53 @@ interface Props {
 }
 
 export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose, onEdit }) => {
-  const { theme, rtl, language, t, formatMoney, payDebt, removeTransaction } = useApp();
+  const {
+    theme,
+    rtl,
+    language,
+    t,
+    wallets,
+    enabledWallets,
+    formatMoney,
+    payDebt,
+    removeTransaction,
+  } = useApp();
   const [partialText, setPartialText] = useState('');
+  const [payWalletOverride, setPayWalletOverride] = useState<{ txId: string; walletId: WalletId } | null>(null);
+
+  const walletList: WalletId[] = useMemo(() => {
+    const base = [...enabledWallets];
+    if (!base.includes('cash')) base.unshift('cash');
+    for (const w of wallets) {
+      if ((w.balanceIQD !== 0 || w.balanceUSD !== 0) && !base.includes(w.walletId)) {
+        base.push(w.walletId);
+      }
+    }
+    if (transaction?.walletId && !base.includes(transaction.walletId)) {
+      base.push(transaction.walletId);
+    }
+    return base;
+  }, [enabledWallets, wallets, transaction]);
 
   if (!transaction) return null;
 
   const isDebt = transaction.type === 'debt_given' || transaction.type === 'debt_taken';
   const remaining = Math.max(0, transaction.amount - transaction.settledAmount);
   const walletMeta = WALLET_META[transaction.walletId];
+  const payWalletId: WalletId =
+    payWalletOverride && payWalletOverride.txId === transaction.id
+      ? payWalletOverride.walletId
+      : transaction.walletId || 'cash';
 
   const handleSettleFull = async () => {
-    await payDebt(transaction.id, remaining);
+    await payDebt(transaction.id, remaining, payWalletId);
     onClose();
   };
 
   const handlePartialPay = async () => {
     const val = parseFloat(partialText.replace(/,/g, ''));
     if (!val || val <= 0) return;
-    await payDebt(transaction.id, val);
+    await payDebt(transaction.id, val, payWalletId);
     setPartialText('');
     onClose();
   };
@@ -166,6 +195,100 @@ export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose, 
 
               {!transaction.isSettled && (
                 <View style={styles.payBox}>
+                  <Text
+                    style={{
+                      fontFamily: FONTS.bold,
+                      fontSize: 13,
+                      color: theme.textSecondary,
+                      textAlign: rtl ? 'right' : 'left',
+                    }}
+                  >
+                    {transaction.type === 'debt_taken'
+                      ? language === 'ku'
+                        ? '💸 لە کام جزدان یان پەیمێنت قەرزەکە دەدەیتەوە؟'
+                        : language === 'ar'
+                        ? '💸 سداد الدين من أي محفظة أو طريقة دفع؟'
+                        : '💸 Pay debt from which wallet?'
+                      : language === 'ku'
+                      ? '💰 پارەکە بچێتە سەر کام جزدان یان پەیمێنت؟'
+                      : language === 'ar'
+                      ? '💰 استلام المبلغ في أي محفظة أو طريقة دفع؟'
+                      : '💰 Receive repayment into which wallet?'}
+                  </Text>
+
+                  <View
+                    style={{
+                      flexDirection: rtl ? 'row-reverse' : 'row',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                    }}
+                  >
+                    {walletList.map((wid) => {
+                      const meta = WALLET_META[wid];
+                      const logoSource = WALLET_LOGOS[wid];
+                      const wObj = wallets.find((x) => x.walletId === wid);
+                      const wBal = wObj
+                        ? transaction.currency === 'USD'
+                          ? wObj.balanceUSD
+                          : wObj.balanceIQD
+                        : 0;
+                      const active = payWalletId === wid;
+                      return (
+                        <Pressable
+                          key={wid}
+                          onPress={() => setPayWalletOverride({ txId: transaction.id, walletId: wid })}
+                          style={{
+                            minWidth: '30%',
+                            flexGrow: 1,
+                            minHeight: 84,
+                            borderRadius: 16,
+                            borderWidth: active ? 2.5 : 1,
+                            borderColor: active ? meta.accent : theme.glassBorder,
+                            backgroundColor: active ? `${meta.accent}24` : theme.inputBg,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 8,
+                            paddingHorizontal: 6,
+                          }}
+                        >
+                          {logoSource ? (
+                            <Image
+                              source={logoSource}
+                              style={{ width: 34, height: 34, borderRadius: 10 }}
+                              resizeMode="cover"
+                            />
+                          ) : (
+                            <Banknote size={26} color={active ? meta.accent : theme.textSecondary} />
+                          )}
+                          <Text
+                            numberOfLines={1}
+                            style={{
+                              fontFamily: FONTS.bold,
+                              fontSize: 12.5,
+                              color: active ? theme.text : theme.textSecondary,
+                              marginTop: 4,
+                            }}
+                          >
+                            {t(wid)}
+                          </Text>
+                          <Text
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.85}
+                            style={{
+                              fontFamily: FONTS.bold,
+                              fontSize: 11.5,
+                              color: active ? meta.accent : theme.textSecondary,
+                              marginTop: 2,
+                            }}
+                          >
+                            {formatMoney(wBal, transaction.currency)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+
                   <InlineAmountKeypad
                     value={partialText}
                     onChange={setPartialText}

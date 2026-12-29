@@ -443,7 +443,8 @@ export async function addTransaction(input: CreateTransactionInput): Promise<Tra
 export async function recordDebtPayment(
   userId: string,
   transactionId: string,
-  payAmount: number
+  payAmount: number,
+  walletId?: WalletId
 ): Promise<void> {
   const db = await getDb();
   const row = await db.getFirstAsync<Omit<Transaction, 'isSettled'> & { isSettled: number }>(
@@ -456,19 +457,20 @@ export async function recordDebtPayment(
   const applied = Math.min(remaining, Math.max(0, payAmount));
   if (applied <= 0) return;
 
+  const targetWalletId: WalletId = walletId ?? row.walletId;
   const newSettledAmount = row.settledAmount + applied;
   const isSettled = newSettledAmount >= row.amount ? 1 : 0;
 
   await db.runAsync(
-    'UPDATE transactions SET settledAmount = ?, isSettled = ? WHERE id = ? AND userId = ?',
-    [newSettledAmount, isSettled, transactionId, userId]
+    'UPDATE transactions SET settledAmount = ?, isSettled = ?, walletId = ? WHERE id = ? AND userId = ?',
+    [newSettledAmount, isSettled, targetWalletId, transactionId, userId]
   );
 
   // If someone paid back debt_given -> wallet increases; if I paid back debt_taken -> wallet decreases
   if (row.type === 'debt_given') {
-    await adjustWalletBalance(userId, row.walletId, row.currency, applied);
+    await adjustWalletBalance(userId, targetWalletId, row.currency, applied);
   } else if (row.type === 'debt_taken') {
-    await adjustWalletBalance(userId, row.walletId, row.currency, -applied);
+    await adjustWalletBalance(userId, targetWalletId, row.currency, -applied);
   }
 }
 

@@ -120,7 +120,7 @@ interface AppContextValue {
   refreshData: () => Promise<void>;
   createRecord: (input: Omit<CreateTransactionInput, 'userId'>) => Promise<void>;
   editRecord: (transactionId: string, input: Omit<CreateTransactionInput, 'userId'>) => Promise<void>;
-  payDebt: (transactionId: string, amount: number) => Promise<void>;
+  payDebt: (transactionId: string, amount: number, walletId?: WalletId) => Promise<void>;
   removeTransaction: (transactionId: string) => Promise<void>;
   updateWallet: (walletId: WalletId, balanceIQD: number, balanceUSD: number) => Promise<void>;
   addCategory: (name: string) => Promise<CategoryItem | null>;
@@ -625,9 +625,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const payDebt = useCallback(
-    async (transactionId: string, amount: number) => {
+    async (transactionId: string, amount: number, walletId?: WalletId) => {
       if (!user) return;
-      await recordDebtPayment(user.id, transactionId, amount);
+      await recordDebtPayment(user.id, transactionId, amount, walletId);
       await loadUserData(user.id);
       setDriveDirty(true);
       syncCurrentUserToCloud(user.id);
