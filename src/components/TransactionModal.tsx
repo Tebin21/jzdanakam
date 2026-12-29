@@ -103,6 +103,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [note, setNote] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const wasVisibleRef = useRef(false);
+  const lastEditIdRef = useRef<string | null>(null);
 
   const walletList: WalletId[] = React.useMemo(() => {
     const base = [...enabledWallets];
@@ -146,7 +148,18 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   }, [categories, type, catTypeMap]);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      wasVisibleRef.current = false;
+      lastEditIdRef.current = null;
+      return;
+    }
+    const currentEditId = editTransaction?.id ?? null;
+    if (wasVisibleRef.current && lastEditIdRef.current === currentEditId) {
+      return;
+    }
+    wasVisibleRef.current = true;
+    lastEditIdRef.current = currentEditId;
+
     const timer = setTimeout(() => {
       if (editTransaction) {
         setType(editTransaction.type);
@@ -482,7 +495,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                           { backgroundColor: theme.primarySoft, borderColor: theme.glassBorder },
                         ]}
                       >
-                        <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 12 }}>
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.7}
+                          style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 11.5, textAlign: 'center' }}
+                        >
                           +{preset.toLocaleString('en-US')}
                         </Text>
                       </Pressable>
@@ -1267,15 +1285,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   presetRow: {
-    flexWrap: 'wrap',
-    gap: 6,
+    flexWrap: 'nowrap',
+    gap: 5,
     marginBottom: 12,
   },
   presetChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    flex: 1,
+    paddingHorizontal: 4,
+    paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   numpadGrid: {
     gap: 8,
