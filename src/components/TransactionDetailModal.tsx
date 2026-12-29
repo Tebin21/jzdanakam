@@ -278,7 +278,17 @@ export const TransactionDetailModal: React.FC<Props> = ({
                                   resizeMode="cover"
                                 />
                               ) : (
-                                <Banknote size={active ? 30 : 24} color={active ? meta.accent : theme.textSecondary} />
+                                <View style={{ height: active ? 44 : 34, alignItems: 'center', justifyContent: 'center' }}>
+                                  <Text
+                                    style={{
+                                      fontFamily: FONTS.bold,
+                                      fontSize: active ? 18 : 15,
+                                      color: active ? meta.accent : theme.text,
+                                    }}
+                                  >
+                                    {language === 'ku' ? 'کاش' : language === 'ar' ? 'نقد' : 'Cash'}
+                                  </Text>
+                                </View>
                               )}
                               <Text
                                 numberOfLines={1}
