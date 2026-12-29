@@ -12,7 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ArrowDownLeft, ArrowUpRight, Banknote, BarChart3, Landmark, Trash2 } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight, Banknote, BarChart3, ChevronDown, ChevronUp, Landmark, Trash2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground, ModalHeaderBar } from './LiquidGlass';
@@ -40,6 +40,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
   } = useApp();
 
   const [vaultTab, setVaultTab] = useState<'main' | 'reports'>('main');
+  const [showMonthlyStats, setShowMonthlyStats] = useState(false);
   const [mode, setMode] = useState<'deposit' | 'withdraw' | null>(null);
   const [amountText, setAmountText] = useState('');
   const [walletId, setWalletId] = useState<WalletId>('cash');
@@ -51,6 +52,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
 
   const handleClose = () => {
     setVaultTab('main');
+    setShowMonthlyStats(false);
     setMode(null);
     onClose();
   };
@@ -275,7 +277,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
               <>
             {/* Vault Balance Hero */}
             <GlassCard strong style={styles.heroCard}>
-              <View style={[styles.heroHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.heroHead, { flexDirection: rtl ? 'row-reverse' : 'row', marginBottom: showMonthlyStats ? 12 : 0 }]}>
                 <View style={[styles.vaultIconBox, { backgroundColor: theme.primarySoft }]}>
                   <Landmark size={26} color={theme.primary} />
                 </View>
@@ -291,8 +293,29 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                     {formatMoney(stats.totalSaved, systemCurrency)}
                   </Text>
                 </View>
+                <Pressable
+                  onPress={() => setShowMonthlyStats((v) => !v)}
+                  hitSlop={8}
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: showMonthlyStats ? theme.primary : theme.inputBg,
+                    borderWidth: 1,
+                    borderColor: showMonthlyStats ? theme.primary : theme.glassBorder,
+                  }}
+                >
+                  {showMonthlyStats ? (
+                    <ChevronUp size={20} color="#FFFFFF" />
+                  ) : (
+                    <ChevronDown size={20} color={theme.primary} />
+                  )}
+                </Pressable>
               </View>
 
+              {showMonthlyStats && (
               <View style={[styles.monthRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                 <View style={[styles.monthBox, { backgroundColor: theme.successSoft }]}>
                   <Text style={{ fontFamily: FONTS.bold, fontSize: 11, color: theme.success }}>
@@ -319,6 +342,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                   </Text>
                 </View>
               </View>
+              )}
             </GlassCard>
 
             {/* Deposit / Withdraw Form (Collapsible until user taps one) */}
