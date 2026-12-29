@@ -8,7 +8,7 @@ import Svg, {
   Path,
   Stop,
 } from 'react-native-svg';
-import { Banknote, BarChart3, Clock, FileSpreadsheet, FileText } from 'lucide-react-native';
+import { Banknote, BarChart3, Clock, FileSpreadsheet, FileText, SlidersHorizontal } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, ResponsiveContainer } from '../components/LiquidGlass';
 import { HistoryScreen } from './HistoryScreen';
@@ -30,17 +30,18 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
   const { theme, rtl, language, t, transactions, activeWallets, systemCurrency, formatMoney, getCategoryLabel } = useApp();
   const [subTab, setSubTab] = useState<'charts' | 'history'>(initialSubTab);
   const [range, setRange] = useState<RangeFilter>('today');
+  const [showTypeFilter, setShowTypeFilter] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<'all' | 'income' | 'expense' | 'transfer'>('all');
   const [customFrom, setCustomFrom] = useState(() => new Date().toISOString().slice(0, 10));
   const [customTo, setCustomTo] = useState(() => new Date().toISOString().slice(0, 10));
   const { width } = useWindowDimensions();
   const chartWidth = Math.min(width - 64, 620);
 
   const filteredTx = useMemo(() => {
-    if (range === 'all') return transactions;
-    const now = new Date();
-    const nowMs = now.getTime();
+    let list = transactions;
     if (range === 'today') {
-      return transactions.filter((tx) => {
+      const now = new Date();
+      list = list.filter((tx) => {
         const d = new Date(tx.createdAt);
         return (
           d.getFullYear() === now.getFullYear() &&
@@ -48,25 +49,31 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
           d.getDate() === now.getDate()
         );
       });
-    }
-    if (range === 'custom') {
-      return transactions.filter((tx) => {
+    } else if (range === 'custom') {
+      list = list.filter((tx) => {
         const d = tx.createdAt.slice(0, 10);
         return (!customFrom || d >= customFrom) && (!customTo || d <= customTo);
       });
+    } else if (range === 'week' || range === 'month') {
+      const now = new Date();
+      const nowMs = now.getTime();
+      const cutoff = new Date(nowMs);
+      if (range === 'week') {
+        cutoff.setTime(nowMs - 7 * 24 * 60 * 60 * 1000);
+      } else {
+        cutoff.setMonth(cutoff.getMonth() - 1);
+      }
+      const cutoffMs = cutoff.getTime();
+      list = list.filter((tx) => {
+        const txMs = new Date(tx.createdAt).getTime();
+        return !Number.isNaN(txMs) && txMs >= cutoffMs && txMs <= nowMs;
+      });
     }
-    const cutoff = new Date(nowMs);
-    if (range === 'week') {
-      cutoff.setTime(nowMs - 7 * 24 * 60 * 60 * 1000);
-    } else {
-      cutoff.setMonth(cutoff.getMonth() - 1);
+    if (typeFilter !== 'all') {
+      list = list.filter((tx) => tx.type === typeFilter);
     }
-    const cutoffMs = cutoff.getTime();
-    return transactions.filter((tx) => {
-      const txMs = new Date(tx.createdAt).getTime();
-      return !Number.isNaN(txMs) && txMs >= cutoffMs && txMs <= nowMs;
-    });
-  }, [transactions, range, customFrom, customTo]);
+    return list;
+  }, [transactions, range, customFrom, customTo, typeFilter]);
 
   const summary = useMemo(() => {
     let income = 0;
@@ -218,7 +225,24 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
           <Text style={[styles.pageTitle, { color: theme.text, marginBottom: 0 }]}>
             {t('reportsTitle')}
           </Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <Pressable
+              onPress={() => setShowTypeFilter((v) => !v)}
+              style={[
+                styles.exportChip,
+                {
+                  backgroundColor:
+                    showTypeFilter || typeFilter !== 'all' ? theme.primarySoft : theme.inputBg,
+                  borderColor:
+                    showTypeFilter || typeFilter !== 'all' ? theme.primary : theme.glassBorder,
+                },
+              ]}
+            >
+              <SlidersHorizontal
+                size={14}
+                color={showTypeFilter || typeFilter !== 'all' ? theme.primary : theme.textSecondary}
+              />
+            </Pressable>
             <Pressable
               onPress={() =>
                 exportTransactionsExcelCsv(filteredTx, undefined, language).catch(() =>
@@ -236,7 +260,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
             <Pressable
               onPress={() => {
                 const todayStr = new Date().toISOString().slice(0, 10);
-                const periodLabel =
+                const basePeriod =
                   range === 'today'
                     ? `${t('rangeToday')} (${todayStr})`
                     : range === 'week'
@@ -246,9 +270,20 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
                     : range === 'custom'
                     ? `${customFrom || '...'} → ${customTo || '...'}`
                     : t('rangeAll');
-                exportTransactionsPrintableHtml(filteredTx, t('reportsTitle'), language, periodLabel).catch(() =>
-                  Alert.alert(t('reportsTitle'), t('syncError'))
-                );
+                const typeTag =
+                  typeFilter === 'income'
+                    ? ` • ${t('typeIncome')}`
+                    : typeFilter === 'expense'
+                    ? ` • ${t('typeExpense')}`
+                    : typeFilter === 'transfer'
+                    ? ` • ${t('typeTransfer')}`
+                    : '';
+                exportTransactionsPrintableHtml(
+                  filteredTx,
+                  t('reportsTitle'),
+                  language,
+                  `${basePeriod}${typeTag}`
+                ).catch(() => Alert.alert(t('reportsTitle'), t('syncError')));
               }}
               style={[
                 styles.exportChip,
@@ -260,6 +295,47 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
             </Pressable>
           </View>
         </View>
+
+        {showTypeFilter && (
+          <GlassCard style={[styles.rangeCard, { marginBottom: 10 }]}>
+            <View style={[styles.rangeFixedRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              {(
+                [
+                  { id: 'all', label: t('filterAll'), color: theme.primary },
+                  { id: 'income', label: t('typeIncome'), color: theme.success },
+                  { id: 'expense', label: t('typeExpense'), color: theme.danger },
+                  { id: 'transfer', label: t('typeTransfer'), color: theme.info },
+                ] as const
+              ).map((opt) => {
+                const active = typeFilter === opt.id;
+                return (
+                  <Pressable
+                    key={opt.id}
+                    onPress={() => setTypeFilter(opt.id)}
+                    style={[
+                      styles.rangeBtnPill,
+                      active && { backgroundColor: opt.color },
+                    ]}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      style={{
+                        color: active ? '#FFFFFF' : theme.text,
+                        fontFamily: FONTS.bold,
+                        fontSize: 12,
+                        textAlign: 'center',
+                      }}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </GlassCard>
+        )}
 
         {/* Sub-tab Switcher: Charts vs History */}
         <GlassCard style={styles.rangeCard}>
