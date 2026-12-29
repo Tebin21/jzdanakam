@@ -65,6 +65,11 @@ export const TransactionRow: React.FC<Props> = ({ item, onPress }) => {
                   : t(item.walletId)}
               </Text>
             </View>
+            {!!item.feeAmount && item.feeAmount > 0 && (
+              <Text numberOfLines={1} style={[styles.subText, { color: theme.warning }]}>
+                • {formatMoney(item.feeAmount, item.currency)}
+              </Text>
+            )}
             {!!item.personName && (
               <Text numberOfLines={1} style={[styles.subText, { color: theme.textSecondary }]}>
                 • {item.personName}

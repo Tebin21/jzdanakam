@@ -67,6 +67,7 @@ export interface Transaction {
   userId: string;
   type: TransactionType;
   amount: number;
+  feeAmount?: number;
   currency: Currency;
   walletId: WalletId;
   toWalletId?: WalletId | null;

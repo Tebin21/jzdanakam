@@ -76,8 +76,10 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
 
     for (const tx of filteredTx) {
       if (tx.currency !== systemCurrency) continue;
-      if (tx.type === 'income') income += tx.amount;
+      const fee = tx.feeAmount ?? 0;
+      if (tx.type === 'income') income += Math.max(0, tx.amount - fee);
       else if (tx.type === 'expense') expense += tx.amount;
+      else if (tx.type === 'transfer' && fee > 0) expense += fee;
       else if (tx.type === 'debt_given' && !tx.isSettled) {
         owedToMe += Math.max(0, tx.amount - tx.settledAmount);
       } else if (tx.type === 'debt_taken' && !tx.isSettled) {

@@ -214,8 +214,10 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
       if (tx.currency !== systemCurrency) continue;
       const txDayKey = toLocalDateKey(new Date(tx.createdAt));
       if (txDayKey === activeDayKey) {
-        if (tx.type === 'income') income += tx.amount;
+        const fee = tx.feeAmount ?? 0;
+        if (tx.type === 'income') income += Math.max(0, tx.amount - fee);
         else if (tx.type === 'expense') expense += tx.amount;
+        else if (tx.type === 'transfer' && fee > 0) expense += fee;
       }
       if (tx.type === 'debt_given' && !tx.isSettled) {
         owedToMe += Math.max(0, tx.amount - tx.settledAmount);

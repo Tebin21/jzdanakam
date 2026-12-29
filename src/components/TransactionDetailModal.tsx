@@ -121,6 +121,17 @@ export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose, 
                   </View>
                 </>
               )}
+              {!!transaction.feeAmount && transaction.feeAmount > 0 && (
+                <View style={[styles.badge, { backgroundColor: theme.warningSoft }]}>
+                  <Text style={{ color: theme.warning, fontFamily: FONTS.bold, fontSize: 12 }}>
+                    {language === 'ku'
+                      ? `عمولە: ${formatMoney(transaction.feeAmount, transaction.currency)}`
+                      : language === 'ar'
+                      ? `العمولة: ${formatMoney(transaction.feeAmount, transaction.currency)}`
+                      : `Fee: ${formatMoney(transaction.feeAmount, transaction.currency)}`}
+                  </Text>
+                </View>
+              )}
             </View>
 
             <View style={styles.timeBox}>

@@ -54,6 +54,7 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
       photoUri TEXT,
       isSettled INTEGER NOT NULL DEFAULT 0,
       settledAmount REAL NOT NULL DEFAULT 0,
+      feeAmount REAL NOT NULL DEFAULT 0,
       dueDate TEXT,
       createdAt TEXT NOT NULL,
       updatedAt TEXT
@@ -102,6 +103,7 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
     'ALTER TABLE users ADD COLUMN recoveryEmail TEXT',
     'ALTER TABLE users ADD COLUMN shortId TEXT',
     'ALTER TABLE transactions ADD COLUMN updatedAt TEXT',
+    'ALTER TABLE transactions ADD COLUMN feeAmount REAL NOT NULL DEFAULT 0',
   ];
   for (const sql of alterCols) {
     try {
@@ -364,13 +366,14 @@ export async function getUserTransactions(userId: string): Promise<Transaction[]
     'SELECT * FROM transactions WHERE userId = ? ORDER BY createdAt DESC',
     [userId]
   );
-  return rows.map((r) => ({ ...r, isSettled: r.isSettled === 1 }));
+  return rows.map((r) => ({ ...r, isSettled: r.isSettled === 1, feeAmount: Number(r.feeAmount ?? 0) }));
 }
 
 export interface CreateTransactionInput {
   userId: string;
   type: TransactionType;
   amount: number;
+  feeAmount?: number;
   currency: Currency;
   walletId: WalletId;
   toWalletId?: WalletId | null;
@@ -386,17 +389,19 @@ export async function addTransaction(input: CreateTransactionInput): Promise<Tra
   const db = await getDb();
   const id = generateId('tx');
   const createdAt = new Date().toISOString();
+  const feeAmount = Math.max(0, Number(input.feeAmount ?? 0) || 0);
 
   await db.runAsync(
     `INSERT INTO transactions (
-      id, userId, type, amount, currency, walletId, toWalletId,
+      id, userId, type, amount, feeAmount, currency, walletId, toWalletId,
       category, title, note, personName, photoUri, isSettled, settledAmount, dueDate, createdAt
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
     [
       id,
       input.userId,
       input.type,
       input.amount,
+      feeAmount,
       input.currency,
       input.walletId,
       input.toWalletId ?? null,
@@ -412,11 +417,11 @@ export async function addTransaction(input: CreateTransactionInput): Promise<Tra
 
   // Update wallet balances based on transaction type (debts are kept separate from Cash until settled/paid)
   if (input.type === 'income') {
-    await adjustWalletBalance(input.userId, input.walletId, input.currency, input.amount);
+    await adjustWalletBalance(input.userId, input.walletId, input.currency, input.amount - feeAmount);
   } else if (input.type === 'expense') {
     await adjustWalletBalance(input.userId, input.walletId, input.currency, -input.amount);
   } else if (input.type === 'transfer' && input.toWalletId) {
-    await adjustWalletBalance(input.userId, input.walletId, input.currency, -input.amount);
+    await adjustWalletBalance(input.userId, input.walletId, input.currency, -(input.amount + feeAmount));
     await adjustWalletBalance(input.userId, input.toWalletId, input.currency, input.amount);
   }
 
@@ -425,6 +430,7 @@ export async function addTransaction(input: CreateTransactionInput): Promise<Tra
     userId: input.userId,
     type: input.type,
     amount: input.amount,
+    feeAmount,
     currency: input.currency,
     walletId: input.walletId,
     toWalletId: input.toWalletId ?? null,
@@ -482,9 +488,11 @@ export async function deleteTransaction(userId: string, transactionId: string): 
   );
   if (!row) return;
 
+  const oldFee = Math.max(0, Number(row.feeAmount ?? 0) || 0);
+
   // Reverse wallet impact (for debts, only settled payments affected the wallet)
   if (row.type === 'income') {
-    await adjustWalletBalance(userId, row.walletId, row.currency, -row.amount);
+    await adjustWalletBalance(userId, row.walletId, row.currency, -(row.amount - oldFee));
   } else if (row.type === 'expense') {
     await adjustWalletBalance(userId, row.walletId, row.currency, row.amount);
   } else if (row.type === 'debt_given') {
@@ -496,7 +504,7 @@ export async function deleteTransaction(userId: string, transactionId: string): 
       await adjustWalletBalance(userId, row.walletId, row.currency, row.settledAmount);
     }
   } else if (row.type === 'transfer' && row.toWalletId) {
-    await adjustWalletBalance(userId, row.walletId, row.currency, row.amount);
+    await adjustWalletBalance(userId, row.walletId, row.currency, row.amount + oldFee);
     await adjustWalletBalance(userId, row.toWalletId, row.currency, -row.amount);
   }
 
@@ -515,9 +523,12 @@ export async function updateTransaction(
   );
   if (!row) return;
 
+  const oldFee = Math.max(0, Number(row.feeAmount ?? 0) || 0);
+  const newFee = Math.max(0, Number(updates.feeAmount ?? 0) || 0);
+
   // 1. Reverse previous wallet impact (for debts, only settled payments affected the wallet)
   if (row.type === 'income') {
-    await adjustWalletBalance(userId, row.walletId, row.currency, -row.amount);
+    await adjustWalletBalance(userId, row.walletId, row.currency, -(row.amount - oldFee));
   } else if (row.type === 'expense') {
     await adjustWalletBalance(userId, row.walletId, row.currency, row.amount);
   } else if (row.type === 'debt_given') {
@@ -529,7 +540,7 @@ export async function updateTransaction(
       await adjustWalletBalance(userId, row.walletId, row.currency, row.settledAmount);
     }
   } else if (row.type === 'transfer' && row.toWalletId) {
-    await adjustWalletBalance(userId, row.walletId, row.currency, row.amount);
+    await adjustWalletBalance(userId, row.walletId, row.currency, row.amount + oldFee);
     await adjustWalletBalance(userId, row.toWalletId, row.currency, -row.amount);
   }
 
@@ -541,7 +552,7 @@ export async function updateTransaction(
       : 0;
 
   if (updates.type === 'income') {
-    await adjustWalletBalance(userId, updates.walletId, updates.currency, updates.amount);
+    await adjustWalletBalance(userId, updates.walletId, updates.currency, updates.amount - newFee);
   } else if (updates.type === 'expense') {
     await adjustWalletBalance(userId, updates.walletId, updates.currency, -updates.amount);
   } else if (updates.type === 'debt_given') {
@@ -553,20 +564,21 @@ export async function updateTransaction(
       await adjustWalletBalance(userId, updates.walletId, updates.currency, -nextSettled);
     }
   } else if (updates.type === 'transfer' && updates.toWalletId) {
-    await adjustWalletBalance(userId, updates.walletId, updates.currency, -updates.amount);
+    await adjustWalletBalance(userId, updates.walletId, updates.currency, -(updates.amount + newFee));
     await adjustWalletBalance(userId, updates.toWalletId, updates.currency, updates.amount);
   }
 
   const updatedAt = new Date().toISOString();
   await db.runAsync(
     `UPDATE transactions SET
-      type = ?, amount = ?, currency = ?, walletId = ?, toWalletId = ?,
+      type = ?, amount = ?, feeAmount = ?, currency = ?, walletId = ?, toWalletId = ?,
       category = ?, title = ?, note = ?, personName = ?, photoUri = ?,
       settledAmount = ?, isSettled = ?, dueDate = ?, updatedAt = ?
      WHERE id = ? AND userId = ?`,
     [
       updates.type,
       updates.amount,
+      newFee,
       updates.currency,
       updates.walletId,
       updates.toWalletId ?? null,
@@ -1015,14 +1027,15 @@ export async function importUserBackup(userId: string, payload: BackupPayload): 
   for (const tx of payload.transactions ?? []) {
     await db.runAsync(
       `INSERT OR REPLACE INTO transactions (
-        id, userId, type, amount, currency, walletId, toWalletId,
+        id, userId, type, amount, feeAmount, currency, walletId, toWalletId,
         category, title, note, personName, photoUri, isSettled, settledAmount, dueDate, createdAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         tx.id,
         userId,
         tx.type,
         tx.amount,
+        tx.feeAmount ?? 0,
         tx.currency,
         tx.walletId,
         tx.toWalletId ?? null,

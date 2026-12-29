@@ -59,6 +59,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     !hasMultipleWallets && initialType === 'transfer' ? 'expense' : initialType
   );
   const [amountText, setAmountText] = useState('');
+  const [feeText, setFeeText] = useState('');
   const currency: Currency = systemCurrency;
   const [walletId, setWalletId] = useState<WalletId>(
     enabledWallets.includes(initialWallet) ? initialWallet : enabledWallets[0] ?? 'cash'
@@ -99,6 +100,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       if (editTransaction) {
         setType(editTransaction.type);
         setAmountText(String(editTransaction.amount));
+        setFeeText(
+          editTransaction.feeAmount && editTransaction.feeAmount > 0
+            ? String(editTransaction.feeAmount)
+            : ''
+        );
         setWalletId(editTransaction.walletId);
         if (editTransaction.toWalletId) setToWalletId(editTransaction.toWalletId);
         setCategory(editTransaction.category || 'catShopping');
@@ -117,6 +123,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             : walletList.find((w) => w !== nextFrom) ?? 'fastpay';
         setToWalletId(fallbackTo);
         setAmountText('');
+        setFeeText('');
         setTitle('');
         setPersonName('');
         setNote('');
@@ -128,6 +135,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   const resetAndClose = () => {
     setAmountText('');
+    setFeeText('');
     setTitle('');
     setPersonName('');
     setNote('');
@@ -174,6 +182,20 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       return;
     }
 
+    const showFeeInput = type === 'transfer' || (type === 'income' && walletId !== 'cash');
+    const parsedFee = showFeeInput ? Math.max(0, parseFloat(feeText.replace(/,/g, '')) || 0) : 0;
+    if (type === 'income' && parsedFee > parsedAmount) {
+      Alert.alert(
+        t('typeIncome'),
+        language === 'ku'
+          ? 'عمولە نابێت لە بڕی سەرەکی زیاتر بێت.'
+          : language === 'ar'
+          ? 'العمولة لا يمكن أن تكون أكبر من المبلغ.'
+          : 'Fee cannot exceed the amount.'
+      );
+      return;
+    }
+
     const fallbackTitle =
       title.trim() ||
       (type === 'debt_given' || type === 'debt_taken'
@@ -185,6 +207,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       const payload = {
         type,
         amount: parsedAmount,
+        feeAmount: parsedFee,
         currency: editTransaction ? editTransaction.currency : currency,
         walletId,
         toWalletId: type === 'transfer' ? toWalletId : null,
@@ -473,6 +496,79 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 </View>
               )}
             </GlassCard>
+
+            {/* Optional Commission / Fee for Transfers and Non-Cash Payment Income */}
+            {(type === 'transfer' || (type === 'income' && walletId !== 'cash')) && (
+              <GlassCard style={styles.sectionCard}>
+                <View
+                  style={{
+                    flexDirection: rtl ? 'row-reverse' : 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginBottom: 8,
+                  }}
+                >
+                  <Text style={[styles.label, { color: theme.textSecondary, marginBottom: 0 }]}>
+                    {language === 'ku'
+                      ? 'عمولەی ناردنەکە (ئیختیاری)'
+                      : language === 'ar'
+                      ? 'عمولة التحويل (اختياري)'
+                      : 'Transfer Fee / Commission (Optional)'}
+                  </Text>
+                  <Text style={{ fontFamily: FONTS.bold, fontSize: 11, color: theme.textMuted }}>
+                    {currency}
+                  </Text>
+                </View>
+                <TextInput
+                  value={feeText}
+                  onChangeText={(txt) => setFeeText(txt.replace(/[^0-9.]/g, ''))}
+                  keyboardType="decimal-pad"
+                  placeholder={
+                    language === 'ku'
+                      ? 'ئەگەر عمولە هەیە بینووسە، ئەگەر نییە بە بەتاڵی جێی بهێڵە...'
+                      : language === 'ar'
+                      ? 'أدخل العمولة إن وجدت أو اتركه فارغاً...'
+                      : 'Enter fee if any, or leave empty...'
+                  }
+                  placeholderTextColor={theme.textMuted}
+                  style={[
+                    {
+                      borderRadius: 14,
+                      borderWidth: 1,
+                      paddingHorizontal: 14,
+                      paddingVertical: 11,
+                      fontFamily: FONTS.bold,
+                      fontSize: 15,
+                      color: theme.text,
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.glassBorder,
+                      textAlign: rtl ? 'right' : 'left',
+                    },
+                  ]}
+                />
+                <Text
+                  style={{
+                    fontFamily: FONTS.regular,
+                    fontSize: 11,
+                    color: theme.textMuted,
+                    marginTop: 6,
+                    textAlign: rtl ? 'right' : 'left',
+                  }}
+                >
+                  {type === 'transfer'
+                    ? language === 'ku'
+                      ? `لە باڵانسی ${t(walletId)} لەگەڵ بڕەکە دەردەکرێت.`
+                      : language === 'ar'
+                      ? `سيتم خصمها مع المبلغ من ${t(walletId)}.`
+                      : `Deducted along with the amount from ${t(walletId)}.`
+                    : language === 'ku'
+                    ? `لە بڕی گەیشتوو بۆ ${t(walletId)} دەردەکرێت.`
+                    : language === 'ar'
+                    ? `سيتم خصمها من المبلغ الواصل إلى ${t(walletId)}.`
+                    : `Deducted from the net amount added to ${t(walletId)}.`}
+                </Text>
+              </GlassCard>
+            )}
 
             {/* Wallet Selector (Shown when multiple wallets available; otherwise show Available Cash Now) */}
             {showWalletSelector ? (
@@ -867,6 +963,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 </Text>
                 <Text style={{ fontFamily: FONTS.bold, fontSize: 12.5, color: theme.text }}>
                   {amountText ? `${amountText} ${currency}` : currency}
+                  {Number(feeText || 0) > 0
+                    ? ` (+ ${feeText} ${language === 'ku' ? 'عمولە' : language === 'ar' ? 'عمولة' : 'fee'})`
+                    : ''}
                 </Text>
               </View>
             )}
