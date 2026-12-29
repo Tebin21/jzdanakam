@@ -443,21 +443,18 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                       style={[
                         styles.walletBtn,
                         {
-                          borderColor: active ? meta.accent : theme.glassBorder,
-                          borderWidth: active ? 2.5 : 1,
-                          backgroundColor: active ? `${meta.accent}24` : theme.inputBg,
+                          borderColor: active ? meta.accent : 'transparent',
+                          borderWidth: active ? 2 : 0,
+                          backgroundColor: active ? `${meta.accent}18` : 'transparent',
                         },
                       ]}
                     >
                       {logoSource ? (
                         <Image source={logoSource} style={styles.walletLogo} resizeMode="cover" />
                       ) : (
-                        <Banknote size={20} color={active ? meta.accent : theme.textSecondary} />
+                        <Banknote size={24} color={active ? meta.accent : theme.textSecondary} />
                       )}
-                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{ fontFamily: FONTS.bold, fontSize: 10.5, color: active ? theme.text : theme.textSecondary, marginTop: 4, textAlign: 'center' }}>
-                        {t(wid)}
-                      </Text>
-                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.58} style={{ fontFamily: FONTS.bold, fontSize: 9.5, color: active ? meta.accent : theme.textSecondary, textAlign: 'center' }}>
+                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} style={{ fontFamily: FONTS.bold, fontSize: 10.5, color: active ? meta.accent : theme.textSecondary, marginTop: 4, textAlign: 'center', width: '100%' }}>
                         {formatMoney(wBal, systemCurrency)}
                       </Text>
                     </Pressable>
@@ -949,18 +946,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  walletGrid: { gap: 5, marginTop: 4 },
+  walletGrid: { width: '100%', gap: 4, marginTop: 4 },
   walletBtn: {
     flex: 1,
+    flexBasis: 0,
     minWidth: 0,
-    minHeight: 74,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 7,
-    paddingHorizontal: 3,
+    paddingVertical: 6,
+    paddingHorizontal: 2,
   },
-  walletLogo: { width: 28, height: 28, borderRadius: 8 },
+  walletLogo: { width: 34, height: 34, borderRadius: 10 },
   submitBtn: {
     marginTop: 12,
     borderRadius: 16,

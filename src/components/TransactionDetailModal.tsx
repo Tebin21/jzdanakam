@@ -255,51 +255,38 @@ export const TransactionDetailModal: React.FC<Props> = ({
                           onPress={() => setPayWalletOverride({ txId: transaction.id, walletId: wid })}
                           style={{
                             flex: 1,
+                            flexBasis: 0,
                             minWidth: 0,
-                            minHeight: 74,
                             borderRadius: 14,
-                            borderWidth: active ? 2.5 : 1,
-                            borderColor: active ? meta.accent : theme.glassBorder,
-                            backgroundColor: active ? `${meta.accent}24` : theme.inputBg,
+                            borderWidth: active ? 2 : 0,
+                            borderColor: active ? meta.accent : 'transparent',
+                            backgroundColor: active ? `${meta.accent}18` : 'transparent',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            paddingVertical: 7,
-                            paddingHorizontal: 3,
+                            paddingVertical: 6,
+                            paddingHorizontal: 2,
                           }}
                         >
                           {logoSource ? (
                             <Image
                               source={logoSource}
-                              style={{ width: 28, height: 28, borderRadius: 8 }}
+                              style={{ width: 34, height: 34, borderRadius: 10 }}
                               resizeMode="cover"
                             />
                           ) : (
-                            <Banknote size={20} color={active ? meta.accent : theme.textSecondary} />
+                            <Banknote size={24} color={active ? meta.accent : theme.textSecondary} />
                           )}
                           <Text
                             numberOfLines={1}
                             adjustsFontSizeToFit
-                            minimumFontScale={0.65}
+                            minimumFontScale={0.55}
                             style={{
                               fontFamily: FONTS.bold,
                               fontSize: 10.5,
-                              color: active ? theme.text : theme.textSecondary,
+                              color: active ? meta.accent : theme.textSecondary,
                               marginTop: 4,
                               textAlign: 'center',
-                            }}
-                          >
-                            {t(wid)}
-                          </Text>
-                          <Text
-                            numberOfLines={1}
-                            adjustsFontSizeToFit
-                            minimumFontScale={0.58}
-                            style={{
-                              fontFamily: FONTS.bold,
-                              fontSize: 9.5,
-                              color: active ? meta.accent : theme.textSecondary,
-                              marginTop: 1,
-                              textAlign: 'center',
+                              width: '100%',
                             }}
                           >
                             {formatMoney(wBal, transaction.currency)}
