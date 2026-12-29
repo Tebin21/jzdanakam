@@ -233,69 +233,73 @@ export const TransactionDetailModal: React.FC<Props> = ({
                       : '💰 Receive repayment into which wallet?'}
                   </Text>
 
-                  <View
-                    style={{
-                      flexDirection: rtl ? 'row-reverse' : 'row',
-                      gap: 5,
-                    }}
-                  >
-                    {walletList.map((wid) => {
-                      const meta = WALLET_META[wid];
-                      const logoSource = WALLET_LOGOS[wid];
-                      const wObj = wallets.find((x) => x.walletId === wid);
-                      const wBal = wObj
-                        ? transaction.currency === 'USD'
-                          ? wObj.balanceUSD
-                          : wObj.balanceIQD
-                        : 0;
-                      const active = payWalletId === wid;
-                      return (
-                        <Pressable
-                          key={wid}
-                          onPress={() => setPayWalletOverride({ txId: transaction.id, walletId: wid })}
-                          style={{
-                            flex: active ? 1.55 : 1,
-                            flexBasis: 0,
-                            width: 0,
-                            minWidth: 0,
-                            borderRadius: 14,
-                            borderWidth: active ? 2 : 0,
-                            borderColor: active ? meta.accent : 'transparent',
-                            backgroundColor: active ? `${meta.accent}1C` : 'transparent',
-                            transform: [{ scale: active ? 1.05 : 1 }],
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            paddingVertical: 6,
-                            paddingHorizontal: 2,
-                          }}
-                        >
-                          {logoSource ? (
-                            <Image
-                              source={logoSource}
-                              style={{ width: active ? 42 : 30, height: active ? 42 : 30, borderRadius: active ? 12 : 9 }}
-                              resizeMode="cover"
-                            />
-                          ) : (
-                            <Banknote size={active ? 28 : 20} color={active ? meta.accent : theme.textSecondary} />
-                          )}
-                          <Text
-                            numberOfLines={1}
-                            adjustsFontSizeToFit
-                            minimumFontScale={0.55}
-                            style={{
-                              fontFamily: FONTS.bold,
-                              fontSize: active ? 13 : 9.5,
-                              color: active ? meta.accent : theme.textSecondary,
-                              marginTop: 4,
-                              textAlign: 'center',
-                              width: '100%',
-                            }}
-                          >
-                            {formatMoney(wBal, transaction.currency)}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                  <View style={{ gap: 8, width: '100%' }}>
+                    {[walletList.slice(0, 3), walletList.slice(3)].map((rowWallets, rowIdx) => (
+                      <View
+                        key={rowIdx}
+                        style={{
+                          flexDirection: rtl ? 'row-reverse' : 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 8,
+                        }}
+                      >
+                        {rowWallets.map((wid) => {
+                          const meta = WALLET_META[wid];
+                          const logoSource = WALLET_LOGOS[wid];
+                          const wObj = wallets.find((x) => x.walletId === wid);
+                          const wBal = wObj
+                            ? transaction.currency === 'USD'
+                              ? wObj.balanceUSD
+                              : wObj.balanceIQD
+                            : 0;
+                          const active = payWalletId === wid;
+                          return (
+                            <Pressable
+                              key={wid}
+                              onPress={() => setPayWalletOverride({ txId: transaction.id, walletId: wid })}
+                              style={{
+                                width: '31%',
+                                borderRadius: 14,
+                                borderWidth: active ? 2 : 0,
+                                borderColor: active ? meta.accent : 'transparent',
+                                backgroundColor: active ? `${meta.accent}1C` : 'transparent',
+                                transform: [{ scale: active ? 1.04 : 1 }],
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                paddingVertical: 8,
+                                paddingHorizontal: 4,
+                              }}
+                            >
+                              {logoSource ? (
+                                <Image
+                                  source={logoSource}
+                                  style={{ width: active ? 44 : 34, height: active ? 44 : 34, borderRadius: active ? 12 : 10 }}
+                                  resizeMode="cover"
+                                />
+                              ) : (
+                                <Banknote size={active ? 30 : 24} color={active ? meta.accent : theme.textSecondary} />
+                              )}
+                              <Text
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.65}
+                                style={{
+                                  fontFamily: FONTS.bold,
+                                  fontSize: active ? 13.5 : 11.5,
+                                  color: active ? meta.accent : theme.textSecondary,
+                                  marginTop: 5,
+                                  textAlign: 'center',
+                                  width: '100%',
+                                }}
+                              >
+                                {formatMoney(wBal, transaction.currency)}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    ))}
                   </View>
 
                   <InlineAmountKeypad

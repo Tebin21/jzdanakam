@@ -429,39 +429,42 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                   : 'Withdraw into which wallet?'}
               </Text>
 
-              <View style={[styles.walletGrid, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                {walletList.map((wid) => {
-                  const meta = WALLET_META[wid];
-                  const logoSource = WALLET_LOGOS[wid];
-                  const wObj = wallets.find((x) => x.walletId === wid);
-                  const wBal = wObj ? (systemCurrency === 'USD' ? wObj.balanceUSD : wObj.balanceIQD) : 0;
-                  const active = walletId === wid;
-                  return (
-                    <Pressable
-                      key={wid}
-                      onPress={() => setWalletId(wid)}
-                      style={[
-                        styles.walletBtn,
-                        {
-                          flex: active ? 1.55 : 1,
-                          borderColor: active ? meta.accent : 'transparent',
-                          borderWidth: active ? 2 : 0,
-                          backgroundColor: active ? `${meta.accent}1C` : 'transparent',
-                          transform: [{ scale: active ? 1.05 : 1 }],
-                        },
-                      ]}
-                    >
-                      {logoSource ? (
-                        <Image source={logoSource} style={active ? styles.walletLogoActive : styles.walletLogo} resizeMode="cover" />
-                      ) : (
-                        <Banknote size={active ? 28 : 20} color={active ? meta.accent : theme.textSecondary} />
-                      )}
-                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} style={{ fontFamily: FONTS.bold, fontSize: active ? 13 : 9.5, color: active ? meta.accent : theme.textSecondary, marginTop: 4, textAlign: 'center', width: '100%' }}>
-                        {formatMoney(wBal, systemCurrency)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+              <View style={{ gap: 8, width: '100%', marginTop: 4 }}>
+                {[walletList.slice(0, 3), walletList.slice(3)].map((rowWallets, rowIdx) => (
+                  <View key={rowIdx} style={[styles.walletGrid, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                    {rowWallets.map((wid) => {
+                      const meta = WALLET_META[wid];
+                      const logoSource = WALLET_LOGOS[wid];
+                      const wObj = wallets.find((x) => x.walletId === wid);
+                      const wBal = wObj ? (systemCurrency === 'USD' ? wObj.balanceUSD : wObj.balanceIQD) : 0;
+                      const active = walletId === wid;
+                      return (
+                        <Pressable
+                          key={wid}
+                          onPress={() => setWalletId(wid)}
+                          style={[
+                            styles.walletBtn,
+                            {
+                              borderColor: active ? meta.accent : 'transparent',
+                              borderWidth: active ? 2 : 0,
+                              backgroundColor: active ? `${meta.accent}1C` : 'transparent',
+                              transform: [{ scale: active ? 1.04 : 1 }],
+                            },
+                          ]}
+                        >
+                          {logoSource ? (
+                            <Image source={logoSource} style={active ? styles.walletLogoActive : styles.walletLogo} resizeMode="cover" />
+                          ) : (
+                            <Banknote size={active ? 30 : 24} color={active ? meta.accent : theme.textSecondary} />
+                          )}
+                          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{ fontFamily: FONTS.bold, fontSize: active ? 13.5 : 11.5, color: active ? meta.accent : theme.textSecondary, marginTop: 5, textAlign: 'center', width: '100%' }}>
+                            {formatMoney(wBal, systemCurrency)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ))}
               </View>
 
               <TextInput
@@ -948,20 +951,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  walletGrid: { width: '100%', gap: 4, marginTop: 4 },
+  walletGrid: { width: '100%', alignItems: 'center', justifyContent: 'center', gap: 8 },
   walletBtn: {
-    flex: 1,
-    flexBasis: 0,
-    width: 0,
-    minWidth: 0,
+    width: '31%',
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 2,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
   },
-  walletLogo: { width: 30, height: 30, borderRadius: 9 },
-  walletLogoActive: { width: 42, height: 42, borderRadius: 12 },
+  walletLogo: { width: 34, height: 34, borderRadius: 10 },
+  walletLogoActive: { width: 44, height: 44, borderRadius: 12 },
   submitBtn: {
     marginTop: 12,
     borderRadius: 16,
