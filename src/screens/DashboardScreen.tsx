@@ -718,7 +718,7 @@ export const DashboardScreen: React.FC<Props> = ({ onOpenAdd, onSelectTx, onGoTo
           </GlassCard>
         ) : (
           filteredTransactions.slice(0, 6).map((tx) => (
-            <TransactionRow key={tx.id} item={tx} onPress={() => onSelectTx(tx)} />
+            <TransactionRow key={tx.id} item={tx} expandable />
           ))
         )}
         <SavingsVaultModal visible={vaultOpen} onClose={() => setVaultOpen(false)} />
