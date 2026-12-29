@@ -44,7 +44,9 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
   const [amountText, setAmountText] = useState('');
   const [walletId, setWalletId] = useState<WalletId>('cash');
   const [note, setNote] = useState('');
-  const [reportRange, setReportRange] = useState<'today' | 'week' | 'month' | 'all'>('month');
+  const [reportRange, setReportRange] = useState<'today' | 'week' | 'month' | 'all' | 'custom'>('month');
+  const [customFrom, setCustomFrom] = useState(() => new Date().toISOString().slice(0, 10));
+  const [customTo, setCustomTo] = useState(() => new Date().toISOString().slice(0, 10));
   const [saving, setSaving] = useState(false);
 
   const handleClose = () => {
@@ -125,9 +127,13 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
         const tMs = new Date(entry.createdAt).getTime();
         return !Number.isNaN(tMs) && tMs >= cutoff.getTime();
       }
+      if (reportRange === 'custom') {
+        const d = entry.createdAt.slice(0, 10);
+        return (!customFrom || d >= customFrom) && (!customTo || d <= customTo);
+      }
       return true;
     });
-  }, [savingsLogs, systemCurrency, reportRange]);
+  }, [savingsLogs, systemCurrency, reportRange, customFrom, customTo]);
 
   const reportStats = useMemo(() => {
     let deposited = 0;
@@ -221,7 +227,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
             </View>
 
             {/* 2-Tab Navigation: Main (Dashboard) | Reports */}
-            <GlassCard style={{ marginBottom: 14, padding: 6 }}>
+            <GlassCard style={{ marginBottom: 14, padding: 0 }}>
               <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', gap: 6 }}>
                 <Pressable
                   onPress={() => setVaultTab('main')}
@@ -588,7 +594,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
             ) : (
               <>
                 {/* Vault Reports Tab */}
-                <GlassCard style={{ marginBottom: 14, padding: 6 }}>
+                <GlassCard style={{ marginBottom: 14, padding: 0 }}>
                   <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', gap: 4 }}>
                     {(
                       [
@@ -596,6 +602,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                         { id: 'week', label: t('rangeWeek') },
                         { id: 'month', label: t('rangeMonth') },
                         { id: 'all', label: t('rangeAll') },
+                        { id: 'custom', label: t('rangeCustom') },
                       ] as const
                     ).map((r) => {
                       const active = reportRange === r.id;
@@ -606,7 +613,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                           style={{
                             flex: 1,
                             paddingVertical: 9,
-                            paddingHorizontal: 4,
+                            paddingHorizontal: 3,
                             borderRadius: 12,
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -616,10 +623,10 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                           <Text
                             numberOfLines={1}
                             adjustsFontSizeToFit
-                            minimumFontScale={0.75}
+                            minimumFontScale={0.72}
                             style={{
                               fontFamily: FONTS.bold,
-                              fontSize: 11.5,
+                              fontSize: 11,
                               color: active ? '#FFFFFF' : theme.text,
                               textAlign: 'center',
                             }}
@@ -630,6 +637,57 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                       );
                     })}
                   </View>
+
+                  {reportRange === 'custom' && (
+                    <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', gap: 10, marginTop: 12 }}>
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <Text style={{ color: theme.textMuted, fontFamily: FONTS.bold, fontSize: 11, textAlign: rtl ? 'right' : 'left' }}>
+                          {t('fromDateLabel')}
+                        </Text>
+                        <TextInput
+                          value={customFrom}
+                          onChangeText={setCustomFrom}
+                          placeholder="YYYY-MM-DD"
+                          placeholderTextColor={theme.textMuted}
+                          style={{
+                            borderRadius: 12,
+                            borderWidth: 1,
+                            paddingHorizontal: 10,
+                            paddingVertical: 8,
+                            fontFamily: FONTS.bold,
+                            fontSize: 12,
+                            textAlign: 'center',
+                            color: theme.text,
+                            backgroundColor: theme.inputBg,
+                            borderColor: theme.glassBorder,
+                          }}
+                        />
+                      </View>
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <Text style={{ color: theme.textMuted, fontFamily: FONTS.bold, fontSize: 11, textAlign: rtl ? 'right' : 'left' }}>
+                          {t('toDateLabel')}
+                        </Text>
+                        <TextInput
+                          value={customTo}
+                          onChangeText={setCustomTo}
+                          placeholder="YYYY-MM-DD"
+                          placeholderTextColor={theme.textMuted}
+                          style={{
+                            borderRadius: 12,
+                            borderWidth: 1,
+                            paddingHorizontal: 10,
+                            paddingVertical: 8,
+                            fontFamily: FONTS.bold,
+                            fontSize: 12,
+                            textAlign: 'center',
+                            color: theme.text,
+                            backgroundColor: theme.inputBg,
+                            borderColor: theme.glassBorder,
+                          }}
+                        />
+                      </View>
+                    </View>
+                  )}
                 </GlassCard>
 
                 {/* 4 Vault Report KPIs */}
@@ -660,14 +718,17 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                       color: theme.info,
                     },
                   ].map((k) => (
-                    <GlassCard
+                    <View
                       key={k.label}
                       style={{
                         width: '48.4%',
+                        borderRadius: 16,
                         padding: 12,
-                        marginBottom: 0,
+                        borderWidth: 1,
+                        borderColor: `${k.color}38`,
                         backgroundColor: k.bg,
                         alignItems: 'center',
+                        justifyContent: 'center',
                         gap: 3,
                       }}
                     >
@@ -682,7 +743,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                       >
                         {k.val}
                       </Text>
-                    </GlassCard>
+                    </View>
                   ))}
                 </View>
 

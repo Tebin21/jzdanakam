@@ -573,14 +573,17 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
               color: theme.danger,
             },
           ].map((kpi) => (
-            <GlassCard
+            <View
               key={kpi.label}
               style={{
                 width: '48.4%',
+                borderRadius: 16,
                 padding: 12,
-                marginBottom: 0,
+                borderWidth: 1,
+                borderColor: `${kpi.color}38`,
                 backgroundColor: kpi.bg,
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: 3,
               }}
             >
@@ -598,7 +601,7 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
               <Text style={{ fontFamily: FONTS.regular, fontSize: 10.5, color: theme.textMuted, textAlign: 'center' }}>
                 {kpi.sub}
               </Text>
-            </GlassCard>
+            </View>
           ))}
         </View>
 
