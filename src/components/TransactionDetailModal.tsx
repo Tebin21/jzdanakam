@@ -236,8 +236,7 @@ export const TransactionDetailModal: React.FC<Props> = ({
                   <View
                     style={{
                       flexDirection: rtl ? 'row-reverse' : 'row',
-                      flexWrap: 'wrap',
-                      gap: 8,
+                      gap: 5,
                     }}
                   >
                     {walletList.map((wid) => {
@@ -255,35 +254,38 @@ export const TransactionDetailModal: React.FC<Props> = ({
                           key={wid}
                           onPress={() => setPayWalletOverride({ txId: transaction.id, walletId: wid })}
                           style={{
-                            minWidth: '30%',
-                            flexGrow: 1,
-                            minHeight: 84,
-                            borderRadius: 16,
+                            flex: 1,
+                            minWidth: 0,
+                            minHeight: 74,
+                            borderRadius: 14,
                             borderWidth: active ? 2.5 : 1,
                             borderColor: active ? meta.accent : theme.glassBorder,
                             backgroundColor: active ? `${meta.accent}24` : theme.inputBg,
                             alignItems: 'center',
                             justifyContent: 'center',
-                            paddingVertical: 8,
-                            paddingHorizontal: 6,
+                            paddingVertical: 7,
+                            paddingHorizontal: 3,
                           }}
                         >
                           {logoSource ? (
                             <Image
                               source={logoSource}
-                              style={{ width: 34, height: 34, borderRadius: 10 }}
+                              style={{ width: 28, height: 28, borderRadius: 8 }}
                               resizeMode="cover"
                             />
                           ) : (
-                            <Banknote size={26} color={active ? meta.accent : theme.textSecondary} />
+                            <Banknote size={20} color={active ? meta.accent : theme.textSecondary} />
                           )}
                           <Text
                             numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.65}
                             style={{
                               fontFamily: FONTS.bold,
-                              fontSize: 12.5,
+                              fontSize: 10.5,
                               color: active ? theme.text : theme.textSecondary,
                               marginTop: 4,
+                              textAlign: 'center',
                             }}
                           >
                             {t(wid)}
@@ -291,12 +293,13 @@ export const TransactionDetailModal: React.FC<Props> = ({
                           <Text
                             numberOfLines={1}
                             adjustsFontSizeToFit
-                            minimumFontScale={0.85}
+                            minimumFontScale={0.58}
                             style={{
                               fontFamily: FONTS.bold,
-                              fontSize: 11.5,
+                              fontSize: 9.5,
                               color: active ? meta.accent : theme.textSecondary,
-                              marginTop: 2,
+                              marginTop: 1,
+                              textAlign: 'center',
                             }}
                           >
                             {formatMoney(wBal, transaction.currency)}

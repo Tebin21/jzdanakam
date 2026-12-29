@@ -697,7 +697,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       : 'Deduct expense from'
                     : t('wallet')}
                 </Text>
-                <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row', flexWrap: 'wrap' }]}>
+                <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                   {walletList.map((wid) => {
                     const meta = WALLET_META[wid];
                     const logoSource = WALLET_LOGOS[wid];
@@ -731,15 +731,18 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                             resizeMode="cover"
                           />
                         ) : (
-                          <Banknote size={28} color={active ? meta.accent : theme.textSecondary} />
+                          <Banknote size={20} color={active ? meta.accent : theme.textSecondary} />
                         )}
                         <Text
                           numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.65}
                           style={{
                             fontFamily: FONTS.bold,
-                            fontSize: 13,
+                            fontSize: 10.5,
                             color: active ? theme.text : theme.textSecondary,
-                            marginTop: 5,
+                            marginTop: 4,
+                            textAlign: 'center',
                           }}
                         >
                           {t(wid)}
@@ -747,12 +750,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                         <Text
                           numberOfLines={1}
                           adjustsFontSizeToFit
-                          minimumFontScale={0.85}
+                          minimumFontScale={0.58}
                           style={{
                             fontFamily: FONTS.bold,
-                            fontSize: 12.5,
+                            fontSize: 9.5,
                             color: active ? meta.accent : theme.textSecondary,
-                            marginTop: 2,
+                            marginTop: 1,
+                            textAlign: 'center',
                           }}
                         >
                           {formatMoney(wBal, currency)}
@@ -799,7 +803,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                         </Text>
                       </Pressable>
                     </View>
-                    <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row', flexWrap: 'wrap' }]}>
+                    <View style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                       {walletList.map((wid) => {
                         const meta = WALLET_META[wid];
                         const logoSource = WALLET_LOGOS[wid];
@@ -830,15 +834,18 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                                 resizeMode="cover"
                               />
                             ) : (
-                              <Banknote size={28} color={active ? meta.accent : theme.textSecondary} />
+                              <Banknote size={20} color={active ? meta.accent : theme.textSecondary} />
                             )}
                             <Text
                               numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.65}
                               style={{
                                 fontFamily: FONTS.bold,
-                                fontSize: 13,
+                                fontSize: 10.5,
                                 color: active ? theme.text : theme.textSecondary,
-                                marginTop: 5,
+                                marginTop: 4,
+                                textAlign: 'center',
                               }}
                             >
                               {t(wid)}
@@ -846,12 +853,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                             <Text
                               numberOfLines={1}
                               adjustsFontSizeToFit
-                              minimumFontScale={0.85}
+                              minimumFontScale={0.58}
                               style={{
                                 fontFamily: FONTS.bold,
-                                fontSize: 12.5,
+                                fontSize: 9.5,
                                 color: active ? meta.accent : theme.textSecondary,
-                                marginTop: 2,
+                                marginTop: 1,
+                                textAlign: 'center',
                               }}
                             >
                               {formatMoney(wBal, currency)}
@@ -1389,23 +1397,23 @@ const styles = StyleSheet.create({
   walletRow: {
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 5,
   },
   walletLogoBtn: {
-    minWidth: '30%',
-    flexGrow: 1,
-    minHeight: 92,
-    borderRadius: 18,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 74,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    paddingVertical: 10,
-    paddingHorizontal: 8,
+    paddingVertical: 7,
+    paddingHorizontal: 3,
   },
   walletLogoImg: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
+    width: 28,
+    height: 28,
+    borderRadius: 8,
   },
   availableCashRow: {
     alignItems: 'center',

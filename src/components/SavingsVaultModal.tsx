@@ -452,12 +452,12 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
                       {logoSource ? (
                         <Image source={logoSource} style={styles.walletLogo} resizeMode="cover" />
                       ) : (
-                        <Banknote size={24} color={active ? meta.accent : theme.textSecondary} />
+                        <Banknote size={20} color={active ? meta.accent : theme.textSecondary} />
                       )}
-                      <Text numberOfLines={1} style={{ fontFamily: FONTS.bold, fontSize: 12.5, color: active ? theme.text : theme.textSecondary, marginTop: 4 }}>
+                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{ fontFamily: FONTS.bold, fontSize: 10.5, color: active ? theme.text : theme.textSecondary, marginTop: 4, textAlign: 'center' }}>
                         {t(wid)}
                       </Text>
-                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: FONTS.bold, fontSize: 11.5, color: active ? meta.accent : theme.textSecondary }}>
+                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.58} style={{ fontFamily: FONTS.bold, fontSize: 9.5, color: active ? meta.accent : theme.textSecondary, textAlign: 'center' }}>
                         {formatMoney(wBal, systemCurrency)}
                       </Text>
                     </Pressable>
@@ -949,18 +949,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  walletGrid: { flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  walletGrid: { gap: 5, marginTop: 4 },
   walletBtn: {
-    minWidth: '30%',
-    flexGrow: 1,
-    minHeight: 82,
-    borderRadius: 16,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 74,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 3,
   },
-  walletLogo: { width: 32, height: 32, borderRadius: 9 },
+  walletLogo: { width: 28, height: 28, borderRadius: 8 },
   submitBtn: {
     marginTop: 12,
     borderRadius: 16,
