@@ -12,7 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ArrowDownLeft, ArrowUpRight, Banknote, Landmark, Trash2 } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight, Banknote, BarChart3, Landmark, Trash2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
 import { GlassCard, LiquidBackground, ModalHeaderBar } from './LiquidGlass';
@@ -39,12 +39,19 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
     removeSavings,
   } = useApp();
 
+  const [vaultTab, setVaultTab] = useState<'main' | 'reports'>('main');
   const [mode, setMode] = useState<'deposit' | 'withdraw' | null>(null);
   const [amountText, setAmountText] = useState('');
   const [walletId, setWalletId] = useState<WalletId>('cash');
   const [note, setNote] = useState('');
-  const [historyFilter, setHistoryFilter] = useState<'month' | 'all'>('month');
+  const [reportRange, setReportRange] = useState<'today' | 'week' | 'month' | 'all'>('month');
   const [saving, setSaving] = useState(false);
+
+  const handleClose = () => {
+    setVaultTab('main');
+    setMode(null);
+    onClose();
+  };
 
   const walletList: WalletId[] = useMemo(() => {
     const base = [...enabledWallets];
@@ -97,17 +104,62 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
 
   const visibleLogs = useMemo(() => {
     const now = new Date();
-    const curY = now.getFullYear();
-    const curM = now.getMonth();
+    const nowMs = now.getTime();
     return savingsLogs.filter((entry) => {
       if (entry.currency !== systemCurrency) return false;
-      if (historyFilter === 'month') {
+      if (reportRange === 'today') {
         const d = new Date(entry.createdAt);
-        return d.getFullYear() === curY && d.getMonth() === curM;
+        return (
+          d.getFullYear() === now.getFullYear() &&
+          d.getMonth() === now.getMonth() &&
+          d.getDate() === now.getDate()
+        );
+      }
+      if (reportRange === 'week') {
+        const tMs = new Date(entry.createdAt).getTime();
+        return !Number.isNaN(tMs) && tMs >= nowMs - 7 * 24 * 60 * 60 * 1000;
+      }
+      if (reportRange === 'month') {
+        const cutoff = new Date(nowMs);
+        cutoff.setMonth(cutoff.getMonth() - 1);
+        const tMs = new Date(entry.createdAt).getTime();
+        return !Number.isNaN(tMs) && tMs >= cutoff.getTime();
       }
       return true;
     });
-  }, [savingsLogs, systemCurrency, historyFilter]);
+  }, [savingsLogs, systemCurrency, reportRange]);
+
+  const reportStats = useMemo(() => {
+    let deposited = 0;
+    let withdrawn = 0;
+    const perWallet: Record<string, { dep: number; wit: number; count: number }> = {};
+    for (const wid of walletList) {
+      perWallet[wid] = { dep: 0, wit: 0, count: 0 };
+    }
+    for (const entry of visibleLogs) {
+      if (!perWallet[entry.walletId]) perWallet[entry.walletId] = { dep: 0, wit: 0, count: 0 };
+      perWallet[entry.walletId].count += 1;
+      if (entry.type === 'deposit') {
+        deposited += entry.amount;
+        perWallet[entry.walletId].dep += entry.amount;
+      } else {
+        withdrawn += entry.amount;
+        perWallet[entry.walletId].wit += entry.amount;
+      }
+    }
+    const maxFlow = Math.max(
+      1,
+      ...Object.values(perWallet).map((v) => Math.max(v.dep, v.wit))
+    );
+    return {
+      deposited,
+      withdrawn,
+      net: deposited - withdrawn,
+      count: visibleLogs.length,
+      perWallet,
+      maxFlow,
+    };
+  }, [visibleLogs, walletList]);
 
   const handleSubmit = async () => {
     if (!mode) return;
@@ -153,7 +205,7 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
       : 'Savings Vault';
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
       <LiquidBackground>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
@@ -165,9 +217,56 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
             keyboardShouldPersistTaps="handled"
           >
             <View style={{ marginHorizontal: -16 }}>
-              <ModalHeaderBar title={titleText} onClose={onClose} />
+              <ModalHeaderBar title={titleText} onClose={handleClose} />
             </View>
 
+            {/* 2-Tab Navigation: Main (Dashboard) | Reports */}
+            <GlassCard style={{ marginBottom: 14, padding: 6 }}>
+              <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', gap: 6 }}>
+                <Pressable
+                  onPress={() => setVaultTab('main')}
+                  style={[
+                    styles.tabBtn,
+                    { flexDirection: rtl ? 'row-reverse' : 'row' },
+                    vaultTab === 'main' && { backgroundColor: theme.primary },
+                  ]}
+                >
+                  <Landmark size={15} color={vaultTab === 'main' ? '#FFFFFF' : theme.text} />
+                  <Text
+                    style={{
+                      fontFamily: FONTS.bold,
+                      fontSize: 13,
+                      color: vaultTab === 'main' ? '#FFFFFF' : theme.text,
+                    }}
+                  >
+                    {t('tabHome')}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => setVaultTab('reports')}
+                  style={[
+                    styles.tabBtn,
+                    { flexDirection: rtl ? 'row-reverse' : 'row' },
+                    vaultTab === 'reports' && { backgroundColor: theme.primary },
+                  ]}
+                >
+                  <BarChart3 size={15} color={vaultTab === 'reports' ? '#FFFFFF' : theme.text} />
+                  <Text
+                    style={{
+                      fontFamily: FONTS.bold,
+                      fontSize: 13,
+                      color: vaultTab === 'reports' ? '#FFFFFF' : theme.text,
+                    }}
+                  >
+                    {language === 'ku' ? 'ڕاپۆرت' : language === 'ar' ? 'التقارير' : 'Reports'}
+                  </Text>
+                </Pressable>
+              </View>
+            </GlassCard>
+
+            {vaultTab === 'main' ? (
+              <>
             {/* Vault Balance Hero */}
             <GlassCard strong style={styles.heroCard}>
               <View style={[styles.heroHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
@@ -403,118 +502,327 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
               )}
             </GlassCard>
 
-            {/* Detailed History & Monthly Report */}
+            {/* Recent Vault Activity Preview on Main Tab */}
             <GlassCard style={styles.sectionCard}>
               <View style={[styles.historyHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                 <Text style={{ fontFamily: FONTS.bold, fontSize: 15, color: theme.text }}>
                   {language === 'ku'
-                    ? 'ڕاپۆرت و مێژووی قاسە'
+                    ? 'دواین جووڵەکانی قاسە'
                     : language === 'ar'
-                    ? 'تقرير وسجل الخزنة'
-                    : 'Vault Report & History'}
+                    ? 'أحدث حركات الخزنة'
+                    : 'Recent Vault Activity'}
                 </Text>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
-                  {(['month', 'all'] as const).map((f) => {
-                    const active = historyFilter === f;
-                    return (
-                      <Pressable
-                        key={f}
-                        onPress={() => setHistoryFilter(f)}
-                        style={{
-                          paddingHorizontal: 10,
-                          paddingVertical: 5,
-                          borderRadius: 10,
-                          backgroundColor: active ? theme.primary : theme.inputBg,
-                        }}
-                      >
-                        <Text style={{ fontFamily: FONTS.bold, fontSize: 11.5, color: active ? '#FFFFFF' : theme.textSecondary }}>
-                          {f === 'month' ? t('rangeMonth') : t('rangeAll')}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+                <Pressable onPress={() => setVaultTab('reports')}>
+                  <Text style={{ fontFamily: FONTS.bold, fontSize: 12.5, color: theme.primary }}>
+                    {t('seeAll')}
+                  </Text>
+                </Pressable>
               </View>
-
-              {visibleLogs.length === 0 ? (
-                <Text style={{ fontFamily: FONTS.regular, fontSize: 13, color: theme.textMuted, textAlign: 'center', paddingVertical: 14 }}>
+              {savingsLogs.filter((e) => e.currency === systemCurrency).length === 0 ? (
+                <Text style={{ fontFamily: FONTS.regular, fontSize: 13, color: theme.textMuted, textAlign: 'center', paddingVertical: 12 }}>
                   {language === 'ku' ? 'هێشتا هیچ جووڵەیەکی قاسە نییە' : language === 'ar' ? 'لا توجد حركات في الخزنة بعد' : 'No vault activity yet'}
                 </Text>
               ) : (
-                <View style={{ gap: 8, marginTop: 8 }}>
-                  {visibleLogs.map((entry) => {
-                    const isDep = entry.type === 'deposit';
-                    return (
-                      <View
-                        key={entry.id}
-                        style={[
-                          styles.logRow,
-                          {
-                            flexDirection: rtl ? 'row-reverse' : 'row',
-                            backgroundColor: theme.inputBg,
-                            borderColor: theme.glassBorder,
-                          },
-                        ]}
-                      >
+                <View style={{ gap: 8, marginTop: 6 }}>
+                  {savingsLogs
+                    .filter((e) => e.currency === systemCurrency)
+                    .slice(0, 3)
+                    .map((entry) => {
+                      const isDep = entry.type === 'deposit';
+                      return (
                         <View
+                          key={entry.id}
                           style={[
-                            styles.logIcon,
-                            { backgroundColor: isDep ? theme.successSoft : theme.dangerSoft },
+                            styles.logRow,
+                            {
+                              flexDirection: rtl ? 'row-reverse' : 'row',
+                              backgroundColor: theme.inputBg,
+                              borderColor: theme.glassBorder,
+                            },
                           ]}
                         >
-                          {isDep ? (
-                            <ArrowDownLeft size={16} color={theme.success} />
-                          ) : (
-                            <ArrowUpRight size={16} color={theme.danger} />
-                          )}
-                        </View>
-                        <View style={{ flex: 1, alignItems: rtl ? 'flex-end' : 'flex-start' }}>
-                          <Text style={{ fontFamily: FONTS.bold, fontSize: 13, color: theme.text }}>
-                            {isDep
-                              ? language === 'ku'
-                                ? `زیادکردن لە ${t(entry.walletId)}`
-                                : `Deposit from ${t(entry.walletId)}`
-                              : language === 'ku'
-                              ? `ڕاکێشان بۆ ${t(entry.walletId)}`
-                              : `Withdraw to ${t(entry.walletId)}`}
+                          <View
+                            style={[
+                              styles.logIcon,
+                              { backgroundColor: isDep ? theme.successSoft : theme.dangerSoft },
+                            ]}
+                          >
+                            {isDep ? (
+                              <ArrowDownLeft size={16} color={theme.success} />
+                            ) : (
+                              <ArrowUpRight size={16} color={theme.danger} />
+                            )}
+                          </View>
+                          <View style={{ flex: 1, alignItems: rtl ? 'flex-end' : 'flex-start' }}>
+                            <Text style={{ fontFamily: FONTS.bold, fontSize: 13, color: theme.text }}>
+                              {isDep
+                                ? language === 'ku'
+                                  ? `زیادکردن لە ${t(entry.walletId)}`
+                                  : `Deposit from ${t(entry.walletId)}`
+                                : language === 'ku'
+                                ? `ڕاکێشان بۆ ${t(entry.walletId)}`
+                                : `Withdraw to ${t(entry.walletId)}`}
+                            </Text>
+                            <Text style={{ fontFamily: FONTS.regular, fontSize: 11, color: theme.textMuted }}>
+                              {entry.createdAt.slice(0, 16).replace('T', ' ')}
+                              {entry.note ? ` • ${entry.note}` : ''}
+                            </Text>
+                          </View>
+                          <Text
+                            style={{
+                              fontFamily: FONTS.bold,
+                              fontSize: 13.5,
+                              color: isDep ? theme.success : theme.danger,
+                            }}
+                          >
+                            {isDep ? '+' : '-'}
+                            {formatMoney(entry.amount, entry.currency)}
                           </Text>
-                          <Text style={{ fontFamily: FONTS.regular, fontSize: 11, color: theme.textMuted }}>
-                            {entry.createdAt.slice(0, 16).replace('T', ' ')}
-                            {entry.note ? ` • ${entry.note}` : ''}
-                          </Text>
                         </View>
-                        <Text
-                          style={{
-                            fontFamily: FONTS.bold,
-                            fontSize: 13.5,
-                            color: isDep ? theme.success : theme.danger,
-                          }}
-                        >
-                          {isDep ? '+' : '-'}
-                          {formatMoney(entry.amount, entry.currency)}
-                        </Text>
-                        <Pressable
-                          onPress={() => {
-                            Alert.alert(t('delete'), t('confirmDelete'), [
-                              { text: t('cancel'), style: 'cancel' },
-                              {
-                                text: t('delete'),
-                                style: 'destructive',
-                                onPress: () => void removeSavings(entry.id),
-                              },
-                            ]);
-                          }}
-                          hitSlop={8}
-                          style={{ padding: 4 }}
-                        >
-                          <Trash2 size={15} color={theme.danger} />
-                        </Pressable>
-                      </View>
-                    );
-                  })}
+                      );
+                    })}
                 </View>
               )}
             </GlassCard>
+              </>
+            ) : (
+              <>
+                {/* Vault Reports Tab */}
+                <GlassCard style={{ marginBottom: 14, padding: 6 }}>
+                  <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', gap: 4 }}>
+                    {(
+                      [
+                        { id: 'today', label: t('rangeToday') },
+                        { id: 'week', label: t('rangeWeek') },
+                        { id: 'month', label: t('rangeMonth') },
+                        { id: 'all', label: t('rangeAll') },
+                      ] as const
+                    ).map((r) => {
+                      const active = reportRange === r.id;
+                      return (
+                        <Pressable
+                          key={r.id}
+                          onPress={() => setReportRange(r.id)}
+                          style={{
+                            flex: 1,
+                            paddingVertical: 9,
+                            paddingHorizontal: 4,
+                            borderRadius: 12,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: active ? theme.primary : 'transparent',
+                          }}
+                        >
+                          <Text
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.75}
+                            style={{
+                              fontFamily: FONTS.bold,
+                              fontSize: 11.5,
+                              color: active ? '#FFFFFF' : theme.text,
+                              textAlign: 'center',
+                            }}
+                          >
+                            {r.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </GlassCard>
+
+                {/* 4 Vault Report KPIs */}
+                <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+                  {[
+                    {
+                      label: language === 'ku' ? 'کۆی زیادکراو' : language === 'ar' ? 'إجمالي الإيداع' : 'Total Added',
+                      val: `+${formatMoney(reportStats.deposited, systemCurrency)}`,
+                      bg: theme.successSoft,
+                      color: theme.success,
+                    },
+                    {
+                      label: language === 'ku' ? 'کۆی ڕاکێشراو' : language === 'ar' ? 'إجمالي السحب' : 'Total Withdrawn',
+                      val: `-${formatMoney(reportStats.withdrawn, systemCurrency)}`,
+                      bg: theme.dangerSoft,
+                      color: theme.danger,
+                    },
+                    {
+                      label: language === 'ku' ? 'پوختەی قاسە' : language === 'ar' ? 'صافي الخزنة' : 'Net Vault',
+                      val: formatMoney(reportStats.net, systemCurrency),
+                      bg: theme.primarySoft,
+                      color: theme.primary,
+                    },
+                    {
+                      label: language === 'ku' ? 'ژمارەی جووڵەکان' : language === 'ar' ? 'عدد الحركات' : 'Movements',
+                      val: `${reportStats.count}`,
+                      bg: theme.infoSoft,
+                      color: theme.info,
+                    },
+                  ].map((k) => (
+                    <GlassCard
+                      key={k.label}
+                      style={{
+                        width: '48.4%',
+                        padding: 12,
+                        marginBottom: 0,
+                        backgroundColor: k.bg,
+                        alignItems: 'center',
+                        gap: 3,
+                      }}
+                    >
+                      <Text style={{ fontFamily: FONTS.bold, fontSize: 11.5, color: k.color, textAlign: 'center' }}>
+                        {k.label}
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.75}
+                        style={{ fontFamily: FONTS.bold, fontSize: 15, color: theme.text, textAlign: 'center' }}
+                      >
+                        {k.val}
+                      </Text>
+                    </GlassCard>
+                  ))}
+                </View>
+
+                {/* Per-Wallet Vault Breakdown */}
+                <GlassCard style={styles.sectionCard}>
+                  <Text style={{ fontFamily: FONTS.bold, fontSize: 15, color: theme.text, marginBottom: 12, textAlign: rtl ? 'right' : 'left' }}>
+                    {language === 'ku'
+                      ? 'جووڵەی قاسە بەپێی جزدان و پەیمێنت'
+                      : language === 'ar'
+                      ? 'حركات الخزنة حسب المحفظة'
+                      : 'Vault Flow by Wallet'}
+                  </Text>
+                  <View style={{ gap: 12 }}>
+                    {walletList.map((wid) => {
+                      const meta = WALLET_META[wid];
+                      const logoSource = WALLET_LOGOS[wid];
+                      const flow = reportStats.perWallet[wid] || { dep: 0, wit: 0, count: 0 };
+                      const depPct = Math.round((flow.dep / reportStats.maxFlow) * 100);
+                      const witPct = Math.round((flow.wit / reportStats.maxFlow) * 100);
+                      return (
+                        <View key={wid} style={{ flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
+                          {logoSource ? (
+                            <Image source={logoSource} style={styles.walletLogo} resizeMode="cover" />
+                          ) : (
+                            <View style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: `${meta.accent}24`, alignItems: 'center', justifyContent: 'center' }}>
+                              <Banknote size={17} color={meta.accent} />
+                            </View>
+                          )}
+                          <View style={{ flex: 1, gap: 4 }}>
+                            <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', justifyContent: 'space-between' }}>
+                              <Text style={{ fontFamily: FONTS.bold, fontSize: 13, color: theme.text }}>
+                                {t(wid)} ({flow.count})
+                              </Text>
+                              <Text style={{ fontFamily: FONTS.bold, fontSize: 11, color: theme.textSecondary }}>
+                                +{formatMoney(flow.dep, systemCurrency)} / -{formatMoney(flow.wit, systemCurrency)}
+                              </Text>
+                            </View>
+                            <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.inputBg, overflow: 'hidden' }}>
+                              <View style={{ height: '100%', borderRadius: 3, width: `${flow.dep > 0 ? Math.max(6, depPct) : 0}%`, backgroundColor: theme.success, alignSelf: rtl ? 'flex-end' : 'flex-start' }} />
+                            </View>
+                            <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.inputBg, overflow: 'hidden' }}>
+                              <View style={{ height: '100%', borderRadius: 3, width: `${flow.wit > 0 ? Math.max(6, witPct) : 0}%`, backgroundColor: theme.danger, alignSelf: rtl ? 'flex-end' : 'flex-start' }} />
+                            </View>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </GlassCard>
+
+                {/* Full Vault History List */}
+                <GlassCard style={styles.sectionCard}>
+                  <Text style={{ fontFamily: FONTS.bold, fontSize: 15, color: theme.text, marginBottom: 8, textAlign: rtl ? 'right' : 'left' }}>
+                    {language === 'ku'
+                      ? 'مێژووی جووڵەکانی قاسە'
+                      : language === 'ar'
+                      ? 'سجل حركات الخزنة'
+                      : 'Vault Movement History'}
+                  </Text>
+                  {visibleLogs.length === 0 ? (
+                    <Text style={{ fontFamily: FONTS.regular, fontSize: 13, color: theme.textMuted, textAlign: 'center', paddingVertical: 14 }}>
+                      {language === 'ku' ? 'هێشتا هیچ جووڵەیەکی قاسە نییە' : language === 'ar' ? 'لا توجد حركات في الخزنة بعد' : 'No vault activity yet'}
+                    </Text>
+                  ) : (
+                    <View style={{ gap: 8 }}>
+                      {visibleLogs.map((entry) => {
+                        const isDep = entry.type === 'deposit';
+                        return (
+                          <View
+                            key={entry.id}
+                            style={[
+                              styles.logRow,
+                              {
+                                flexDirection: rtl ? 'row-reverse' : 'row',
+                                backgroundColor: theme.inputBg,
+                                borderColor: theme.glassBorder,
+                              },
+                            ]}
+                          >
+                            <View
+                              style={[
+                                styles.logIcon,
+                                { backgroundColor: isDep ? theme.successSoft : theme.dangerSoft },
+                              ]}
+                            >
+                              {isDep ? (
+                                <ArrowDownLeft size={16} color={theme.success} />
+                              ) : (
+                                <ArrowUpRight size={16} color={theme.danger} />
+                              )}
+                            </View>
+                            <View style={{ flex: 1, alignItems: rtl ? 'flex-end' : 'flex-start' }}>
+                              <Text style={{ fontFamily: FONTS.bold, fontSize: 13, color: theme.text }}>
+                                {isDep
+                                  ? language === 'ku'
+                                    ? `زیادکردن لە ${t(entry.walletId)}`
+                                    : `Deposit from ${t(entry.walletId)}`
+                                  : language === 'ku'
+                                  ? `ڕاکێشان بۆ ${t(entry.walletId)}`
+                                  : `Withdraw to ${t(entry.walletId)}`}
+                              </Text>
+                              <Text style={{ fontFamily: FONTS.regular, fontSize: 11, color: theme.textMuted }}>
+                                {entry.createdAt.slice(0, 16).replace('T', ' ')}
+                                {entry.note ? ` • ${entry.note}` : ''}
+                              </Text>
+                            </View>
+                            <Text
+                              style={{
+                                fontFamily: FONTS.bold,
+                                fontSize: 13.5,
+                                color: isDep ? theme.success : theme.danger,
+                              }}
+                            >
+                              {isDep ? '+' : '-'}
+                              {formatMoney(entry.amount, entry.currency)}
+                            </Text>
+                            <Pressable
+                              onPress={() => {
+                                Alert.alert(t('delete'), t('confirmDelete'), [
+                                  { text: t('cancel'), style: 'cancel' },
+                                  {
+                                    text: t('delete'),
+                                    style: 'destructive',
+                                    onPress: () => void removeSavings(entry.id),
+                                  },
+                                ]);
+                              }}
+                              hitSlop={8}
+                              style={{ padding: 4 }}
+                            >
+                              <Trash2 size={15} color={theme.danger} />
+                            </Pressable>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
+                </GlassCard>
+              </>
+            )}
           </ScrollView>
         </KeyboardAvoidingView>
       </LiquidBackground>
@@ -524,6 +832,14 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
 
 const styles = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 60 },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
   heroCard: { marginBottom: 14 },
   heroHead: { alignItems: 'center', gap: 12 },
   vaultIconBox: {
