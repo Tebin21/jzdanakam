@@ -264,6 +264,61 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       return;
     }
 
+    const activeCur = editTransaction ? editTransaction.currency : currency;
+    const targetWObj = wallets.find((w) => w.walletId === walletId);
+    const rawWalletBal = targetWObj
+      ? activeCur === 'USD'
+        ? targetWObj.balanceUSD
+        : targetWObj.balanceIQD
+      : 0;
+
+    if (type === 'expense') {
+      const refundedIfSameEdit =
+        editTransaction &&
+        editTransaction.type === 'expense' &&
+        editTransaction.walletId === walletId &&
+        editTransaction.currency === activeCur
+          ? editTransaction.amount
+          : 0;
+      const availableBal = rawWalletBal + refundedIfSameEdit;
+      if (parsedAmount > availableBal) {
+        const wName = t(walletId);
+        Alert.alert(
+          language === 'ku' ? 'باڵانس بەش ناکات' : language === 'ar' ? 'الرصيد غير كافٍ' : 'Insufficient Balance',
+          language === 'ku'
+            ? `بڕی پارەی ناو «${wName}» تەنها (${formatMoney(Math.max(0, availableBal), activeCur)})ـە، بەڵام تۆ دەتەوێت (${formatMoney(parsedAmount, activeCur)}) خەرج بکەیت.\n\nنابێت هیچ جزدان یان پەیمێنتێک بچێتە ناقس! سەرەتا داهات زیاد بکە یان پەیمێنتێکی تر هەڵبژێرە.`
+            : language === 'ar'
+            ? `الرصيد المتاح في «${wName}» هو (${formatMoney(Math.max(0, availableBal), activeCur)}) فقط، ولا يمكنك صرف (${formatMoney(parsedAmount, activeCur)}).\n\nلا يمكن أن يصبح الرصيد سالباً.`
+            : `Available balance in "${wName}" is only ${formatMoney(Math.max(0, availableBal), activeCur)}, which cannot cover ${formatMoney(parsedAmount, activeCur)}. Balance cannot go negative.`
+        );
+        return;
+      }
+    }
+
+    if (type === 'transfer') {
+      const totalNeeded = parsedAmount + parsedFee;
+      const refundedIfSameEdit =
+        editTransaction &&
+        editTransaction.type === 'transfer' &&
+        editTransaction.walletId === walletId &&
+        editTransaction.currency === activeCur
+          ? editTransaction.amount + Math.max(0, editTransaction.feeAmount || 0)
+          : 0;
+      const availableBal = rawWalletBal + refundedIfSameEdit;
+      if (totalNeeded > availableBal) {
+        const wName = t(walletId);
+        Alert.alert(
+          language === 'ku' ? 'باڵانس بەش ناکات' : language === 'ar' ? 'الرصيد غير كافٍ' : 'Insufficient Balance',
+          language === 'ku'
+            ? `بڕی پارەی ناو «${wName}» تەنها (${formatMoney(Math.max(0, availableBal), activeCur)})ـە، بەڵام کۆی گواستنەوەکە${parsedFee > 0 ? ' (لەگەڵ عمولە)' : ''} دەکاتە (${formatMoney(totalNeeded, activeCur)}).\n\nنابێت هیچ جزدان یان پەیمێنتێک بچێتە ناقس! بڕەکە کەم بکەرەوە یان سەرەتا پارە بخەرە سەر «${wName}».`
+            : language === 'ar'
+            ? `الرصيد المتاح في «${wName}» هو (${formatMoney(Math.max(0, availableBal), activeCur)}) فقط، والمبلغ المطلوب هو (${formatMoney(totalNeeded, activeCur)}).\n\nلا يمكن أن يصبح الرصيد سالباً.`
+            : `Available balance in "${wName}" is only ${formatMoney(Math.max(0, availableBal), activeCur)}, which cannot cover ${formatMoney(totalNeeded, activeCur)}. Balance cannot go negative.`
+        );
+        return;
+      }
+    }
+
     const fallbackTitle =
       title.trim() ||
       (type === 'debt_given' || type === 'debt_taken'

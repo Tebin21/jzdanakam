@@ -176,6 +176,22 @@ export const SavingsVaultModal: React.FC<Props> = ({ visible, onClose }) => {
       Alert.alert(t('fillAllFields'));
       return;
     }
+    if (mode === 'deposit') {
+      const wObj = wallets.find((x) => x.walletId === walletId);
+      const wBal = wObj ? (systemCurrency === 'USD' ? wObj.balanceUSD : wObj.balanceIQD) : 0;
+      if (amt > wBal) {
+        const wName = t(walletId);
+        Alert.alert(
+          language === 'ku' ? 'باڵانس بەش ناکات' : language === 'ar' ? 'الرصيد غير كافٍ' : 'Insufficient Balance',
+          language === 'ku'
+            ? `بڕی پارەی ناو «${wName}» تەنها (${formatMoney(Math.max(0, wBal), systemCurrency)})ـە، ناتوانیت (${formatMoney(amt, systemCurrency)}) بخەیتە ناو قاسە!\n\nنابێت هیچ جزدان یان پەیمێنتێک بچێتە ناقس.`
+            : language === 'ar'
+            ? `الرصيد المتاح في «${wName}» هو (${formatMoney(Math.max(0, wBal), systemCurrency)}) فقط، لا يمكن إيداع (${formatMoney(amt, systemCurrency)}) في الخزنة!`
+            : `Available balance in "${wName}" is only ${formatMoney(Math.max(0, wBal), systemCurrency)}, which cannot cover depositing ${formatMoney(amt, systemCurrency)}.`
+        );
+        return;
+      }
+    }
     if (mode === 'withdraw' && amt > stats.totalSaved) {
       Alert.alert(
         language === 'ku' ? 'قاسە' : language === 'ar' ? 'الخزنة' : 'Savings Vault',

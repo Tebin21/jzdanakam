@@ -67,7 +67,32 @@ export const TransactionDetailModal: React.FC<Props> = ({
       ? payWalletOverride.walletId
       : transaction.walletId || 'cash';
 
+  const checkDebtPayBalance = (payAmt: number): boolean => {
+    if (transaction.type !== 'debt_taken') return true;
+    const wObj = wallets.find((x) => x.walletId === payWalletId);
+    const wBal = wObj
+      ? transaction.currency === 'USD'
+        ? wObj.balanceUSD
+        : wObj.balanceIQD
+      : 0;
+    const applied = Math.min(remaining, Math.max(0, payAmt));
+    if (applied > wBal) {
+      const wName = t(payWalletId);
+      Alert.alert(
+        language === 'ku' ? 'باڵانس بەش ناکات' : language === 'ar' ? 'الرصيد غير كافٍ' : 'Insufficient Balance',
+        language === 'ku'
+          ? `بڕی پارەی ناو «${wName}» تەنها (${formatMoney(Math.max(0, wBal), transaction.currency)})ـە، ناتوانیت قەرزی (${formatMoney(applied, transaction.currency)}) پێ بدەیتەوە!\n\nنابێت هیچ جزدان یان پەیمێنتێک بچێتە ناقس.`
+          : language === 'ar'
+          ? `الرصيد المتاح في «${wName}» هو (${formatMoney(Math.max(0, wBal), transaction.currency)}) فقط، ولا يكفي لسداد (${formatMoney(applied, transaction.currency)}).`
+          : `Available balance in "${wName}" is only ${formatMoney(Math.max(0, wBal), transaction.currency)}, which cannot cover ${formatMoney(applied, transaction.currency)}.`
+      );
+      return false;
+    }
+    return true;
+  };
+
   const handleSettleFull = async () => {
+    if (!checkDebtPayBalance(remaining)) return;
     await payDebt(transaction.id, remaining, payWalletId);
     onClose();
   };
@@ -75,6 +100,7 @@ export const TransactionDetailModal: React.FC<Props> = ({
   const handlePartialPay = async () => {
     const val = parseFloat(partialText.replace(/,/g, ''));
     if (!val || val <= 0) return;
+    if (!checkDebtPayBalance(val)) return;
     await payDebt(transaction.id, val, payWalletId);
     setPartialText('');
     onClose();
