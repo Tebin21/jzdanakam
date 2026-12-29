@@ -12,7 +12,31 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
+
+const CAT_TYPE_MAP_KEY = '@jzdanakam_cat_types_v1';
+const EXPENSE_DEFAULT_CATS = new Set([
+  'catShopping',
+  'catFood',
+  'catBills',
+  'catTransport',
+  'catHealth',
+  'catOther',
+]);
+const INCOME_DEFAULT_CATS = new Set(['catSalary', 'catBusiness', 'catGift', 'catOther']);
+const TRANSFER_DEFAULT_CATS = new Set(['catBusiness', 'catOther']);
+const ALL_DEFAULT_CATS = new Set([
+  'catShopping',
+  'catFood',
+  'catBills',
+  'catTransport',
+  'catHealth',
+  'catSalary',
+  'catBusiness',
+  'catGift',
+  'catOther',
+]);
 import { LinearGradient } from 'expo-linear-gradient';
 import { Banknote, Camera, Check, ChevronDown, Delete, Image as ImageIcon, Plus, Trash2, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -73,6 +97,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [keypadOpen, setKeypadOpen] = useState(false);
   const typeScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [newCatName, setNewCatName] = useState('');
+  const [catTypeMap, setCatTypeMap] = useState<Record<string, TransactionType>>({});
   const [title, setTitle] = useState('');
   const [personName, setPersonName] = useState('');
   const [note, setNote] = useState('');
@@ -93,6 +118,32 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     return base;
   }, [enabledWallets, wallets, initialWallet, editTransaction]);
   const showWalletSelector = walletList.length > 1;
+
+  useEffect(() => {
+    AsyncStorage.getItem(CAT_TYPE_MAP_KEY)
+      .then((raw) => {
+        if (raw) setCatTypeMap(JSON.parse(raw) as Record<string, TransactionType>);
+      })
+      .catch(() => {});
+  }, []);
+
+  const filteredCategories = React.useMemo(() => {
+    if (type === 'income') {
+      return categories.filter((c) =>
+        ALL_DEFAULT_CATS.has(c.name) ? INCOME_DEFAULT_CATS.has(c.name) : catTypeMap[c.name] === 'income'
+      );
+    }
+    if (type === 'transfer') {
+      return categories.filter((c) =>
+        ALL_DEFAULT_CATS.has(c.name) ? TRANSFER_DEFAULT_CATS.has(c.name) : catTypeMap[c.name] === 'transfer'
+      );
+    }
+    return categories.filter((c) =>
+      ALL_DEFAULT_CATS.has(c.name)
+        ? EXPENSE_DEFAULT_CATS.has(c.name)
+        : (catTypeMap[c.name] ?? 'expense') === 'expense'
+    );
+  }, [categories, type, catTypeMap]);
 
   useEffect(() => {
     if (!visible) return;
@@ -233,6 +284,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     if (!clean) return;
     const created = await addCategory(clean);
     if (created) {
+      const nextMap: Record<string, TransactionType> = { ...catTypeMap, [created.name]: type };
+      setCatTypeMap(nextMap);
+      AsyncStorage.setItem(CAT_TYPE_MAP_KEY, JSON.stringify(nextMap)).catch(() => {});
       setCategory(created.name);
       setTitle(created.name);
       setNewCatName('');
@@ -333,6 +387,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       key={item.id}
                       onPress={() => {
                         setType(item.id);
+                        if (item.id === 'income') setCategory('catSalary');
+                        else if (item.id === 'transfer') setCategory('catOther');
+                        else if (item.id === 'expense') setCategory('catShopping');
                         if (item.id === 'transfer' && walletId === toWalletId) {
                           const alt = walletList.find((x) => x !== walletId);
                           if (alt) setToWalletId(alt);
@@ -791,48 +848,58 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 </>
               )}
 
-              <Text style={[styles.label, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
-                {type === 'transfer' ? t('titleLabel') : `${t('titleLabel')} / ${t('category')}`}
-              </Text>
-              <View
-                style={[
-                  styles.comboBox,
-                  {
-                    backgroundColor: theme.inputBg,
-                    borderColor: theme.glassBorder,
-                    flexDirection: rtl ? 'row-reverse' : 'row',
-                  },
-                ]}
-              >
-                <TextInput
-                  value={title}
-                  onChangeText={setTitle}
-                  placeholder={type === 'transfer' ? t('titleLabel') : getCategoryLabel(category)}
-                  placeholderTextColor={theme.textMuted}
-                  style={[
-                    styles.comboInput,
-                    {
-                      color: theme.text,
-                      textAlign: rtl ? 'right' : 'left',
-                    },
-                  ]}
-                />
-                {type !== 'transfer' && (
-                  <Pressable
-                    onPress={() => setCatPickerOpen(true)}
+              {type !== 'debt_given' && type !== 'debt_taken' && (
+                <>
+                  <Text style={[styles.label, { color: theme.textSecondary, textAlign: rtl ? 'right' : 'left' }]}>
+                    {`${t('titleLabel')} / ${t('category')}`}
+                  </Text>
+                  <View
                     style={[
-                      styles.comboArrowBtn,
+                      styles.comboBox,
                       {
+                        backgroundColor: theme.inputBg,
                         borderColor: theme.glassBorder,
-                        borderLeftWidth: rtl ? 0 : 1,
-                        borderRightWidth: rtl ? 1 : 0,
+                        flexDirection: rtl ? 'row-reverse' : 'row',
                       },
                     ]}
                   >
-                    <ChevronDown size={19} color={theme.primary} />
-                  </Pressable>
-                )}
-              </View>
+                    <TextInput
+                      value={title}
+                      onChangeText={setTitle}
+                      placeholder={
+                        type === 'transfer'
+                          ? language === 'ku'
+                            ? 'هۆکاری گواستنەوە...'
+                            : language === 'ar'
+                            ? 'سبب التحويل...'
+                            : 'Transfer reason...'
+                          : getCategoryLabel(category)
+                      }
+                      placeholderTextColor={theme.textMuted}
+                      style={[
+                        styles.comboInput,
+                        {
+                          color: theme.text,
+                          textAlign: rtl ? 'right' : 'left',
+                        },
+                      ]}
+                    />
+                    <Pressable
+                      onPress={() => setCatPickerOpen(true)}
+                      style={[
+                        styles.comboArrowBtn,
+                        {
+                          borderColor: theme.glassBorder,
+                          borderLeftWidth: rtl ? 0 : 1,
+                          borderRightWidth: rtl ? 1 : 0,
+                        },
+                      ]}
+                    >
+                      <ChevronDown size={19} color={theme.primary} />
+                    </Pressable>
+                  </View>
+                </>
+              )}
 
               <Text
                 style={[
@@ -1032,7 +1099,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               </View>
 
               <ScrollView style={styles.pickerList} showsVerticalScrollIndicator={false}>
-                {categories.map((item) => {
+                {filteredCategories.map((item) => {
                   const selected = category === item.name;
                   const canDelete = item.usageCount === 0;
                   return (
