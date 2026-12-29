@@ -950,6 +950,7 @@ const styles = StyleSheet.create({
   walletBtn: {
     flex: 1,
     flexBasis: 0,
+    width: 0,
     minWidth: 0,
     borderRadius: 14,
     alignItems: 'center',

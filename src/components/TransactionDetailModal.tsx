@@ -256,6 +256,7 @@ export const TransactionDetailModal: React.FC<Props> = ({
                           style={{
                             flex: 1,
                             flexBasis: 0,
+                            width: 0,
                             minWidth: 0,
                             borderRadius: 14,
                             borderWidth: active ? 2 : 0,
