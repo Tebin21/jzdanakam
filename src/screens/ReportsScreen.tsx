@@ -11,6 +11,7 @@ import Svg, {
 import { Banknote, BarChart3, Clock, FileSpreadsheet, FileText, SlidersHorizontal } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { GlassCard, ResponsiveContainer } from '../components/LiquidGlass';
+import { TransactionRow } from '../components/TransactionRow';
 import { HistoryScreen } from './HistoryScreen';
 import {
   exportTransactionsExcelCsv,
@@ -197,6 +198,71 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
       ),
     [activeWallets, systemCurrency]
   );
+
+  const movementMetrics = useMemo(() => {
+    let transferTotal = 0;
+    let feeTotal = 0;
+    let largestExpense = 0;
+    let countIncome = 0;
+    let countExpense = 0;
+    let countTransfer = 0;
+
+    const perWallet: Record<
+      string,
+      { income: number; expense: number; transferIn: number; transferOut: number; count: number }
+    > = {};
+    for (const w of activeWallets) {
+      perWallet[w.walletId] = { income: 0, expense: 0, transferIn: 0, transferOut: 0, count: 0 };
+    }
+
+    for (const tx of filteredTx) {
+      if (tx.currency !== systemCurrency) continue;
+      const fee = tx.feeAmount ?? 0;
+      feeTotal += fee;
+
+      if (!perWallet[tx.walletId]) {
+        perWallet[tx.walletId] = { income: 0, expense: 0, transferIn: 0, transferOut: 0, count: 0 };
+      }
+      perWallet[tx.walletId].count += 1;
+
+      if (tx.type === 'income') {
+        countIncome += 1;
+        perWallet[tx.walletId].income += Math.max(0, tx.amount - fee);
+      } else if (tx.type === 'expense') {
+        countExpense += 1;
+        if (tx.amount > largestExpense) largestExpense = tx.amount;
+        perWallet[tx.walletId].expense += tx.amount;
+      } else if (tx.type === 'transfer') {
+        countTransfer += 1;
+        transferTotal += tx.amount;
+        perWallet[tx.walletId].transferOut += tx.amount + fee;
+        if (tx.toWalletId) {
+          if (!perWallet[tx.toWalletId]) {
+            perWallet[tx.toWalletId] = { income: 0, expense: 0, transferIn: 0, transferOut: 0, count: 0 };
+          }
+          perWallet[tx.toWalletId].transferIn += tx.amount;
+          perWallet[tx.toWalletId].count += 1;
+        }
+      }
+    }
+
+    const maxWalletFlow = Math.max(
+      1,
+      ...Object.values(perWallet).map((v) => Math.max(v.income + v.transferIn, v.expense + v.transferOut))
+    );
+
+    return {
+      totalCount: filteredTx.length,
+      countIncome,
+      countExpense,
+      countTransfer,
+      transferTotal,
+      feeTotal,
+      largestExpense,
+      perWallet,
+      maxWalletFlow,
+    };
+  }, [filteredTx, activeWallets, systemCurrency]);
 
   const lineH = 140;
   const incomeLine = buildLinePath(
@@ -460,6 +526,82 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
               )}
             </GlassCard>
 
+        {/* 0. Detailed Movement KPIs Grid */}
+        <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+          {[
+            {
+              label:
+                language === 'ku'
+                  ? 'ژمارەی جووڵەکان'
+                  : language === 'ar'
+                  ? 'عدد الحركات'
+                  : 'Movements',
+              val: `${movementMetrics.totalCount}`,
+              sub: `${movementMetrics.countIncome}↑ • ${movementMetrics.countExpense}↓ • ${movementMetrics.countTransfer}⇄`,
+              bg: theme.primarySoft,
+              color: theme.primary,
+            },
+            {
+              label: t('typeTransfer'),
+              val: formatMoney(movementMetrics.transferTotal, systemCurrency),
+              sub: `${movementMetrics.countTransfer} ${language === 'ku' ? 'جار' : language === 'ar' ? 'مرة' : 'tx'}`,
+              bg: theme.infoSoft,
+              color: theme.info,
+            },
+            {
+              label:
+                language === 'ku'
+                  ? 'کۆی عمولەکان'
+                  : language === 'ar'
+                  ? 'مجموع العمولات'
+                  : 'Total Fees',
+              val: formatMoney(movementMetrics.feeTotal, systemCurrency),
+              sub: language === 'ku' ? 'عمولەی ناردن' : language === 'ar' ? 'عمولات' : 'Commissions',
+              bg: theme.warningSoft,
+              color: theme.warning,
+            },
+            {
+              label:
+                language === 'ku'
+                  ? 'گەورەترین خەرجی'
+                  : language === 'ar'
+                  ? 'أكبر مصروف'
+                  : 'Largest Expense',
+              val: formatMoney(movementMetrics.largestExpense, systemCurrency),
+              sub: t('typeExpense'),
+              bg: theme.dangerSoft,
+              color: theme.danger,
+            },
+          ].map((kpi) => (
+            <GlassCard
+              key={kpi.label}
+              style={{
+                width: '48.4%',
+                padding: 12,
+                marginBottom: 0,
+                backgroundColor: kpi.bg,
+                alignItems: 'center',
+                gap: 3,
+              }}
+            >
+              <Text style={{ fontFamily: FONTS.bold, fontSize: 11.5, color: kpi.color, textAlign: 'center' }}>
+                {kpi.label}
+              </Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                style={{ fontFamily: FONTS.bold, fontSize: 15, color: theme.text, textAlign: 'center' }}
+              >
+                {kpi.val}
+              </Text>
+              <Text style={{ fontFamily: FONTS.regular, fontSize: 10.5, color: theme.textMuted, textAlign: 'center' }}>
+                {kpi.sub}
+              </Text>
+            </GlassCard>
+          ))}
+        </View>
+
         {/* 1. Donut Chart Overview */}
         <GlassCard strong style={styles.card}>
           <Text style={[styles.cardTitle, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
@@ -671,6 +813,108 @@ export const ReportsScreen: React.FC<Props> = ({ onSelectTx, initialSubTab = 'ch
               );
             })}
           </View>
+        </GlassCard>
+
+        {/* 5. Per-Wallet Movement Activity */}
+        <GlassCard style={styles.card}>
+          <Text style={[styles.cardTitle, { color: theme.text, textAlign: rtl ? 'right' : 'left' }]}>
+            {language === 'ku'
+              ? 'جووڵەکان بەپێی جزدان و پەیمێنت'
+              : language === 'ar'
+              ? 'الحركات حسب المحفظة وطريقة الدفع'
+              : 'Movements by Wallet & Payment'}
+          </Text>
+          <View style={{ gap: 12 }}>
+            {activeWallets.map((w) => {
+              const meta = WALLET_META[w.walletId];
+              const logoSource = WALLET_LOGOS[w.walletId];
+              const flow = movementMetrics.perWallet[w.walletId] || {
+                income: 0,
+                expense: 0,
+                transferIn: 0,
+                transferOut: 0,
+                count: 0,
+              };
+              const totalIn = flow.income + flow.transferIn;
+              const totalOut = flow.expense + flow.transferOut;
+              const inPct = Math.round((totalIn / movementMetrics.maxWalletFlow) * 100);
+              const outPct = Math.round((totalOut / movementMetrics.maxWalletFlow) * 100);
+              return (
+                <View key={w.walletId} style={[styles.walletRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  {logoSource ? (
+                    <Image source={logoSource} style={styles.walletLogo} resizeMode="cover" />
+                  ) : (
+                    <View style={[styles.cashBadge, { backgroundColor: `${meta.accent}24` }]}>
+                      <Banknote size={18} color={meta.accent} />
+                    </View>
+                  )}
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <View style={[styles.barHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                      <Text style={{ color: theme.text, fontFamily: FONTS.bold, fontSize: 13 }}>
+                        {t(w.walletId)} ({flow.count})
+                      </Text>
+                      <Text style={{ color: theme.textSecondary, fontFamily: FONTS.bold, fontSize: 11 }}>
+                        +{formatMoney(totalIn, systemCurrency)} / -{formatMoney(totalOut, systemCurrency)}
+                      </Text>
+                    </View>
+                    <View style={[styles.barTrack, { backgroundColor: theme.inputBg, height: 6 }]}>
+                      <View
+                        style={[
+                          styles.barFill,
+                          {
+                            width: `${totalIn > 0 ? Math.max(6, inPct) : 0}%`,
+                            backgroundColor: theme.success,
+                            alignSelf: rtl ? 'flex-end' : 'flex-start',
+                          },
+                        ]}
+                      />
+                    </View>
+                    <View style={[styles.barTrack, { backgroundColor: theme.inputBg, height: 6 }]}>
+                      <View
+                        style={[
+                          styles.barFill,
+                          {
+                            width: `${totalOut > 0 ? Math.max(6, outPct) : 0}%`,
+                            backgroundColor: theme.danger,
+                            alignSelf: rtl ? 'flex-end' : 'flex-start',
+                          },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </GlassCard>
+
+        {/* 6. Filtered Movements Preview */}
+        <GlassCard style={styles.card}>
+          <View style={[styles.chartHead, { flexDirection: rtl ? 'row-reverse' : 'row', marginBottom: 10 }]}>
+            <Text style={[styles.cardTitle, { color: theme.text, marginBottom: 0 }]}>
+              {language === 'ku'
+                ? 'دواین جووڵەکانی ئەم فلتەرە'
+                : language === 'ar'
+                ? 'أحدث الحركات في هذا الفلتر'
+                : 'Recent Filtered Movements'}
+            </Text>
+            <Pressable onPress={() => setSubTab('history')}>
+              <Text style={{ color: theme.primary, fontFamily: FONTS.bold, fontSize: 12.5 }}>
+                {t('seeAll')}
+              </Text>
+            </Pressable>
+          </View>
+          {filteredTx.length === 0 ? (
+            <Text style={{ color: theme.textMuted, fontFamily: FONTS.regular, fontSize: 13, textAlign: 'center', paddingVertical: 10 }}>
+              {t('noTransactions')}
+            </Text>
+          ) : (
+            <View style={{ gap: 8 }}>
+              {filteredTx.slice(0, 5).map((tx) => (
+                <TransactionRow key={tx.id} item={tx} onPress={() => onSelectTx(tx)} />
+              ))}
+            </View>
+          )}
         </GlassCard>
           </>
         )}
