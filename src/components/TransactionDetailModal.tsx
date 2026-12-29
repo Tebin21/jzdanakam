@@ -286,7 +286,7 @@ export const TransactionDetailModal: React.FC<Props> = ({
                                 minimumFontScale={0.65}
                                 style={{
                                   fontFamily: FONTS.bold,
-                                  fontSize: active ? 13.5 : 11.5,
+                                  fontSize: active ? 15.5 : 13.5,
                                   color: active ? meta.accent : theme.textSecondary,
                                   marginTop: 5,
                                   textAlign: 'center',
