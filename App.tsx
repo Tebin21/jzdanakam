@@ -37,6 +37,7 @@ const MainAppShell: React.FC = () => {
   const [addType, setAddType] = useState<TransactionType>('expense');
   const [addWallet, setAddWallet] = useState<WalletId>('cash');
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+  const [selectedTxReadOnly, setSelectedTxReadOnly] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
 
@@ -116,7 +117,10 @@ const MainAppShell: React.FC = () => {
         {activeTab === 'home' && (
           <DashboardScreen
             onOpenAdd={openAddModal}
-            onSelectTx={setSelectedTx}
+            onSelectTx={(tx) => {
+              setSelectedTxReadOnly(true);
+              setSelectedTx(tx);
+            }}
             onGoToTab={(tab) => {
               if (tab === 'history') {
                 setReportsSubTab('history');
@@ -130,10 +134,22 @@ const MainAppShell: React.FC = () => {
         )}
         {activeTab === 'history' && <RemindersPlansScreen />}
         {activeTab === 'debts' && (
-          <DebtsScreen onSelectTx={setSelectedTx} onOpenAdd={(tp) => openAddModal(tp)} />
+          <DebtsScreen
+            onSelectTx={(tx) => {
+              setSelectedTxReadOnly(false);
+              setSelectedTx(tx);
+            }}
+            onOpenAdd={(tp) => openAddModal(tp)}
+          />
         )}
         {activeTab === 'wallets' && (
-          <ReportsScreen onSelectTx={setSelectedTx} initialSubTab={reportsSubTab} />
+          <ReportsScreen
+            onSelectTx={(tx) => {
+              setSelectedTxReadOnly(false);
+              setSelectedTx(tx);
+            }}
+            initialSubTab={reportsSubTab}
+          />
         )}
         {activeTab === 'settings' && <SettingsScreen />}
       </SafeAreaView>
@@ -165,9 +181,14 @@ const MainAppShell: React.FC = () => {
 
       <TransactionDetailModal
         transaction={selectedTx}
-        onClose={() => setSelectedTx(null)}
+        readOnly={selectedTxReadOnly}
+        onClose={() => {
+          setSelectedTx(null);
+          setSelectedTxReadOnly(false);
+        }}
         onEdit={(tx) => {
           setSelectedTx(null);
+          setSelectedTxReadOnly(false);
           setTimeout(() => {
             setEditingTx(tx);
             setAddOpen(true);

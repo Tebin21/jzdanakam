@@ -18,11 +18,17 @@ import { Transaction, WalletId } from '../types';
 
 interface Props {
   transaction: Transaction | null;
+  readOnly?: boolean;
   onClose: () => void;
   onEdit?: (tx: Transaction) => void;
 }
 
-export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose, onEdit }) => {
+export const TransactionDetailModal: React.FC<Props> = ({
+  transaction,
+  readOnly = false,
+  onClose,
+  onEdit,
+}) => {
   const {
     theme,
     rtl,
@@ -204,7 +210,7 @@ export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose, 
                 </View>
               </View>
 
-              {!transaction.isSettled && (
+              {!readOnly && !transaction.isSettled && (
                 <View style={styles.payBox}>
                   <Text
                     style={{
@@ -325,6 +331,7 @@ export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose, 
             </GlassCard>
           )}
 
+          {!readOnly && (
           <View style={[styles.actionRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
             {onEdit && (
               <Pressable
@@ -353,6 +360,7 @@ export const TransactionDetailModal: React.FC<Props> = ({ transaction, onClose, 
               </Text>
             </Pressable>
           </View>
+          )}
         </ScrollView>
       </LiquidBackground>
     </Modal>
